@@ -1,4 +1,4 @@
-<!-- Title: [L-xx] Task title. Branch: feat/L-xx-short-name. See docs/MASTER_CONTEXT.md §15. -->
+<!-- Title: [L-xx] Task title. Branch: feat/L-xx-short-name. Base branch: dev (never main). See docs/MASTER_CONTEXT.md §15. -->
 
 ## What
 <!-- What changed, in a few bullets a junior teammate can follow. -->
@@ -16,6 +16,7 @@
 <!-- If yes: add the `contract-change` label, list who is affected and request review from the contract owner. -->
 
 ## Checklist
+- [ ] PR targets `dev` (only the PM merges `dev` into `main`)
 - [ ] `make lint test` passes locally
 - [ ] Tests added or updated for this change
 - [ ] Changes stay inside the task's file scope (anything else is explained above)
