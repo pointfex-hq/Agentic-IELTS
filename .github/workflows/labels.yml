@@ -1,0 +1,31 @@
+# Creates/updates the shared repository labels. Runs on pushes to main that change
+# this file, or manually from the Actions tab ("Run workflow").
+name: Sync labels
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/labels.yml]
+
+permissions:
+  issues: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Create or update labels
+        run: |
+          set -euo pipefail
+          label() { gh label create "$1" --color "$2" --description "$3" --force; }
+          label "task"            "1d76db" "One WBS task (L-xx) = one issue = one PR"
+          label "bug"             "d73a4a" "Something is not working"
+          label "contract-change" "b60205" "Changes a contract: schemas, OpenAPI, migrations, MASTER_CONTEXT, Rule Book"
+          label "day: D1"         "0e8a16" "Sprint day 1"
+          label "day: D2"         "fbca04" "Sprint day 2"
+          label "day: D3"         "f9d0c4" "Sprint day 3"
+          label "day: stretch"    "c5def5" "Stretch task, only if the team is ahead"

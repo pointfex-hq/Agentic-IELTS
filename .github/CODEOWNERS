@@ -1,0 +1,19 @@
+# Replace @A..@E with real GitHub usernames (docs/MASTER_CONTEXT.md §15).
+# GitHub uses the LAST matching line, so more specific paths come after broader ones.
+# Roles: A Backend lead, B AI/LLM, C Audio and content pipeline, D Frontend, E Full-stack and QA.
+/libs/core/listening_core/schemas/        @B @A
+/libs/core/listening_core/db/             @A
+/libs/core/listening_core/grading/        @E
+/libs/core/listening_core/llm/            @B @A
+/apps/api/                                @A
+/apps/api/app/services/feedback/          @B
+/apps/pipeline/                           @C
+/apps/pipeline/prompts/                   @B
+/apps/review/                             @C
+/apps/web/                                @D
+/apps/web/src/components/questions/       @D @E
+/docs/rulebook/                           @B @E
+/docs/MASTER_CONTEXT.md                   @A @B
+/.github/                                 @A
+/Makefile                                 @A
+/docker-compose.yml                       @A

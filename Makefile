@@ -1,0 +1,57 @@
+# Agentic IELTS - Listening module. Run `make help` for a list of targets.
+
+PY_PROJECTS := libs/core apps/api apps/pipeline apps/review
+WEB := apps/web
+
+.DEFAULT_GOAL := help
+.PHONY: help setup db-up db-down db-migrate dev-api dev-web lint lint-py lint-web test test-py test-web openapi schema gen-api
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+setup: ## Install Python (uv) and web (pnpm) dependencies
+	uv sync --all-packages
+	pnpm -C $(WEB) install --frozen-lockfile
+
+db-up: ## Start PostgreSQL (docker compose) and wait until healthy
+	docker compose up -d --wait db
+
+db-down: ## Stop PostgreSQL (data volume is kept)
+	docker compose down
+
+db-migrate: ## Apply database migrations
+	@echo "db-migrate: not implemented yet (L-05)"
+
+dev-api: ## Run the FastAPI service with reload on :8000
+	cd apps/api && uv run uvicorn app.main:app --reload --port 8000
+
+dev-web: ## Run the Next.js dev server on :3000
+	pnpm -C $(WEB) dev
+
+lint: lint-py lint-web ## Run all linters and type checks
+
+lint-py:
+	uv run ruff check .
+	uv run ruff format --check .
+	@for p in $(PY_PROJECTS); do echo "mypy $$p"; uv run mypy $$p || exit 1; done
+
+lint-web:
+	pnpm -C $(WEB) lint
+	pnpm -C $(WEB) typecheck
+
+test: test-py test-web ## Run all tests
+
+test-py:
+	uv run pytest
+
+test-web:
+	pnpm -C $(WEB) test
+
+openapi: ## Regenerate docs/api/openapi.json
+	@echo "openapi: not implemented yet (L-04)"
+
+schema: ## Regenerate JSON Schema in docs/schemas/
+	@echo "schema: not implemented yet (L-02)"
+
+gen-api: ## Regenerate the typed web API client from OpenAPI
+	@echo "gen-api: not implemented yet (L-34)"

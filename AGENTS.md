@@ -14,6 +14,11 @@ Project: Agentic IELTS, Listening module (FastAPI + PostgreSQL + LangGraph backe
 - `make openapi` regenerate `docs/api/openapi.json` after API changes, `make gen-api` regenerate the web client
 - `make schema` regenerate JSON Schema after schema changes
 
+## Branches and pull requests
+- Branch from `dev` (`feat/L-xx-short-name`). Every PR targets `dev`, never `main`.
+- Never push, merge or open a PR to `main`. Only the PM merges `dev` into `main`.
+- Never force-push to `dev` or `main`.
+
 ## Non-negotiable rules
 - Marking, scoring and band estimation are deterministic code. Never call an LLM there.
 - Do not leak `correct_answer`, `accepted_answers`, `evidence` before an attempt is submitted.

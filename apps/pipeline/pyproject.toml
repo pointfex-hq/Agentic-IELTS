@@ -1,0 +1,12 @@
+[project]
+name = "listening-pipeline"
+version = "0.1.0"
+description = "Offline content factory (LangGraph) for the Listening module"
+requires-python = ">=3.12,<3.13"
+dependencies = ["listening-core"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+listening-core = { workspace = true }
