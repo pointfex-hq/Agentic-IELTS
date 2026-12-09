@@ -28,7 +28,7 @@ extend-exclude = ["apps/web", "docs", "prompts"]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["listening_core", "app"]
+known-first-party = ["listening_core", "app", "check_rulebook"]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
@@ -40,6 +40,12 @@ pretty = true
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "-ra"]
-testpaths = ["libs/core/tests", "apps/api/tests", "apps/pipeline/tests", "apps/review/tests"]
+testpaths = [
+    "libs/core/tests",
+    "apps/api/tests",
+    "apps/pipeline/tests",
+    "apps/review/tests",
+    "scripts/tests",
+]
 # apps/* are not installed packages; make their top-level modules importable in tests.
-pythonpath = ["apps/api", "apps/pipeline", "apps/review"]
+pythonpath = ["apps/api", "apps/pipeline", "apps/review", "scripts"]
