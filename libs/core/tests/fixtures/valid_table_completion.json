@@ -1,0 +1,58 @@
+{
+  "id": "b9ab2a22-7a26-5a26-bf12-45c13b08ae7c",
+  "type": "table_completion",
+  "instructions": "Complete the table below. Write ONE WORD AND/OR A NUMBER for each answer.",
+  "word_limit": {
+    "max_words": 1,
+    "allow_number": true
+  },
+  "options": null,
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": "| Day | Class | Price |\n|---|---|---|\n| Monday | {{Q:8c2d58f5-13a8-591a-804e-831b8ab77f27}} | £6 |\n| Wednesday | aqua fit | {{Q:c4368636-1d21-572f-8580-b18d5df93d7b}} |",
+  "questions": [
+    {
+      "id": "8c2d58f5-13a8-591a-804e-831b8ab77f27",
+      "number": 5,
+      "type": "table_completion",
+      "prompt": {
+        "label": "Class on Monday evening"
+      },
+      "correct_answer": "pilates",
+      "accepted_answers": [
+        "pilates"
+      ],
+      "evidence": {
+        "start_s": 58.0,
+        "end_s": 62.5,
+        "quote": "on Monday evenings there's pilates in studio two"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "c4368636-1d21-572f-8580-b18d5df93d7b",
+      "number": 6,
+      "type": "table_completion",
+      "prompt": {
+        "label": "Price of aqua fit (per session)"
+      },
+      "correct_answer": "£7.50",
+      "accepted_answers": [
+        "£7.50",
+        "7.50",
+        "7.50 pounds"
+      ],
+      "evidence": {
+        "start_s": 70.2,
+        "end_s": 75.9,
+        "quote": "aqua fit is seven pounds fifty a session, or less with a card"
+      },
+      "distractor_note": "The member's price of five pounds is also mentioned.",
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

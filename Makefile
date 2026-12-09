@@ -51,7 +51,7 @@ openapi: ## Regenerate docs/api/openapi.json
 	@echo "openapi: not implemented yet (L-04)"
 
 schema: ## Regenerate JSON Schema in docs/schemas/
-	@echo "schema: not implemented yet (L-02)"
+	uv run python scripts/export_schemas.py
 
 gen-api: ## Regenerate the typed web API client from OpenAPI
 	@echo "gen-api: not implemented yet (L-34)"

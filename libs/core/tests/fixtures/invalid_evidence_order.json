@@ -1,0 +1,79 @@
+{
+  "id": "4e474326-5b73-537e-946b-230160d5d5f9",
+  "type": "form_completion",
+  "instructions": "Complete the form below. Write ONE WORD AND/OR A NUMBER for each answer.",
+  "word_limit": {
+    "max_words": 1,
+    "allow_number": true
+  },
+  "options": null,
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": "**Harbourview Hotel: booking form**\n\n- Surname: {{Q:8482dcec-76bc-56fb-bdea-f9a10cc1d53e}}\n- Date of arrival: {{Q:f99542b8-2ca1-58c6-b33d-3c9995803705}}\n- Room type: {{Q:5013ebd2-9806-5c4d-bb1f-06db8ad3dd42}}\n- Number of nights: 3",
+  "questions": [
+    {
+      "id": "8482dcec-76bc-56fb-bdea-f9a10cc1d53e",
+      "number": 1,
+      "type": "form_completion",
+      "prompt": {
+        "label": "Surname"
+      },
+      "correct_answer": "Pemberton",
+      "accepted_answers": [
+        "Pemberton"
+      ],
+      "evidence": {
+        "start_s": 12.4,
+        "end_s": 12.4,
+        "quote": "It's Pemberton, that's P-E-M-B-E-R-T-O-N."
+      },
+      "distractor_note": null,
+      "difficulty": 2,
+      "status": "approved"
+    },
+    {
+      "id": "f99542b8-2ca1-58c6-b33d-3c9995803705",
+      "number": 2,
+      "type": "form_completion",
+      "prompt": {
+        "label": "Date of arrival"
+      },
+      "correct_answer": "14 March",
+      "accepted_answers": [
+        "14 March",
+        "March 14",
+        "14th March",
+        "March 14th"
+      ],
+      "evidence": {
+        "start_s": 31.0,
+        "end_s": 36.2,
+        "quote": "we'd like to arrive on the fourteenth of March, not the twelfth"
+      },
+      "distractor_note": "The caller first mentions the twelfth, then corrects it.",
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "5013ebd2-9806-5c4d-bb1f-06db8ad3dd42",
+      "number": 3,
+      "type": "form_completion",
+      "prompt": {
+        "label": "Room type"
+      },
+      "correct_answer": "double",
+      "accepted_answers": [
+        "double"
+      ],
+      "evidence": {
+        "start_s": 44.5,
+        "end_s": 49.8,
+        "quote": "a double would be best, as the twin rooms are fully booked"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}
