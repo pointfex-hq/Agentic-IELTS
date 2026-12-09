@@ -1,0 +1,45 @@
+[project]
+name = "agentic-ielts-listening"
+version = "0.1.0"
+description = "Agentic IELTS - Listening module (uv workspace root)"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["libs/core", "apps/api", "apps/pipeline", "apps/review"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["apps/web", "docs", "prompts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["listening_core", "app"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+pretty = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib", "-ra"]
+testpaths = ["libs/core/tests", "apps/api/tests", "apps/pipeline/tests", "apps/review/tests"]
+# apps/* are not installed packages; make their top-level modules importable in tests.
+pythonpath = ["apps/api", "apps/pipeline", "apps/review"]

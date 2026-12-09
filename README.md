@@ -2,6 +2,24 @@
 
 Everything the team needs to build the Agentic IELTS Listening module with coding agents.
 
+## Quickstart
+
+Prerequisites: `git`, `make`, [uv](https://docs.astral.sh/uv/), Node 22 + [pnpm](https://pnpm.io/), Docker (with Compose).
+
+```bash
+git clone <repo-url> && cd <repo>
+cp .env.example .env     # then fill in values locally; never commit .env
+make setup               # uv sync (Python 3.12 workspace) + pnpm install (apps/web)
+make db-up               # PostgreSQL 16 + pgvector on localhost:5432
+make dev-api             # FastAPI on http://localhost:8000
+make dev-web             # Next.js on http://localhost:3000 (second terminal)
+```
+
+Before pushing: `make lint test`. Run `make help` for all targets.
+
+Environment variables (names only; see `.env.example` and docs/MASTER_CONTEXT.md §13):
+`DATABASE_URL`, `JWT_SECRET`, `ADMIN_API_KEY`, `AUDIO_STORE`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `AUDIO_URL_SECRET`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_GENERATOR`, `LLM_MODEL_VALIDATOR`, `LLM_MODEL_EXPLAINER`, `LLM_DAILY_BUDGET_USD`, `TTS_PROVIDER`, `TTS_API_KEY`, `ASR_PROVIDER`, `ASR_API_KEY`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`, `EXAM_REVIEW_SECONDS`, `FEEDBACK_DEFAULT_LANG`.
+
 ## Contents
 - `AGENTS.md` : short rules every coding agent reads first (put in repo root)
 - `docs/MASTER_CONTEXT.md` : the master prompt: full end-to-end architecture, contracts, rules (put in `docs/`)
