@@ -1,0 +1,311 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "start_s": {
+          "minimum": 0,
+          "title": "Start S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s",
+        "quote"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Option": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "text"
+      ],
+      "title": "Option",
+      "type": "object"
+    },
+    "Question": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_answers": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Accepted Answers",
+          "type": "array"
+        },
+        "correct_answer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Correct Answer"
+        },
+        "difficulty": {
+          "default": 3,
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Difficulty",
+          "type": "integer"
+        },
+        "distractor_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Distractor Note"
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "number": {
+          "anyOf": [
+            {
+              "maximum": 40,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Number"
+        },
+        "prompt": {
+          "additionalProperties": true,
+          "title": "Prompt",
+          "type": "object"
+        },
+        "status": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "validated",
+            "approved",
+            "rejected"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/QuestionType"
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "type",
+        "prompt",
+        "correct_answer",
+        "evidence"
+      ],
+      "title": "Question",
+      "type": "object"
+    },
+    "QuestionGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_reuse": {
+          "default": false,
+          "title": "Allow Reuse",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "image_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Image Key"
+        },
+        "instructions": {
+          "title": "Instructions",
+          "type": "string"
+        },
+        "n_correct": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "N Correct"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Option"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Options"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/Question"
+          },
+          "title": "Questions",
+          "type": "array"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Template"
+        },
+        "type": {
+          "$ref": "#/$defs/QuestionType"
+        },
+        "word_limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WordLimit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "instructions",
+        "word_limit",
+        "options",
+        "n_correct",
+        "image_key",
+        "template",
+        "questions"
+      ],
+      "title": "QuestionGroup",
+      "type": "object"
+    },
+    "QuestionType": {
+      "enum": [
+        "form_completion",
+        "note_completion",
+        "table_completion",
+        "flow_chart_completion",
+        "summary_completion",
+        "sentence_completion",
+        "short_answer",
+        "mcq_single",
+        "mcq_multi",
+        "matching",
+        "map_labelling",
+        "plan_labelling",
+        "diagram_labelling"
+      ],
+      "title": "QuestionType",
+      "type": "string"
+    },
+    "WordLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_number": {
+          "default": false,
+          "title": "Allow Number",
+          "type": "boolean"
+        },
+        "max_words": {
+          "minimum": 1,
+          "title": "Max Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_words"
+      ],
+      "title": "WordLimit",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One section (1..4) of a test with its question groups.",
+  "properties": {
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/QuestionGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+    },
+    "instructions": {
+      "title": "Instructions",
+      "type": "string"
+    },
+    "section_no": {
+      "maximum": 4,
+      "minimum": 1,
+      "title": "Section No",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "section_no",
+    "instructions",
+    "groups"
+  ],
+  "title": "SectionContent",
+  "type": "object"
+}

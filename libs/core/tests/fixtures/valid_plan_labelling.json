@@ -1,0 +1,70 @@
+{
+  "id": "d1127b88-9754-5dd3-923d-afc95085d8d5",
+  "type": "plan_labelling",
+  "instructions": "Label the plan below. Choose the correct letter, A-E.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "A",
+      "text": "Location A"
+    },
+    {
+      "key": "B",
+      "text": "Location B"
+    },
+    {
+      "key": "C",
+      "text": "Location C"
+    },
+    {
+      "key": "D",
+      "text": "Location D"
+    },
+    {
+      "key": "E",
+      "text": "Location E"
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": "plans/library-ground-floor.png",
+  "template": null,
+  "questions": [
+    {
+      "id": "d38b307e-cd10-5255-ace3-2f2bd1074851",
+      "number": 14,
+      "type": "plan_labelling",
+      "prompt": {
+        "item": "Quiet study room"
+      },
+      "correct_answer": "D",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 82.0,
+        "end_s": 87.3,
+        "quote": "the quiet study room is at the far end, past the computers"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "262220c5-0319-537c-b3e9-ecf63c160581",
+      "number": 15,
+      "type": "plan_labelling",
+      "prompt": {
+        "item": "Printing area"
+      },
+      "correct_answer": "A",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 88.1,
+        "end_s": 92.6,
+        "quote": "printers are as soon as you come in, to your right"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

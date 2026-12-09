@@ -1,0 +1,15 @@
+{
+  "additionalProperties": false,
+  "description": "Answer to a choice-answer question: one option key, e.g. ``{\"choice\": \"C\"}``.\n\nFor ``mcq_multi`` the UI sends one ChoiceAnswer per question slot in the group.",
+  "properties": {
+    "choice": {
+      "title": "Choice",
+      "type": "string"
+    }
+  },
+  "required": [
+    "choice"
+  ],
+  "title": "ChoiceAnswer",
+  "type": "object"
+}

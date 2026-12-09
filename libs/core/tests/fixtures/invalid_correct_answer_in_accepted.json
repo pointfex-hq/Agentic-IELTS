@@ -1,0 +1,57 @@
+{
+  "id": "93fa015d-7902-5fb7-872f-50d35b533849",
+  "type": "sentence_completion",
+  "instructions": "Complete the sentences below. Write NO MORE THAN TWO WORDS for each answer.",
+  "word_limit": {
+    "max_words": 2,
+    "allow_number": true
+  },
+  "options": null,
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "08b6d049-788e-583d-bd4d-81fe837cf490",
+      "number": 27,
+      "type": "sentence_completion",
+      "prompt": {
+        "label": "Students must submit their reports by the end of"
+      },
+      "correct_answer": "week nine",
+      "accepted_answers": [
+        "week nine",
+        "week 9"
+      ],
+      "evidence": {
+        "start_s": 210.4,
+        "end_s": 215.0,
+        "quote": "the deadline is the end of week nine, so not long now"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "2d14d9fd-cfd7-5661-ae06-2e4ad732258e",
+      "number": 28,
+      "type": "sentence_completion",
+      "prompt": {
+        "label": "The tutor suggests including a short"
+      },
+      "correct_answer": "glossary",
+      "accepted_answers": [
+        "a glossary"
+      ],
+      "evidence": {
+        "start_s": 230.7,
+        "end_s": 235.2,
+        "quote": "a short glossary at the back would really help the reader"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

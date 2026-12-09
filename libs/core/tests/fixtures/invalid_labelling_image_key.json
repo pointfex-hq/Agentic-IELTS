@@ -1,0 +1,92 @@
+{
+  "id": "c7217068-099c-5b62-a559-50f03eab2eba",
+  "type": "map_labelling",
+  "instructions": "Label the map below. Choose the correct letter, A-F.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "A",
+      "text": "Location A"
+    },
+    {
+      "key": "B",
+      "text": "Location B"
+    },
+    {
+      "key": "C",
+      "text": "Location C"
+    },
+    {
+      "key": "D",
+      "text": "Location D"
+    },
+    {
+      "key": "E",
+      "text": "Location E"
+    },
+    {
+      "key": "F",
+      "text": "Location F"
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "2cf9f1a2-9493-50ea-aeed-a9ebdd1593a7",
+      "number": 11,
+      "type": "map_labelling",
+      "prompt": {
+        "item": "Café"
+      },
+      "correct_answer": "E",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 60.0,
+        "end_s": 65.1,
+        "quote": "the café is right next to the boating lake, on the north side"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "3b492b6a-600b-5ec9-bfd4-808a135910e3",
+      "number": 12,
+      "type": "map_labelling",
+      "prompt": {
+        "item": "Children's playground"
+      },
+      "correct_answer": "B",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 66.3,
+        "end_s": 71.9,
+        "quote": "the playground is just inside the main gate, on your left"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "a70fe994-d618-505a-92d4-d82221fe72b0",
+      "number": 13,
+      "type": "map_labelling",
+      "prompt": {
+        "item": "Car park"
+      },
+      "correct_answer": "A",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 73.0,
+        "end_s": 77.4,
+        "quote": "parking is beside the main road, opposite the bus stop"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "5350e6ef-78fb-5146-9b14-471739bb5120",
+  "type": "flow_chart_completion",
+  "instructions": "Complete the flow chart below. Write ONE WORD ONLY for each answer.",
+  "word_limit": {
+    "max_words": 1,
+    "allow_number": false
+  },
+  "options": null,
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": "Collection and sorting\n↓\nPaper is mixed with water to make {{Q:6df70f89-2557-551f-9675-a85162fb3395}}\n↓\nAir is blown through the mixture to remove {{Q:ae1d361d-6a5f-5787-a5e5-d98bd0e42f05}}\n↓\nFibres are pressed and dried into new sheets",
+  "questions": [
+    {
+      "id": "6df70f89-2557-551f-9675-a85162fb3395",
+      "number": 35,
+      "type": "flow_chart_completion",
+      "prompt": {
+        "label": "Paper is mixed with water to make"
+      },
+      "correct_answer": "pulp",
+      "accepted_answers": [
+        "pulp"
+      ],
+      "evidence": {
+        "start_s": 101.5,
+        "end_s": 106.0,
+        "quote": "the paper is soaked and beaten into a pulp"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "ae1d361d-6a5f-5787-a5e5-d98bd0e42f05",
+      "number": 36,
+      "type": "flow_chart_completion",
+      "prompt": {
+        "label": "Air is blown through the mixture to remove"
+      },
+      "correct_answer": "ink",
+      "accepted_answers": [
+        "ink"
+      ],
+      "evidence": {
+        "start_s": 112.8,
+        "end_s": 118.3,
+        "quote": "air bubbles carry the ink to the surface where it is skimmed off"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

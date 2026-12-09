@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "start_s": {
+          "minimum": 0,
+          "title": "Start S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s",
+        "quote"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "QuestionType": {
+      "enum": [
+        "form_completion",
+        "note_completion",
+        "table_completion",
+        "flow_chart_completion",
+        "summary_completion",
+        "sentence_completion",
+        "short_answer",
+        "mcq_single",
+        "mcq_multi",
+        "matching",
+        "map_labelling",
+        "plan_labelling",
+        "diagram_labelling"
+      ],
+      "title": "QuestionType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "accepted_answers": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Accepted Answers",
+      "type": "array"
+    },
+    "correct_answer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ],
+      "title": "Correct Answer"
+    },
+    "difficulty": {
+      "default": 3,
+      "maximum": 5,
+      "minimum": 1,
+      "title": "Difficulty",
+      "type": "integer"
+    },
+    "distractor_note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Distractor Note"
+    },
+    "evidence": {
+      "$ref": "#/$defs/Evidence"
+    },
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "number": {
+      "anyOf": [
+        {
+          "maximum": 40,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Number"
+    },
+    "prompt": {
+      "additionalProperties": true,
+      "title": "Prompt",
+      "type": "object"
+    },
+    "status": {
+      "default": "draft",
+      "enum": [
+        "draft",
+        "validated",
+        "approved",
+        "rejected"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "type": {
+      "$ref": "#/$defs/QuestionType"
+    }
+  },
+  "required": [
+    "id",
+    "number",
+    "type",
+    "prompt",
+    "correct_answer",
+    "evidence"
+  ],
+  "title": "Question",
+  "type": "object"
+}

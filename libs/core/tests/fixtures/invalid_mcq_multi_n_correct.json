@@ -1,0 +1,70 @@
+{
+  "id": "4053a1c0-871f-5bfd-816d-b2add2575d6d",
+  "type": "mcq_multi",
+  "instructions": "Choose TWO letters, A-E.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "A",
+      "text": "the café"
+    },
+    {
+      "key": "B",
+      "text": "the indoor pool"
+    },
+    {
+      "key": "C",
+      "text": "the sports hall"
+    },
+    {
+      "key": "D",
+      "text": "the climbing wall"
+    },
+    {
+      "key": "E",
+      "text": "the gym"
+    }
+  ],
+  "n_correct": 3,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "84dd1338-ec80-58e4-a723-07a9c686107a",
+      "number": 15,
+      "type": "mcq_multi",
+      "prompt": {
+        "stem": "Which TWO facilities will be closed next month?"
+      },
+      "correct_answer": "B",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 95.0,
+        "end_s": 99.5,
+        "quote": "the indoor pool will be shut for repairs"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "cab59849-7ce7-5258-aa1b-259f7cbbc3d5",
+      "number": 16,
+      "type": "mcq_multi",
+      "prompt": {
+        "stem": "Which TWO facilities will be closed next month?"
+      },
+      "correct_answer": "D",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 101.0,
+        "end_s": 105.2,
+        "quote": "and the climbing wall is closing while new holds are fitted"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

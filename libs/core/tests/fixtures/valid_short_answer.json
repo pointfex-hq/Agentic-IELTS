@@ -1,0 +1,59 @@
+{
+  "id": "1f609756-44d6-5d3e-b501-c7e55879280f",
+  "type": "short_answer",
+  "instructions": "Answer the questions below. Write NO MORE THAN TWO WORDS for each answer.",
+  "word_limit": {
+    "max_words": 2,
+    "allow_number": false
+  },
+  "options": null,
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "5b716085-d356-5db5-ac2a-9afc987fcca0",
+      "number": 39,
+      "type": "short_answer",
+      "prompt": {
+        "label": "What material were the earliest boats made from?"
+      },
+      "correct_answer": "animal skins",
+      "accepted_answers": [
+        "animal skins",
+        "skins"
+      ],
+      "evidence": {
+        "start_s": 300.1,
+        "end_s": 305.8,
+        "quote": "the earliest boats were frames covered with animal skins"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "ccd5656f-7bae-5214-ba8e-672985af4a6f",
+      "number": 40,
+      "type": "short_answer",
+      "prompt": {
+        "label": "Which tool made planks easier to produce?"
+      },
+      "correct_answer": "iron saw",
+      "accepted_answers": [
+        "iron saw",
+        "iron saws",
+        "saw"
+      ],
+      "evidence": {
+        "start_s": 320.5,
+        "end_s": 326.0,
+        "quote": "only with the iron saw did cutting planks become practical"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}
