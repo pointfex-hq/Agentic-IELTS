@@ -1,0 +1,66 @@
+{
+  "id": "d30a03bc-e0c6-5292-a07d-ae30bc410a11",
+  "type": "diagram_labelling",
+  "instructions": "Label the diagram below. Choose the correct letter, A-D.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "A",
+      "text": "Part A"
+    },
+    {
+      "key": "B",
+      "text": "Part B"
+    },
+    {
+      "key": "C",
+      "text": "Part C"
+    },
+    {
+      "key": "D",
+      "text": "Part D"
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": "diagrams/rainwater-tank.png",
+  "template": null,
+  "questions": [
+    {
+      "id": "3df06ba2-e722-5a7d-a7f9-c9c6443ec7d2",
+      "number": 33,
+      "type": "diagram_labelling",
+      "prompt": {
+        "item": "Water inlet"
+      },
+      "correct_answer": "C",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 250.0,
+        "end_s": 254.6,
+        "quote": "water enters through the pipe at the bottom of the tank"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "79935cfe-1c6a-584c-94d5-38113f98e0e1",
+      "number": 34,
+      "type": "diagram_labelling",
+      "prompt": {
+        "item": "Filter"
+      },
+      "correct_answer": "A",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 256.0,
+        "end_s": 261.5,
+        "quote": "the filter sits at the very top, under the lid"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

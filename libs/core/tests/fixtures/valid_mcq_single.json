@@ -1,0 +1,44 @@
+{
+  "id": "e138c244-21c4-5e7d-ac17-0c632e980548",
+  "type": "mcq_single",
+  "instructions": "Choose the correct letter, A, B or C.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "A",
+      "text": "Her supervisor suggested it."
+    },
+    {
+      "key": "B",
+      "text": "The data was easy to access."
+    },
+    {
+      "key": "C",
+      "text": "She had studied it at school."
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "f0d511ba-d9ef-54c8-83d4-4e2a95017e91",
+      "number": 21,
+      "type": "mcq_single",
+      "prompt": {
+        "stem": "Why did Maya choose this research topic?"
+      },
+      "correct_answer": "B",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 180.2,
+        "end_s": 188.9,
+        "quote": "honestly, it was the data being freely available that decided it"
+      },
+      "distractor_note": "Her supervisor's interest (A) is mentioned but rejected.",
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

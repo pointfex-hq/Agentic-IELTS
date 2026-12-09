@@ -1,0 +1,16 @@
+{
+  "additionalProperties": false,
+  "description": "Answer to a text-answer question, e.g. ``{\"text\": \"Greenwood\"}``.",
+  "properties": {
+    "text": {
+      "maxLength": 200,
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "title": "TextAnswer",
+  "type": "object"
+}

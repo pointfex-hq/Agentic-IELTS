@@ -1,0 +1,51 @@
+{
+  "$defs": {
+    "ReasonCode": {
+      "enum": [
+        "correct",
+        "blank",
+        "wrong",
+        "spelling_near_miss",
+        "plural_mismatch",
+        "exceeds_word_limit",
+        "invalid_option"
+      ],
+      "title": "ReasonCode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "is_correct": {
+      "title": "Is Correct",
+      "type": "boolean"
+    },
+    "matched_answer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Matched Answer"
+    },
+    "question_id": {
+      "format": "uuid",
+      "title": "Question Id",
+      "type": "string"
+    },
+    "reason_code": {
+      "$ref": "#/$defs/ReasonCode"
+    }
+  },
+  "required": [
+    "question_id",
+    "is_correct",
+    "reason_code",
+    "matched_answer"
+  ],
+  "title": "GradeResult",
+  "type": "object"
+}

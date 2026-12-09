@@ -1,0 +1,199 @@
+{
+  "$defs": {
+    "Option": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "text"
+      ],
+      "title": "Option",
+      "type": "object"
+    },
+    "QuestionPublic": {
+      "additionalProperties": false,
+      "description": "Question as served before submit. Never contains answers or evidence (§6, §13).",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "number": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Number"
+        },
+        "prompt": {
+          "additionalProperties": true,
+          "title": "Prompt",
+          "type": "object"
+        },
+        "type": {
+          "$ref": "#/$defs/QuestionType"
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "type",
+        "prompt"
+      ],
+      "title": "QuestionPublic",
+      "type": "object"
+    },
+    "QuestionType": {
+      "enum": [
+        "form_completion",
+        "note_completion",
+        "table_completion",
+        "flow_chart_completion",
+        "summary_completion",
+        "sentence_completion",
+        "short_answer",
+        "mcq_single",
+        "mcq_multi",
+        "matching",
+        "map_labelling",
+        "plan_labelling",
+        "diagram_labelling"
+      ],
+      "title": "QuestionType",
+      "type": "string"
+    },
+    "WordLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_number": {
+          "default": false,
+          "title": "Allow Number",
+          "type": "boolean"
+        },
+        "max_words": {
+          "minimum": 1,
+          "title": "Max Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_words"
+      ],
+      "title": "WordLimit",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Question group as served before submit (§6). Contains only QuestionPublic items.",
+  "properties": {
+    "allow_reuse": {
+      "title": "Allow Reuse",
+      "type": "boolean"
+    },
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "image_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Image Key"
+    },
+    "instructions": {
+      "title": "Instructions",
+      "type": "string"
+    },
+    "n_correct": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "N Correct"
+    },
+    "options": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/Option"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Options"
+    },
+    "questions": {
+      "items": {
+        "$ref": "#/$defs/QuestionPublic"
+      },
+      "title": "Questions",
+      "type": "array"
+    },
+    "template": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Template"
+    },
+    "type": {
+      "$ref": "#/$defs/QuestionType"
+    },
+    "word_limit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WordLimit"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "instructions",
+    "word_limit",
+    "options",
+    "n_correct",
+    "allow_reuse",
+    "image_key",
+    "template",
+    "questions"
+  ],
+  "title": "GroupPublic",
+  "type": "object"
+}

@@ -1,0 +1,56 @@
+{
+  "id": "9824ebec-5e42-5655-8fa5-6a20bdc97e06",
+  "type": "summary_completion",
+  "instructions": "Complete the summary below. Write ONE WORD ONLY for each answer.",
+  "word_limit": {
+    "max_words": 1,
+    "allow_number": false
+  },
+  "options": null,
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": "Honeybees find their way using the position of the {{Q:4930d331-3a7e-5142-b4e3-d4756ec3ab37}}. When a forager returns, it communicates the direction of food by performing a {{Q:127fd499-b979-5f40-9421-90e14db68b71}}.",
+  "questions": [
+    {
+      "id": "4930d331-3a7e-5142-b4e3-d4756ec3ab37",
+      "number": 37,
+      "type": "summary_completion",
+      "prompt": {
+        "label": "Bees navigate using the position of the"
+      },
+      "correct_answer": "sun",
+      "accepted_answers": [
+        "sun"
+      ],
+      "evidence": {
+        "start_s": 140.0,
+        "end_s": 145.6,
+        "quote": "foragers rely mainly on the position of the sun"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "127fd499-b979-5f40-9421-90e14db68b71",
+      "number": 38,
+      "type": "summary_completion",
+      "prompt": {
+        "label": "Direction to food is shared through a"
+      },
+      "correct_answer": "dance",
+      "accepted_answers": [
+        "dance"
+      ],
+      "evidence": {
+        "start_s": 150.2,
+        "end_s": 156.4,
+        "quote": "and they pass this on to the hive through a kind of dance"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "43d0c8e4-f5bb-51a1-8789-3508a6ba9d49",
+  "type": "note_completion",
+  "instructions": "Complete the notes below. Write NO MORE THAN TWO WORDS for each answer.",
+  "word_limit": null,
+  "options": null,
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": "## Riverside Community Garden\n\n- Volunteers should bring {{Q:b057606e-8cb1-576f-959c-fabbb78ea2cf}}\n- Work days are on {{Q:e6438934-54fe-51bf-994c-b8db2da8afbf}} mornings\n- Tools are kept in the green shed",
+  "questions": [
+    {
+      "id": "b057606e-8cb1-576f-959c-fabbb78ea2cf",
+      "number": 11,
+      "type": "note_completion",
+      "prompt": {
+        "label": "Volunteers should bring"
+      },
+      "correct_answer": "garden gloves",
+      "accepted_answers": [
+        "garden gloves",
+        "gloves"
+      ],
+      "evidence": {
+        "start_s": 20.1,
+        "end_s": 25.7,
+        "quote": "please remember to bring your own garden gloves"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "e6438934-54fe-51bf-994c-b8db2da8afbf",
+      "number": 12,
+      "type": "note_completion",
+      "prompt": {
+        "label": "Work days are on"
+      },
+      "correct_answer": "Thursday",
+      "accepted_answers": [
+        "Thursday",
+        "Thursdays"
+      ],
+      "evidence": {
+        "start_s": 40.3,
+        "end_s": 44.0,
+        "quote": "we meet every Thursday, rain or shine"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

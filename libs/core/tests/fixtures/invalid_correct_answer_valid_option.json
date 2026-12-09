@@ -1,0 +1,84 @@
+{
+  "id": "99a8a53b-1d83-5251-b615-1141c4fb32b9",
+  "type": "matching",
+  "instructions": "What does the guide say about each room? Choose the correct letter, A-D.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "A",
+      "text": "Visitors may not take photographs."
+    },
+    {
+      "key": "B",
+      "text": "It is only open at weekends."
+    },
+    {
+      "key": "C",
+      "text": "It has recently been refurbished."
+    },
+    {
+      "key": "D",
+      "text": "Visitors can handle some exhibits."
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "9903da71-2b4c-5c92-bd2a-649d0e80ea51",
+      "number": 17,
+      "type": "matching",
+      "prompt": {
+        "item": "The map room"
+      },
+      "correct_answer": "C",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 120.0,
+        "end_s": 124.8,
+        "quote": "the map room has just reopened after the renovation"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "a39f0382-f120-50b1-b0bb-2adf1484ea13",
+      "number": 18,
+      "type": "matching",
+      "prompt": {
+        "item": "The textile gallery"
+      },
+      "correct_answer": "A",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 126.4,
+        "end_s": 131.0,
+        "quote": "photography isn't allowed in the textile gallery"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "ec5e3524-a7b6-5403-a98d-75c21320543c",
+      "number": 19,
+      "type": "matching",
+      "prompt": {
+        "item": "The music room"
+      },
+      "correct_answer": "F",
+      "accepted_answers": [],
+      "evidence": {
+        "start_s": 133.2,
+        "end_s": 138.5,
+        "quote": "in the music room you can try some of the instruments yourself"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

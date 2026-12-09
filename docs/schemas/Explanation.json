@@ -1,0 +1,45 @@
+{
+  "$defs": {
+    "ErrorTag": {
+      "enum": [
+        "spelling",
+        "plural",
+        "word_limit",
+        "number_confusion",
+        "blank",
+        "distractor_trap",
+        "paraphrase_miss",
+        "missed_signpost",
+        "other"
+      ],
+      "title": "ErrorTag",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "error_tag": {
+      "$ref": "#/$defs/ErrorTag"
+    },
+    "tip": {
+      "title": "Tip",
+      "type": "string"
+    },
+    "where_in_audio": {
+      "title": "Where In Audio",
+      "type": "string"
+    },
+    "why_wrong": {
+      "title": "Why Wrong",
+      "type": "string"
+    }
+  },
+  "required": [
+    "why_wrong",
+    "where_in_audio",
+    "tip",
+    "error_tag"
+  ],
+  "title": "Explanation",
+  "type": "object"
+}
