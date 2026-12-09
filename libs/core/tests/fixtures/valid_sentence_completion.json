@@ -4,7 +4,7 @@
   "instructions": "Complete the sentences below. Write NO MORE THAN TWO WORDS for each answer.",
   "word_limit": {
     "max_words": 2,
-    "allow_number": true
+    "allow_number": false
   },
   "options": null,
   "n_correct": null,
