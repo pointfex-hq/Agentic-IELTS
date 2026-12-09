@@ -1,0 +1,47 @@
+name: Bug report
+description: Something is broken or behaves differently from MASTER_CONTEXT.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you see? Include error messages or screenshots.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect
+      description: Reference the MASTER_CONTEXT section (§n) or Rule Book rule if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. make db-up
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - libs/core
+        - apps/api
+        - apps/pipeline
+        - apps/review
+        - apps/web
+        - CI / tooling
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: related
+    attributes:
+      label: Related task or PR
+      placeholder: e.g. L-22, #123

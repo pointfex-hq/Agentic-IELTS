@@ -1,0 +1,12 @@
+[project]
+name = "listening-review"
+version = "0.1.0"
+description = "Internal Streamlit content review tool for the Listening module"
+requires-python = ">=3.12,<3.13"
+dependencies = ["listening-core"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+listening-core = { workspace = true }

@@ -1,0 +1,48 @@
+name: Task (L-xx)
+description: One WBS task. One task = one issue = one PR.
+title: "[L-xx] "
+labels: ["task"]
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Task id
+      description: WBS id, e.g. L-22
+      placeholder: L-22
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Owner role
+      options:
+        - A (Backend lead)
+        - B (AI/LLM)
+        - C (Audio and content pipeline)
+        - D (Frontend)
+        - E (Full-stack and QA)
+    validations:
+      required: true
+  - type: input
+    id: depends_on
+    attributes:
+      label: Depends on
+      placeholder: e.g. L-02, L-05 (or "none")
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Agent prompt
+      description: Paste the contents of prompts/L-xx.md.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Definition of done (docs/MASTER_CONTEXT.md §15)
+      value: |
+        - [ ] Acceptance criteria met
+        - [ ] Tests added and passing (`make lint test`)
+        - [ ] Docs updated if behaviour or contracts changed
+        - [ ] No secrets committed
+        - [ ] PR summary readable by a junior teammate
