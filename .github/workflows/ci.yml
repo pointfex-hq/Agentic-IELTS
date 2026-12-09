@@ -34,7 +34,7 @@ jobs:
       DATABASE_URL: postgresql://ielts:ielts@localhost:5432/ielts
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
