@@ -48,7 +48,8 @@ test-web:
 	pnpm -C $(WEB) test
 
 openapi: ## Regenerate docs/api/openapi.json
-	@echo "openapi: not implemented yet (L-04)"
+	@mkdir -p docs/api
+	PYTHONPATH=apps/api uv run python -m app.main > docs/api/openapi.json.tmp && mv docs/api/openapi.json.tmp docs/api/openapi.json
 
 schema: ## Regenerate JSON Schema in docs/schemas/
 	uv run python scripts/export_schemas.py
