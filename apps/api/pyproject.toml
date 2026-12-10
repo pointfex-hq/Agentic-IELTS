@@ -7,6 +7,7 @@ dependencies = [
     "listening-core",
     "fastapi>=0.115",
     "uvicorn>=0.32",
+    "alembic>=1.20.1",
 ]
 
 [tool.uv]
