@@ -7,6 +7,7 @@ Text-only wireframes for human recreation and review in Figma. They document lay
 ```mermaid
 flowchart TD
   A[Login / register] --> B[Test lobby]
+  B -->|resume in-progress attempt| C
   B -->|choose Exam| C[Exam player: section 1..4]
   B -->|choose Practice| D[Practice player: chosen section]
   C --> Q[Question screen]
@@ -15,6 +16,7 @@ flowchart TD
   C --> R[Review before submit]
   D --> R
   R --> S[Results]
+  R -->|back to questions| Q
   S --> F[Feedback]
   S --> P[Progress dashboard]
   F --> P
@@ -23,27 +25,27 @@ flowchart TD
 
 ## Coverage checklist
 
-- [ ] `login-register.md` — login and registration
-- [ ] `test-lobby.md` — catalog and mode choice
-- [ ] `exam-player.md` — each exam section
-- [ ] `practice-player.md` — a chosen practice section
-- [ ] `review-before-submit.md`
-- [ ] `results.md`
-- [ ] `feedback.md`
-- [ ] `progress-dashboard.md`
-- [ ] `question-form-completion.md`
-- [ ] `question-note-completion.md`
-- [ ] `question-table-completion.md`
-- [ ] `question-flow-chart-completion.md`
-- [ ] `question-summary-completion.md`
-- [ ] `question-sentence-completion.md`
-- [ ] `question-short-answer.md`
-- [ ] `question-mcq-single.md`
-- [ ] `question-mcq-multi.md`
-- [ ] `question-matching.md`
-- [ ] `question-map-labelling.md`
-- [ ] `question-plan-labelling.md`
-- [ ] `question-diagram-labelling.md`
+- [x] `login-register.md` — login and registration
+- [x] `test-lobby.md` — catalog and mode choice
+- [x] `exam-player.md` — each exam section
+- [x] `practice-player.md` — a chosen practice section
+- [x] `review-before-submit.md`
+- [x] `results.md`
+- [x] `feedback.md`
+- [x] `progress-dashboard.md`
+- [x] `question-form-completion.md`
+- [x] `question-note-completion.md`
+- [x] `question-table-completion.md`
+- [x] `question-flow-chart-completion.md`
+- [x] `question-summary-completion.md`
+- [x] `question-sentence-completion.md`
+- [x] `question-short-answer.md`
+- [x] `question-mcq-single.md`
+- [x] `question-mcq-multi.md`
+- [x] `question-matching.md`
+- [x] `question-map-labelling.md`
+- [x] `question-plan-labelling.md`
+- [x] `question-diagram-labelling.md`
 
 ## Assumptions
 

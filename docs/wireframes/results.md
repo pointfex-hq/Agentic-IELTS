@@ -15,7 +15,7 @@
 
 **Primary action:** Open feedback for a question or continue to Progress.
 
-**States:** loading: score placeholders; partial attempt: show raw score and accuracy but no band; feedback pending: label feedback as preparing; error: retry result request.
+**States:** loading: score placeholders; partial attempt: show raw score and accuracy but no band; full-test raw score 0–10: show the label “Below Band 4 (no estimate)”; feedback pending: label feedback as preparing; error: retry result request.
 
 **Exam limits:** None after submission. A band estimate is shown only for a four-section, 40-question attempt and is explicitly labelled Estimated; this is a §4 rule.
 

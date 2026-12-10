@@ -6,13 +6,13 @@
 +-----------------------------------------------+
 | Feedback | Question 14 of 40                   |
 | Your answer | Correct answer | Result           |
-| Explanation | Audio evidence | Study tip        |
+| Why wrong | Where in audio | Tip | Error tag    |
 | Transcript excerpt                            |
 | [Previous] [Next]             [Back to results]|
 +-----------------------------------------------+
 ```
 
-**Elements:** question navigation, learner response, correct answer, reason code, explanation, evidence quote/timestamp, transcript excerpt, study tip and result link.
+**Elements:** question navigation, learner response, correct answer, reason code, `why_wrong`, `where_in_audio`, `tip`, `error_tag`, transcript excerpt, and result link. The error tag is displayed as text alongside the explanation.
 
 **Primary action:** Move through feedback or return to Results.
 

@@ -6,13 +6,14 @@
 +-----------------------------------------------+
 | Agentic IELTS                                  |
 | [Login] [Create account]                       |
+| Display name [________________] (registration) |
 | Email [________________]                       |
 | Password [_____________]                       |
 | [Continue]                                     |
 +-----------------------------------------------+
 ```
 
-**Elements:** login/register switch, email, password, inline validation, submit button, session-expired message and account recovery link if provided by the authentication flow.
+**Elements:** login/register switch, display name for registration, email, password, inline validation, submit button, session-expired message and account recovery link if provided by the authentication flow.
 
 **Primary action:** Authenticate and continue to the Test lobby.
 
