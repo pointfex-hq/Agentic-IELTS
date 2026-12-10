@@ -1,0 +1,3202 @@
+{
+  "components": {
+    "schemas": {
+      "AnswerItem": {
+        "properties": {
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/ChoiceAnswer"
+              }
+            ],
+            "title": "Response"
+          }
+        },
+        "required": [
+          "response",
+          "question_id"
+        ],
+        "title": "AnswerItem",
+        "type": "object"
+      },
+      "AnswerUpsert": {
+        "properties": {
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/ChoiceAnswer"
+              }
+            ],
+            "title": "Response"
+          }
+        },
+        "required": [
+          "response"
+        ],
+        "title": "AnswerUpsert",
+        "type": "object"
+      },
+      "AttemptSection": {
+        "examples": [
+          {
+            "deadline_at": "2026-01-15T09:08:30Z",
+            "groups": [
+              {
+                "allow_reuse": false,
+                "id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                "instructions": "Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+                "questions": [
+                  {
+                    "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+                    "number": 1,
+                    "prompt": {
+                      "label": "Surname"
+                    },
+                    "type": "form_completion"
+                  }
+                ],
+                "type": "form_completion",
+                "word_limit": {
+                  "allow_number": true,
+                  "max_words": 2
+                }
+              }
+            ],
+            "instructions": "You will hear a conversation about booking a hotel room.",
+            "section_no": 1,
+            "started_at": "2026-01-15T09:00:00Z"
+          }
+        ],
+        "properties": {
+          "deadline_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline At"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupPublic"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "section_no": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Section No",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "required": [
+          "section_no",
+          "instructions",
+          "groups",
+          "started_at",
+          "deadline_at"
+        ],
+        "title": "AttemptSection",
+        "type": "object"
+      },
+      "AttemptState": {
+        "examples": [
+          {
+            "answers": [
+              {
+                "question_id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+                "response": {
+                  "text": "Greenwood"
+                },
+                "saved_at": "2026-01-15T09:12:30Z"
+              }
+            ],
+            "current_section": 1,
+            "id": "5e4d3c2b-1a09-4f8e-a7d6-c5b4a3928170",
+            "mode": "exam",
+            "sections": [
+              {
+                "deadline_at": "2026-01-15T09:08:30Z",
+                "groups": [
+                  {
+                    "allow_reuse": false,
+                    "id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                    "instructions": "Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+                    "questions": [
+                      {
+                        "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+                        "number": 1,
+                        "prompt": {
+                          "label": "Surname"
+                        },
+                        "type": "form_completion"
+                      }
+                    ],
+                    "type": "form_completion",
+                    "word_limit": {
+                      "allow_number": true,
+                      "max_words": 2
+                    }
+                  }
+                ],
+                "instructions": "You will hear a conversation about booking a hotel room.",
+                "section_no": 1,
+                "started_at": "2026-01-15T09:00:00Z"
+              }
+            ],
+            "status": "in_progress",
+            "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f"
+          }
+        ],
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/SavedAnswer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "current_section": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Section"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "exam",
+              "practice"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "in_progress",
+              "submitted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "test_id": {
+            "format": "uuid",
+            "title": "Test Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "test_id",
+          "mode",
+          "status",
+          "current_section",
+          "sections",
+          "answers"
+        ],
+        "title": "AttemptState",
+        "type": "object"
+      },
+      "AttemptSummary": {
+        "properties": {
+          "band_estimate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Estimate"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "exam",
+              "practice"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "raw_score": {
+            "title": "Raw Score",
+            "type": "integer"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "raw_score",
+          "band_estimate",
+          "submitted_at"
+        ],
+        "title": "AttemptSummary",
+        "type": "object"
+      },
+      "BatchAnswerUpsert": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerItem"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Answers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "title": "BatchAnswerUpsert",
+        "type": "object"
+      },
+      "CatalogItem": {
+        "examples": [
+          {
+            "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+            "question_types": [
+              "form_completion",
+              "mcq_single",
+              "map_labelling"
+            ],
+            "section_count": 4,
+            "title": "Practice Test 1"
+          }
+        ],
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "question_types": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionType"
+            },
+            "title": "Question Types",
+            "type": "array"
+          },
+          "section_count": {
+            "title": "Section Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "section_count",
+          "question_types"
+        ],
+        "title": "CatalogItem",
+        "type": "object"
+      },
+      "ChoiceAnswer": {
+        "additionalProperties": false,
+        "description": "Answer to a choice-answer question: one option key, e.g. ``{\"choice\": \"C\"}``.\n\nFor ``mcq_multi`` the UI sends one ChoiceAnswer per question slot in the group.",
+        "properties": {
+          "choice": {
+            "title": "Choice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "ChoiceAnswer",
+        "type": "object"
+      },
+      "Credentials": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "Credentials",
+        "type": "object"
+      },
+      "ErrorCode": {
+        "enum": [
+          "not_implemented",
+          "invalid_request",
+          "not_found",
+          "not_authenticated",
+          "forbidden",
+          "rate_limited",
+          "test_not_found",
+          "invalid_sections",
+          "section_not_started",
+          "audio_already_played",
+          "attempt_not_found",
+          "attempt_already_submitted",
+          "attempt_not_submitted",
+          "invalid_answer_payload",
+          "answer_not_editable"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ItemError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per-item failures of a batch request.",
+            "title": "Items"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ErrorEnvelope": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "ErrorTag": {
+        "enum": [
+          "spelling",
+          "plural",
+          "word_limit",
+          "number_confusion",
+          "blank",
+          "distractor_trap",
+          "paraphrase_miss",
+          "missed_signpost",
+          "other"
+        ],
+        "title": "ErrorTag",
+        "type": "string"
+      },
+      "Evidence": {
+        "additionalProperties": false,
+        "properties": {
+          "end_s": {
+            "title": "End S",
+            "type": "number"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "start_s": {
+            "minimum": 0.0,
+            "title": "Start S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "start_s",
+          "end_s",
+          "quote"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
+      "Explanation": {
+        "additionalProperties": false,
+        "properties": {
+          "error_tag": {
+            "$ref": "#/components/schemas/ErrorTag"
+          },
+          "tip": {
+            "title": "Tip",
+            "type": "string"
+          },
+          "where_in_audio": {
+            "title": "Where In Audio",
+            "type": "string"
+          },
+          "why_wrong": {
+            "title": "Why Wrong",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why_wrong",
+          "where_in_audio",
+          "tip",
+          "error_tag"
+        ],
+        "title": "Explanation",
+        "type": "object"
+      },
+      "Feedback": {
+        "examples": [
+          {
+            "items": [
+              {
+                "question_id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f"
+              }
+            ],
+            "status": "pending"
+          }
+        ],
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "ready"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "items"
+        ],
+        "title": "Feedback",
+        "type": "object"
+      },
+      "FeedbackItem": {
+        "properties": {
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Explanation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "explanation"
+        ],
+        "title": "FeedbackItem",
+        "type": "object"
+      },
+      "GroupPublic": {
+        "additionalProperties": false,
+        "description": "Question group as served before submit (\u00a76). Contains only QuestionPublic items.",
+        "properties": {
+          "allow_reuse": {
+            "title": "Allow Reuse",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "image_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Key"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "n_correct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Correct"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Option"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionPublic"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          },
+          "word_limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WordLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "instructions",
+          "word_limit",
+          "options",
+          "n_correct",
+          "allow_reuse",
+          "image_key",
+          "template",
+          "questions"
+        ],
+        "title": "GroupPublic",
+        "type": "object"
+      },
+      "ItemError": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "code"
+        ],
+        "title": "ItemError",
+        "type": "object"
+      },
+      "Option": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ],
+        "title": "Option",
+        "type": "object"
+      },
+      "ProgressSummary": {
+        "description": "Learner progress (L-31). Empty lists for a learner with no submitted attempts.",
+        "examples": [
+          {
+            "error_tags": {
+              "distractor_trap": 3,
+              "spelling": 4
+            },
+            "history": [
+              {
+                "band_estimate": 7.0,
+                "id": "5e4d3c2b-1a09-4f8e-a7d6-c5b4a3928170",
+                "mode": "exam",
+                "raw_score": 31,
+                "submitted_at": "2026-01-15T09:40:00Z"
+              }
+            ],
+            "recent_type_accuracy": [
+              {
+                "attempted": 10,
+                "correct": 6,
+                "question_type": "mcq_single"
+              }
+            ],
+            "type_accuracy": [
+              {
+                "attempted": 20,
+                "correct": 11,
+                "question_type": "mcq_single"
+              }
+            ],
+            "weakest_types": [
+              "mcq_single"
+            ]
+          }
+        ],
+        "properties": {
+          "error_tags": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ErrorTag"
+            },
+            "title": "Error Tags",
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptSummary"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "recent_type_accuracy": {
+            "description": "Accuracy by type over the last five submitted attempts.",
+            "items": {
+              "$ref": "#/components/schemas/TypeAccuracy"
+            },
+            "title": "Recent Type Accuracy",
+            "type": "array"
+          },
+          "type_accuracy": {
+            "items": {
+              "$ref": "#/components/schemas/TypeAccuracy"
+            },
+            "title": "Type Accuracy",
+            "type": "array"
+          },
+          "weakest_types": {
+            "description": "Weakest first; only types with at least 10 answered questions.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionType"
+            },
+            "title": "Weakest Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type_accuracy",
+          "recent_type_accuracy",
+          "error_tags",
+          "history",
+          "weakest_types"
+        ],
+        "title": "ProgressSummary",
+        "type": "object"
+      },
+      "Question": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_answers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Accepted Answers",
+            "type": "array"
+          },
+          "correct_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Correct Answer"
+          },
+          "difficulty": {
+            "default": 3,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Difficulty",
+            "type": "integer"
+          },
+          "distractor_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distractor Note"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/Evidence"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "maximum": 40.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "prompt": {
+            "additionalProperties": true,
+            "title": "Prompt",
+            "type": "object"
+          },
+          "status": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "validated",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "type",
+          "prompt",
+          "correct_answer",
+          "evidence"
+        ],
+        "title": "Question",
+        "type": "object"
+      },
+      "QuestionPublic": {
+        "additionalProperties": false,
+        "description": "Question as served before submit. Never contains answers or evidence (\u00a76, \u00a713).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "prompt": {
+            "additionalProperties": true,
+            "title": "Prompt",
+            "type": "object"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "type",
+          "prompt"
+        ],
+        "title": "QuestionPublic",
+        "type": "object"
+      },
+      "QuestionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "correct_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Correct Answer"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/Evidence"
+          },
+          "is_correct": {
+            "title": "Is Correct",
+            "type": "boolean"
+          },
+          "matched_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Answer"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "reason_code": {
+            "$ref": "#/components/schemas/ReasonCode"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/ChoiceAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response"
+          }
+        },
+        "required": [
+          "question_id",
+          "is_correct",
+          "reason_code",
+          "matched_answer",
+          "response",
+          "correct_answer",
+          "evidence"
+        ],
+        "title": "QuestionResult",
+        "type": "object"
+      },
+      "QuestionType": {
+        "enum": [
+          "form_completion",
+          "note_completion",
+          "table_completion",
+          "flow_chart_completion",
+          "summary_completion",
+          "sentence_completion",
+          "short_answer",
+          "mcq_single",
+          "mcq_multi",
+          "matching",
+          "map_labelling",
+          "plan_labelling",
+          "diagram_labelling"
+        ],
+        "title": "QuestionType",
+        "type": "string"
+      },
+      "ReasonCode": {
+        "enum": [
+          "correct",
+          "blank",
+          "wrong",
+          "spelling_near_miss",
+          "plural_mismatch",
+          "exceeds_word_limit",
+          "invalid_option"
+        ],
+        "title": "ReasonCode",
+        "type": "string"
+      },
+      "Recommendation": {
+        "examples": [
+          {
+            "question_type": "mcq_single",
+            "tip": "Read all options before the audio starts. Listen for the speaker correcting themselves."
+          }
+        ],
+        "properties": {
+          "question_type": {
+            "$ref": "#/components/schemas/QuestionType"
+          },
+          "tip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tip"
+          }
+        },
+        "required": [
+          "question_type",
+          "tip"
+        ],
+        "title": "Recommendation",
+        "type": "object"
+      },
+      "Registration": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "display_name"
+        ],
+        "title": "Registration",
+        "type": "object"
+      },
+      "Reject": {
+        "properties": {
+          "reject_reason": {
+            "title": "Reject Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reject_reason"
+        ],
+        "title": "Reject",
+        "type": "object"
+      },
+      "Result": {
+        "examples": [
+          {
+            "accuracy_percent": 77.5,
+            "band_estimate": 7.0,
+            "label": "Estimated",
+            "questions": [
+              {
+                "correct_answer": "Greenwood",
+                "evidence": {
+                  "end_s": 44.8,
+                  "quote": "It's Greenwood, G-R-E-E-N-W-O-O-D.",
+                  "start_s": 41.2
+                },
+                "is_correct": false,
+                "question_id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+                "reason_code": "spelling_near_miss",
+                "response": {
+                  "text": "Grenwood"
+                }
+              }
+            ],
+            "raw_score": 31,
+            "section_scores": [
+              {
+                "raw_score": 9,
+                "section_no": 1
+              },
+              {
+                "raw_score": 8,
+                "section_no": 2
+              },
+              {
+                "raw_score": 7,
+                "section_no": 3
+              },
+              {
+                "raw_score": 7,
+                "section_no": 4
+              }
+            ],
+            "type_accuracy": [
+              {
+                "attempted": 10,
+                "correct": 9,
+                "question_type": "form_completion"
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "accuracy_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Accuracy Percent",
+            "type": "number"
+          },
+          "band_estimate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Estimate"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionResult"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "raw_score": {
+            "title": "Raw Score",
+            "type": "integer"
+          },
+          "section_scores": {
+            "items": {
+              "$ref": "#/components/schemas/SectionScore"
+            },
+            "title": "Section Scores",
+            "type": "array"
+          },
+          "type_accuracy": {
+            "items": {
+              "$ref": "#/components/schemas/TypeAccuracy"
+            },
+            "title": "Type Accuracy",
+            "type": "array"
+          }
+        },
+        "required": [
+          "accuracy_percent",
+          "raw_score",
+          "band_estimate",
+          "label",
+          "section_scores",
+          "type_accuracy",
+          "questions"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "SavedAnswer": {
+        "examples": [
+          {
+            "question_id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+            "response": {
+              "text": "Greenwood"
+            },
+            "saved_at": "2026-01-15T09:12:30Z"
+          }
+        ],
+        "properties": {
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/ChoiceAnswer"
+              }
+            ],
+            "title": "Response"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "response",
+          "question_id",
+          "saved_at"
+        ],
+        "title": "SavedAnswer",
+        "type": "object"
+      },
+      "SectionInfo": {
+        "properties": {
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "section_no": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Section No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "section_no",
+          "instructions"
+        ],
+        "title": "SectionInfo",
+        "type": "object"
+      },
+      "SectionScore": {
+        "properties": {
+          "raw_score": {
+            "title": "Raw Score",
+            "type": "integer"
+          },
+          "section_no": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Section No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "section_no",
+          "raw_score"
+        ],
+        "title": "SectionScore",
+        "type": "object"
+      },
+      "SignedAudio": {
+        "examples": [
+          {
+            "expires_at": "2026-01-15T09:15:00Z",
+            "url": "https://audio.example/section-1.mp3?expires=1768468800&sig=abc123"
+          }
+        ],
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "SignedAudio",
+        "type": "object"
+      },
+      "StartAttempt": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "exam",
+              "practice"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "section_nos": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 4.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Nos"
+          },
+          "test_id": {
+            "format": "uuid",
+            "title": "Test Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "test_id",
+          "mode"
+        ],
+        "title": "StartAttempt",
+        "type": "object"
+      },
+      "SubmitResult": {
+        "examples": [
+          {
+            "accuracy_percent": 77.5,
+            "band_estimate": 7.0,
+            "label": "Estimated",
+            "raw_score": 31,
+            "section_scores": [
+              {
+                "raw_score": 9,
+                "section_no": 1
+              },
+              {
+                "raw_score": 8,
+                "section_no": 2
+              },
+              {
+                "raw_score": 7,
+                "section_no": 3
+              },
+              {
+                "raw_score": 7,
+                "section_no": 4
+              }
+            ],
+            "type_accuracy": [
+              {
+                "attempted": 10,
+                "correct": 9,
+                "question_type": "form_completion"
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "accuracy_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Accuracy Percent",
+            "type": "number"
+          },
+          "band_estimate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Estimate"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "raw_score": {
+            "title": "Raw Score",
+            "type": "integer"
+          },
+          "section_scores": {
+            "items": {
+              "$ref": "#/components/schemas/SectionScore"
+            },
+            "title": "Section Scores",
+            "type": "array"
+          },
+          "type_accuracy": {
+            "items": {
+              "$ref": "#/components/schemas/TypeAccuracy"
+            },
+            "title": "Type Accuracy",
+            "type": "array"
+          }
+        },
+        "required": [
+          "accuracy_percent",
+          "raw_score",
+          "band_estimate",
+          "label",
+          "section_scores",
+          "type_accuracy"
+        ],
+        "title": "SubmitResult",
+        "type": "object"
+      },
+      "TestDetail": {
+        "examples": [
+          {
+            "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+            "question_types": [
+              "form_completion",
+              "mcq_single",
+              "map_labelling"
+            ],
+            "section_count": 4,
+            "sections": [
+              {
+                "instructions": "Section 1 instructions.",
+                "section_no": 1
+              },
+              {
+                "instructions": "Section 2 instructions.",
+                "section_no": 2
+              },
+              {
+                "instructions": "Section 3 instructions.",
+                "section_no": 3
+              },
+              {
+                "instructions": "Section 4 instructions.",
+                "section_no": 4
+              }
+            ],
+            "title": "Practice Test 1"
+          }
+        ],
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "question_types": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionType"
+            },
+            "title": "Question Types",
+            "type": "array"
+          },
+          "section_count": {
+            "title": "Section Count",
+            "type": "integer"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionInfo"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "section_count",
+          "question_types",
+          "sections"
+        ],
+        "title": "TestDetail",
+        "type": "object"
+      },
+      "TextAnswer": {
+        "additionalProperties": false,
+        "description": "Answer to a text-answer question, e.g. ``{\"text\": \"Greenwood\"}``.",
+        "properties": {
+          "text": {
+            "maxLength": 200,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TextAnswer",
+        "type": "object"
+      },
+      "Token": {
+        "examples": [
+          {
+            "access_token": "eyJhbGciOiJIUzI1NiJ9.example.signature"
+          }
+        ],
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token"
+        ],
+        "title": "Token",
+        "type": "object"
+      },
+      "TypeAccuracy": {
+        "properties": {
+          "attempted": {
+            "title": "Attempted",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "question_type": {
+            "$ref": "#/components/schemas/QuestionType"
+          }
+        },
+        "required": [
+          "question_type",
+          "attempted",
+          "correct"
+        ],
+        "title": "TypeAccuracy",
+        "type": "object"
+      },
+      "User": {
+        "examples": [
+          {
+            "display_name": "Rahim",
+            "email": "learner@example.com",
+            "id": "8f9d3a52-3c1e-4b47-9a0e-1f2b3c4d5e6f",
+            "role": "learner"
+          }
+        ],
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "learner",
+              "admin"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "role"
+        ],
+        "title": "User",
+        "type": "object"
+      },
+      "WordLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_number": {
+            "default": false,
+            "title": "Allow Number",
+            "type": "boolean"
+          },
+          "max_words": {
+            "minimum": 1.0,
+            "title": "Max Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_words"
+        ],
+        "title": "WordLimit",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Agentic IELTS Listening API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/admin/audio": {
+      "post": {
+        "description": "Store an uploaded MP3 and create its ``audios`` row.\n\nThe body is raw audio bytes (L-04 contract), so metadata that cannot be derived\nfrom the bytes stays neutral: ``duration_s=0.0``, ``source='tts'``,\n``qa_status='pending'``. The content pipeline later fills the real values.",
+        "operationId": "upload_audio_api_v1_admin_audio_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "title": "Payload",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Upload Audio",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/questions": {
+      "get": {
+        "operationId": "questions_api_v1_admin_questions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Question"
+                  },
+                  "title": "Response Questions Api V1 Admin Questions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Questions",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "operationId": "update_question_api_v1_admin_questions_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Update Question",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/questions/{id}/approve": {
+      "post": {
+        "operationId": "approve_api_v1_admin_questions__id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Approve",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/questions/{id}/reject": {
+      "post": {
+        "operationId": "reject_api_v1_admin_questions__id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Reject",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/attempts": {
+      "post": {
+        "operationId": "start_attempt_api_v1_attempts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartAttempt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Start Attempt",
+        "tags": [
+          "attempts"
+        ]
+      }
+    },
+    "/api/v1/attempts/{id}": {
+      "get": {
+        "operationId": "get_attempt_api_v1_attempts__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Get Attempt",
+        "tags": [
+          "attempts"
+        ]
+      }
+    },
+    "/api/v1/attempts/{id}/answers": {
+      "put": {
+        "operationId": "autosave_api_v1_attempts__id__answers_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchAnswerUpsert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedAnswer"
+                  },
+                  "title": "Response Autosave Api V1 Attempts  Id  Answers Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Autosave",
+        "tags": [
+          "attempts"
+        ]
+      }
+    },
+    "/api/v1/attempts/{id}/answers/{question_id}": {
+      "put": {
+        "operationId": "save_answer_api_v1_attempts__id__answers__question_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerUpsert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Save Answer",
+        "tags": [
+          "attempts"
+        ]
+      }
+    },
+    "/api/v1/attempts/{id}/feedback": {
+      "get": {
+        "operationId": "feedback_api_v1_attempts__id__feedback_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Feedback",
+        "tags": [
+          "results"
+        ]
+      }
+    },
+    "/api/v1/attempts/{id}/result": {
+      "get": {
+        "operationId": "result_api_v1_attempts__id__result_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Result",
+        "tags": [
+          "results"
+        ]
+      }
+    },
+    "/api/v1/attempts/{id}/sections/{n}/audio": {
+      "get": {
+        "operationId": "audio_url_api_v1_attempts__id__sections__n__audio_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "maximum": 4,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedAudio"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Audio Url",
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/api/v1/attempts/{id}/sections/{n}/start": {
+      "post": {
+        "operationId": "start_section_api_v1_attempts__id__sections__n__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "maximum": 4,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptSection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Start Section",
+        "tags": [
+          "attempts"
+        ]
+      }
+    },
+    "/api/v1/attempts/{id}/submit": {
+      "post": {
+        "operationId": "submit_api_v1_attempts__id__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Submit",
+        "tags": [
+          "results"
+        ]
+      }
+    },
+    "/api/v1/audio/files/{key}": {
+      "get": {
+        "operationId": "stream_audio_api_v1_audio_files__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expires"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sig",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sig"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Stream Audio",
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "description": "Exchange the httpOnly refresh cookie set by login for a new access token.",
+        "operationId": "refresh_api_v1_auth_refresh_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "refresh_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Refresh Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Refresh",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Registration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Register",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/me/progress": {
+      "get": {
+        "operationId": "progress_api_v1_me_progress_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Progress",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
+    "/api/v1/me/recommendations": {
+      "get": {
+        "operationId": "recommendations_api_v1_me_recommendations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Recommendation"
+                  },
+                  "title": "Response Recommendations Api V1 Me Recommendations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Recommendations",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
+    "/api/v1/tests": {
+      "get": {
+        "operationId": "catalog_api_v1_tests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogItem"
+                  },
+                  "title": "Response Catalog Api V1 Tests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Catalog",
+        "tags": [
+          "tests"
+        ]
+      }
+    },
+    "/api/v1/tests/{id}": {
+      "get": {
+        "operationId": "test_detail_api_v1_tests__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Test Detail",
+        "tags": [
+          "tests"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Ready Ready Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready"
+      }
+    }
+  }
+}

@@ -1,0 +1,176 @@
+"""Listening catalog and sessions. All functions run inside the caller's transaction.
+
+Learner-facing rows are built only from public columns. Private marking fields
+(correct_answer, accepted_answers, evidence, distractor_note) are never selected here.
+"""
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from app.deps import Cursor
+from app.errors import ApiError, ErrorCode
+from app.services import modes
+from listening_core.schemas.question_bank import GroupPublic, QuestionPublic
+
+ALL_SECTIONS = [1, 2, 3, 4]
+
+_CATALOG = """
+SELECT t.id, t.title, count(DISTINCT s.id) AS section_count,
+  coalesce(array_agg(DISTINCT g.type::text ORDER BY g.type::text)
+           FILTER (WHERE g.type IS NOT NULL), '{{}}') AS question_types
+FROM tests t
+LEFT JOIN sections s ON s.test_id = t.id
+LEFT JOIN question_groups g ON g.section_id = s.id
+WHERE t.status = 'published' {where}
+GROUP BY t.id ORDER BY t.title, t.id
+"""
+
+
+def catalog(db: Cursor) -> list[dict[str, Any]]:
+    db.execute(_CATALOG.format(where=""))
+    return db.fetchall()
+
+
+def test_detail(db: Cursor, test_id: UUID) -> dict[str, Any]:
+    db.execute(_CATALOG.format(where="AND t.id = %s"), (test_id,))
+    entry = db.fetchone()
+    if entry is None:
+        raise ApiError(404, ErrorCode.TEST_NOT_FOUND)
+    db.execute(
+        "SELECT section_no, instructions FROM sections WHERE test_id = %s ORDER BY section_no",
+        (test_id,),
+    )
+    return {**entry, "sections": db.fetchall()}
+
+
+def owned_attempt(db: Cursor, user_id: UUID, attempt_id: UUID) -> dict[str, Any]:
+    """Lock the attempt row for the rest of the transaction."""
+    db.execute(
+        """SELECT id, test_id, user_id, mode, status, section_nos, current_section
+        FROM attempts WHERE id = %s FOR UPDATE""",
+        (attempt_id,),
+    )
+    row = db.fetchone()
+    if row is None:
+        raise ApiError(404, ErrorCode.ATTEMPT_NOT_FOUND)
+    if row["user_id"] != user_id:
+        raise ApiError(403, ErrorCode.FORBIDDEN)
+    return row
+
+
+def choose_sections(mode: str, available: list[int], requested: list[int] | None) -> list[int]:
+    chosen = sorted(available if requested is None else requested)
+    if (
+        not chosen
+        or len(chosen) != len(set(chosen))
+        or not set(chosen) <= set(available)
+        or (mode == "exam" and chosen != ALL_SECTIONS)
+    ):
+        raise ApiError(422, ErrorCode.INVALID_SECTIONS)
+    return chosen
+
+
+def start_attempt(
+    db: Cursor, user_id: UUID, test_id: UUID, mode: str, section_nos: list[int] | None
+) -> UUID:
+    """Create an attempt, or return the in-progress one for the same user, test and mode."""
+    detail = test_detail(db, test_id)
+    chosen = choose_sections(mode, [s["section_no"] for s in detail["sections"]], section_nos)
+    # Serialize per learner so concurrent retries cannot create two in-progress attempts.
+    db.execute("SELECT id FROM users WHERE id = %s FOR UPDATE", (user_id,))
+    if db.fetchone() is None:
+        raise ApiError(401, ErrorCode.NOT_AUTHENTICATED)
+    db.execute(
+        """SELECT id FROM attempts WHERE user_id = %s AND test_id = %s AND mode = %s
+        AND status = 'in_progress' ORDER BY started_at, id LIMIT 1""",
+        (user_id, test_id, mode),
+    )
+    row = db.fetchone()
+    if row is not None:
+        return UUID(str(row["id"]))
+    db.execute(
+        """INSERT INTO attempts (user_id, test_id, mode, section_nos, status, started_at)
+        VALUES (%s, %s, %s, %s, 'in_progress', now()) RETURNING id""",
+        (user_id, test_id, mode, chosen),
+    )
+    created = db.fetchone()
+    if created is None:
+        raise RuntimeError("attempt insert returned no row")
+    return UUID(str(created["id"]))
+
+
+def start_section(db: Cursor, user_id: UUID, attempt_id: UUID, number: int, now: datetime) -> None:
+    """Idempotent: a second call keeps the first started_at and deadline (rules: L-23)."""
+    modes.start_section(db, owned_attempt(db, user_id, attempt_id), number, now)
+
+
+def _sections(db: Cursor, attempt: dict[str, Any]) -> list[dict[str, Any]]:
+    db.execute(
+        """SELECT s.id, s.section_no, s.instructions, w.started_at, w.deadline_at
+        FROM sections s
+        LEFT JOIN attempt_sections w ON w.section_no = s.section_no AND w.attempt_id = %s
+        WHERE s.test_id = %s AND s.section_no = ANY(%s) ORDER BY s.section_no""",
+        (attempt["id"], attempt["test_id"], attempt["section_nos"]),
+    )
+    sections = db.fetchall()
+    section_ids = [s["id"] for s in sections]
+    db.execute(
+        """SELECT id, section_id, type::text AS type, instructions, word_limit, options,
+        n_correct, allow_reuse, image_key, template
+        FROM question_groups WHERE section_id = ANY(%s) ORDER BY position, id""",
+        (section_ids,),
+    )
+    groups = db.fetchall()
+    db.execute(
+        """SELECT q.id, q.group_id, q.number, q.prompt FROM questions q
+        WHERE q.group_id = ANY(%s) ORDER BY q.number""",
+        ([g["id"] for g in groups],),
+    )
+    questions: dict[UUID, list[QuestionPublic]] = {}
+    types = {g["id"]: g["type"] for g in groups}
+    for row in db.fetchall():
+        group_id = row.pop("group_id")
+        questions.setdefault(group_id, []).append(
+            QuestionPublic.model_validate({**row, "type": types[group_id]})
+        )
+    by_section: dict[UUID, list[GroupPublic]] = {}
+    for group in groups:
+        section_id = group.pop("section_id")
+        by_section.setdefault(section_id, []).append(
+            GroupPublic.model_validate({**group, "questions": questions.get(group["id"], [])})
+        )
+    return [
+        {
+            "section_no": s["section_no"],
+            "instructions": s["instructions"],
+            "started_at": s["started_at"],
+            "deadline_at": s["deadline_at"],
+            "groups": [g.model_dump(mode="json") for g in by_section.get(s["id"], [])],
+        }
+        for s in sections
+    ]
+
+
+def attempt_state(db: Cursor, user_id: UUID, attempt_id: UUID) -> dict[str, Any]:
+    attempt = owned_attempt(db, user_id, attempt_id)
+    db.execute(
+        """SELECT question_id, response, saved_at FROM answers
+        WHERE attempt_id = %s AND response <> 'null'::jsonb ORDER BY question_id""",
+        (attempt_id,),
+    )
+    answers = db.fetchall()
+    return {
+        "id": attempt["id"],
+        "test_id": attempt["test_id"],
+        "mode": attempt["mode"],
+        "status": attempt["status"],
+        "current_section": attempt["current_section"],
+        "sections": _sections(db, attempt),
+        "answers": answers,
+    }
+
+
+def section_state(db: Cursor, user_id: UUID, attempt_id: UUID, number: int) -> dict[str, Any]:
+    state = attempt_state(db, user_id, attempt_id)
+    return next(s for s in state["sections"] if s["section_no"] == number)

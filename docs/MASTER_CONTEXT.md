@@ -168,6 +168,7 @@ All PKs are UUID (`gen_random_uuid()`), all tables have `created_at`, mutable on
 | `user_error_stats` | user_id, error_tag, count (unique user+tag) |
 | `progress_processed_attempts` | attempt_id (PK) (makes progress updates idempotent) |
 | `llm_cache` | key (PK, hash), response (JSONB), model, created_at, expires_at |
+| `llm_daily_spend` | day (UTC date, PK), usd (reserved and settled spend), created_at, updated_at |
 
 Rules: never edit an applied Alembic migration, add a new one. One migration per PR. Questions are immutable once their test is `published` (create a new version instead).
 
@@ -243,16 +244,17 @@ Errors always use `{"error":{"code":"snake_case_code","message":"human text"}}` 
 
 | Method + path | Purpose |
 |---|---|
-| `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | accounts (L-21) |
+| `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` | accounts (L-21). Login returns `Token` and sets the `refresh_token` cookie; refresh reads that cookie and returns a new `Token` (401 `not_authenticated` if missing, expired or invalid) |
 | `GET /tests`, `GET /tests/{id}` | catalog of **published** tests |
 | `POST /attempts` `{test_id, mode, section_nos?}` | start, or return the existing in-progress attempt for same user+test+mode |
 | `GET /attempts/{id}` | `AttemptState`: sections, `QuestionPublic` groups, saved answers, deadlines, status |
 | `POST /attempts/{id}/sections/{n}/start` | marks the section started, sets deadline |
 | `GET /attempts/{id}/sections/{n}/audio` | returns `{url, expires_at}` signed URL. Exam: once per section else `403 audio_already_played` |
+| `GET /audio/files/{key}?expires&sig` | local-store audio via HMAC-signed URL (no bearer auth; `403` on bad or expired signature; supports `Range`) |
 | `PUT /attempts/{id}/answers/{question_id}` `{response}` | idempotent upsert |
 | `PUT /attempts/{id}/answers` `{answers:[...]}` | batch autosave (max 40) |
 | `POST /attempts/{id}/submit` | lock, grade, score, enqueue feedback |
-| `GET /attempts/{id}/result` | raw, band estimate, section/type scores, per-question graded rows with correct answer + evidence (only after submit) |
+| `GET /attempts/{id}/result` | raw, accuracy_percent (0–100), band estimate, section/type scores, per-question graded rows with correct answer + evidence (only after submit) |
 | `GET /attempts/{id}/feedback` | explanations; `status: pending|ready` for polling |
 | `GET /me/progress`, `GET /me/recommendations` | progress + next practice |
 | `GET/PATCH /admin/questions`, `POST /admin/questions/{id}/approve|reject`, `POST /admin/audio` | review tool + uploads |
@@ -326,6 +328,9 @@ Audio source rule: default is TTS (script is known, transcript is exact). Real r
 
 ## §10 LLM layer rules
 
+With LLM_DAILY_BUDGET_USD configured, API and offline workers reserve estimated cost in a shared UTC-day row before each provider attempt. Successful calls settle to reported usage. A failed settlement retains the reservation and returns the paid response. Offline jobs receive BudgetExceededError when funds run out. Learner-facing callers catch LearnerFallbackError on exhaustion, transient provider failure or invalid structured output after the repair retry, then use the deterministic §11 template.
+
+
 - One wrapper `listening_core.llm.client.LLMClient` (`generate_structured(model_cls, system, user, *, model, temperature, max_tokens)`), built in L-50; cache, budget and rate limits are added on top in L-33. Providers are swappable by env. No direct provider SDK calls elsewhere.
 - Every call returns a validated Pydantic object. On validation failure: one automatic repair retry, then raise.
 - Prompts are files: `apps/pipeline/prompts/<name>.v<N>.md` and `apps/api/app/services/feedback/prompts/<name>.v<N>.md`. Prompts have a header with `name`, `version`, `inputs`. Saved outputs record `prompt_version`.
@@ -363,9 +368,12 @@ Flow after `POST /submit`: grade (sync) -> score -> response returns -> backgrou
 
 ## §13 Security, privacy, configuration
 
+Set `CORS_ORIGINS` to the comma-separated web origins. Set `TRUSTED_PROXIES` to explicit ingress IPs or CIDRs. Only those peers may forward the client IP and HTTPS scheme for auth throttling and HSTS. Configure the ingress to overwrite untrusted forwarding headers, and use Uvicorn with `--no-proxy-headers` so the application sees the original peer. Empty settings trust no proxy and permit no cross-origin credentials.
+
+
 - Pre-submit endpoints must never expose `correct_answer`, `accepted_answers`, `evidence`, `distractor_note` (automated leak test in L-46).
 - Audio only via short-lived signed URLs (TTL 15 min, HMAC with `AUDIO_URL_SECRET` or S3 presign). No public bucket.
-- Passwords hashed with argon2. JWT expiry 60 min with refresh via cookie. Rate limit auth and submit.
+- Passwords hashed with argon2. Access JWT expiry 60 min. Refresh token: stateless JWT signed with `JWT_SECRET`, expiry 7 days, sent only as the httpOnly `refresh_token` cookie, with a token-type claim so it is never accepted as an access token. No server-side token store (no table, no migration). Rate limit auth and submit.
 - Users access only their own attempts (403 otherwise).
 - Secrets only from env. `.env.example` lists names, never values. Never commit keys.
 - Env vars: `DATABASE_URL, JWT_SECRET, ADMIN_API_KEY, AUDIO_STORE (local|s3), S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY, AUDIO_URL_SECRET, LLM_PROVIDER, LLM_API_KEY, LLM_MODEL_GENERATOR, LLM_MODEL_VALIDATOR, LLM_MODEL_EXPLAINER, LLM_DAILY_BUDGET_USD, TTS_PROVIDER, TTS_API_KEY, ASR_PROVIDER, ASR_API_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_HOST, EXAM_REVIEW_SECONDS, FEEDBACK_DEFAULT_LANG`.

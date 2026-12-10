@@ -7,6 +7,7 @@ logs, ``repr()`` or error messages.
 
 import os
 from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
@@ -79,3 +80,16 @@ def load_llm_settings(env: Mapping[str, str] | None = None) -> LLMSettings:
         model_explainer=get("LLM_MODEL_EXPLAINER"),
         langfuse=langfuse,
     )
+
+
+def daily_budget_usd() -> Decimal | None:
+    raw = os.getenv("LLM_DAILY_BUDGET_USD", "").strip()
+    if not raw:
+        return None
+    try:
+        value = Decimal(raw)
+    except InvalidOperation as exc:
+        raise ValueError("LLM_DAILY_BUDGET_USD must be a finite nonnegative amount") from exc
+    if not value.is_finite() or value < 0:
+        raise ValueError("LLM_DAILY_BUDGET_USD must be a finite nonnegative amount")
+    return value
