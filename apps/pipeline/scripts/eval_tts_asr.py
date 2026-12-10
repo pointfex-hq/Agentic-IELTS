@@ -19,6 +19,7 @@ from pathlib import Path
 
 from asr.base import (
     ASRProvider,
+    ASRProviderError,
     GoogleCloudSpeechToTextProvider,
     OpenAIWhisperProvider,
 )
@@ -26,6 +27,7 @@ from tts.base import (
     ElevenLabsTTSProvider,
     GoogleCloudTTSProvider,
     TTSProvider,
+    TTSProviderError,
     VoiceInfo,
 )
 
@@ -169,7 +171,10 @@ def load_price_table(path: Path) -> dict[str, dict[str, float | None]]:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"Cannot read price table {path}: {exc}") from exc
+        raise ValueError(
+            f"Cannot read price table {path}; file must use JSON syntax "
+            f"(valid YAML-compatible JSON): {exc}"
+        ) from exc
     if not isinstance(payload, dict) or not isinstance(payload.get("providers"), dict):
         raise ValueError("Price table must contain a providers mapping")
     result: dict[str, dict[str, float | None]] = {}
@@ -288,7 +293,19 @@ def _english_voices(voices: list[VoiceInfo]) -> list[VoiceInfo]:
             for code in voice.language_codes
         )
     ]
-    return sorted(english, key=lambda voice: (voice.id, voice.name))
+    if not english:
+        english = [voice for voice in voices if not voice.language_codes]
+    return sorted(
+        english,
+        key=lambda voice: (
+            not any(
+                code.casefold() == "en-gb" or code.casefold().startswith("en-gb-")
+                for code in voice.language_codes
+            ),
+            voice.id,
+            voice.name,
+        ),
+    )
 
 
 def _voice_inventory(voices: list[VoiceInfo], selected: list[VoiceInfo]) -> tuple[str, str]:
@@ -326,6 +343,7 @@ def benchmark_tts(
     samples: list[Sample],
     prices: dict[str, dict[str, float | None]],
     output_dir: Path,
+    voice_selections: dict[str, list[str]] | None = None,
 ) -> tuple[list[TTSResult], list[AudioSample]]:
     providers: list[tuple[str, str, str, TTSProvider | None]] = [
         (
@@ -368,57 +386,115 @@ def benchmark_tts(
                 )
             continue
 
-        available_voices = provider.list_voices()
-        english_voices = _english_voices(available_voices)
-        if not english_voices:
-            raise RuntimeError(f"{label} returned no English voices")
-        for sample in samples:
-            speakers = list(dict.fromkeys(turn.speaker for turn in sample.turns))
-            selected = {
-                speaker: english_voices[index % len(english_voices)]
-                for index, speaker in enumerate(speakers)
-            }
-            audio_turns: list[bytes] = []
-            started = time.perf_counter()
-            for turn in sample.turns:
-                audio_turns.append(provider.synthesize(turn.text, selected[turn.speaker].id))
-            latency_s = time.perf_counter() - started
-            audio = combine_wav_turns(audio_turns)
-            duration_s = wav_duration_s(audio)
-            filename = f"{provider_id}__{sample.name}.wav"
-            audio_path = output_dir / filename
-            audio_path.write_bytes(audio)
-            voices = list(dict.fromkeys(selected.values()))
-            voice_summary, accent_summary = _voice_inventory(english_voices, voices)
-            characters = sum(len(turn.text) for turn in sample.turns)
-            unit_price = prices.get(provider_id, {}).get("tts_usd_per_1000_characters")
-            results.append(
+        try:
+            available_voices = provider.list_voices()
+            english_voices = _english_voices(available_voices)
+            configured_voice_ids = (voice_selections or {}).get(provider_id)
+            if configured_voice_ids is None:
+                if not english_voices:
+                    raise ValueError(f"{label} returned no English voices")
+                selectable_voices = english_voices
+            else:
+                if not configured_voice_ids:
+                    raise ValueError(f"{label} voice selection must include at least one ID")
+                candidate_voices = english_voices or available_voices
+                voices_by_id = {voice.id: voice for voice in candidate_voices}
+                missing_voice_ids = [
+                    voice_id for voice_id in configured_voice_ids if voice_id not in voices_by_id
+                ]
+                if missing_voice_ids:
+                    raise ValueError(
+                        f"{label} does not provide voice IDs: {', '.join(missing_voice_ids)}"
+                    )
+                selectable_voices = [voices_by_id[voice_id] for voice_id in configured_voice_ids]
+        except (OSError, TTSProviderError, ValueError) as exc:
+            results.extend(
                 TTSResult(
                     provider=label,
                     sample=sample.name,
-                    status="Measured",
-                    voices=voice_summary,
-                    accents=accent_summary,
+                    status=f"Error: {exc}",
+                    voices="—",
+                    accents="—",
                     multispeaker=multispeaker,
                     ssml_pause=ssml_pause,
-                    characters=characters,
-                    duration_s=duration_s,
-                    latency_s=latency_s,
-                    cost_per_hour=estimate_tts_cost_per_audio_hour(
-                        characters, duration_s, unit_price
-                    ),
+                    characters=None,
+                    duration_s=None,
+                    latency_s=None,
+                    cost_per_hour=None,
                     rate_limits=_rate_limit_summary(provider),
-                    audio_file=filename,
+                    audio_file="—",
                 )
+                for sample in samples
             )
-            generated.append(
-                AudioSample(
-                    source_provider=label,
-                    sample=sample,
-                    path=audio_path,
-                    duration_s=duration_s,
+            continue
+        for sample in samples:
+            speakers = list(dict.fromkeys(turn.speaker for turn in sample.turns))
+            selected = {
+                speaker: selectable_voices[index % len(selectable_voices)]
+                for index, speaker in enumerate(speakers)
+            }
+            try:
+                audio_turns: list[bytes] = []
+                started = time.perf_counter()
+                for turn in sample.turns:
+                    audio_turns.append(provider.synthesize(turn.text, selected[turn.speaker].id))
+                latency_s = time.perf_counter() - started
+                audio = combine_wav_turns(audio_turns)
+                duration_s = wav_duration_s(audio)
+                filename = f"{provider_id}__{sample.name}.wav"
+                audio_path = output_dir / filename
+                audio_path.write_bytes(audio)
+                selected_voices = list(dict.fromkeys(selected.values()))
+                voice_summary, accent_summary = _voice_inventory(
+                    english_voices or available_voices, selected_voices
                 )
-            )
+                characters = sum(len(turn.text) for turn in sample.turns)
+                unit_price = prices.get(provider_id, {}).get("tts_usd_per_1000_characters")
+                results.append(
+                    TTSResult(
+                        provider=label,
+                        sample=sample.name,
+                        status="Measured",
+                        voices=voice_summary,
+                        accents=accent_summary,
+                        multispeaker=multispeaker,
+                        ssml_pause=ssml_pause,
+                        characters=characters,
+                        duration_s=duration_s,
+                        latency_s=latency_s,
+                        cost_per_hour=estimate_tts_cost_per_audio_hour(
+                            characters, duration_s, unit_price
+                        ),
+                        rate_limits=_rate_limit_summary(provider),
+                        audio_file=filename,
+                    )
+                )
+                generated.append(
+                    AudioSample(
+                        source_provider=label,
+                        sample=sample,
+                        path=audio_path,
+                        duration_s=duration_s,
+                    )
+                )
+            except (OSError, TTSProviderError, ValueError) as exc:
+                results.append(
+                    TTSResult(
+                        provider=label,
+                        sample=sample.name,
+                        status=f"Error: {exc}",
+                        voices="—",
+                        accents="—",
+                        multispeaker=multispeaker,
+                        ssml_pause=ssml_pause,
+                        characters=None,
+                        duration_s=None,
+                        latency_s=None,
+                        cost_per_hour=None,
+                        rate_limits=_rate_limit_summary(provider),
+                        audio_file="—",
+                    )
+                )
     return results, generated
 
 
@@ -474,7 +550,23 @@ def benchmark_asr(
                 )
                 continue
             started = time.perf_counter()
-            transcript = provider.transcribe(audio_sample.path, language="en")
+            try:
+                transcript = provider.transcribe(audio_sample.path, language="en")
+            except (ASRProviderError, OSError, ValueError) as exc:
+                results.append(
+                    ASRResult(
+                        provider=label,
+                        source_provider=audio_sample.source_provider,
+                        sample=audio_sample.sample.name,
+                        status=f"Error: {exc}",
+                        wer=None,
+                        word_timestamps="—",
+                        latency_s=None,
+                        cost_per_hour=None,
+                        rate_limits=_rate_limit_summary(provider),
+                    )
+                )
+                continue
             latency_s = time.perf_counter() - started
             recognized_text = " ".join(segment.text for segment in transcript.segments)
             minute_price = prices.get(provider_id, {}).get("asr_usd_per_audio_minute")
@@ -496,6 +588,23 @@ def benchmark_asr(
                 )
             )
     return results
+
+
+def parse_voice_selection(value: str) -> tuple[str, list[str]]:
+    """Parse one --voices value as a provider ID and comma-separated voice IDs."""
+    provider_id, separator, raw_voice_ids = value.partition("=")
+    allowed_providers = {candidate[1] for candidate in TTS_CANDIDATES}
+    voice_ids = [voice_id.strip() for voice_id in raw_voice_ids.split(",")]
+    if (
+        not separator
+        or provider_id not in allowed_providers
+        or not voice_ids
+        or any(not voice_id for voice_id in voice_ids)
+    ):
+        raise argparse.ArgumentTypeError(
+            "--voices must be provider=id,id using a configured TTS provider"
+        )
+    return provider_id, voice_ids
 
 
 def _markdown_cell(value: object) -> str:
@@ -627,6 +736,14 @@ def main() -> None:
     parser.add_argument("--prices", type=Path, default=PRICE_FILE)
     parser.add_argument("--samples", type=Path, default=SAMPLE_DIR)
     parser.add_argument(
+        "--voices",
+        action="append",
+        type=parse_voice_selection,
+        default=[],
+        metavar="PROVIDER=ID[,ID...]",
+        help="Select TTS voice IDs for a provider; repeat to select multiple providers",
+    )
+    parser.add_argument(
         "--audio-dir",
         type=Path,
         default=Path(tempfile.gettempdir()) / "agentic-ielts-tts-asr",
@@ -636,7 +753,14 @@ def main() -> None:
 
     prices = load_price_table(args.prices)
     samples = load_samples(args.samples)
-    tts_results, audio_samples = benchmark_tts(samples, prices, args.audio_dir)
+    voice_selections: dict[str, list[str]] = {}
+    for provider_id, voice_ids in args.voices:
+        if provider_id in voice_selections:
+            parser.error(f"--voices may be provided only once per provider: {provider_id}")
+        voice_selections[provider_id] = voice_ids
+    tts_results, audio_samples = benchmark_tts(
+        samples, prices, args.audio_dir, voice_selections=voice_selections
+    )
     asr_results = benchmark_asr(audio_samples, prices)
     update_report(args.report, tts_results, asr_results)
     print(f"Updated benchmark report: {args.report}")

@@ -169,11 +169,25 @@ class ElevenLabsTTSProvider:
                 if not isinstance(labels, dict):
                     labels = {}
                 language = labels.get("language")
+                language_codes: list[str] = []
+                if isinstance(language, str):
+                    language_codes.append(language)
+                else:
+                    verified_languages = item.get("verified_languages")
+                    if isinstance(verified_languages, list):
+                        for verified_language in verified_languages:
+                            if isinstance(verified_language, str):
+                                language_codes.append(verified_language)
+                            elif isinstance(verified_language, dict):
+                                for key in ("language_id", "language"):
+                                    code = verified_language.get(key)
+                                    if isinstance(code, str):
+                                        language_codes.append(code)
                 voices.append(
                     VoiceInfo(
                         id=voice_id,
                         name=name,
-                        language_codes=(language,) if isinstance(language, str) else (),
+                        language_codes=tuple(dict.fromkeys(language_codes)),
                         gender=labels.get("gender")
                         if isinstance(labels.get("gender"), str)
                         else None,

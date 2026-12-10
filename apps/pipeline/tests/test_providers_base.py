@@ -7,17 +7,23 @@ import json
 import wave
 from pathlib import Path
 from types import ModuleType
+from uuid import uuid4
 
 import httpx
 import pytest
 from asr.base import (
+    ASRProviderError,
     GoogleCloudSpeechToTextProvider,
     OpenAIWhisperProvider,
 )
 from tts.base import (
     ElevenLabsTTSProvider,
     GoogleCloudTTSProvider,
+    TTSProviderError,
+    VoiceInfo,
 )
+
+from listening_core.schemas.transcript import Transcript
 
 SCRIPT = Path("apps/pipeline/scripts/eval_tts_asr.py")
 
@@ -66,7 +72,8 @@ def test_elevenlabs_adapter_lists_voices_and_synthesizes() -> None:
                         {
                             "voice_id": "voice-1",
                             "name": "English Voice",
-                            "labels": {"language": "English", "accent": "British"},
+                            "labels": {"accent": "British"},
+                            "verified_languages": [{"language_id": "en-GB"}],
                         }
                     ]
                 },
@@ -79,6 +86,7 @@ def test_elevenlabs_adapter_lists_voices_and_synthesizes() -> None:
     result = provider.synthesize("Hello there.", voices[0].id)
 
     assert voices[0].accent == "British"
+    assert voices[0].language_codes == ("en-GB",)
     assert result == audio
     assert requests[0].url.path == "/v2/voices"
     assert requests[0].headers["xi-api-key"] == "secret"
@@ -153,7 +161,8 @@ def test_openai_whisper_adapter_returns_word_timestamps(tmp_path: Path) -> None:
 
 def test_google_speech_adapter_returns_word_timestamps(tmp_path: Path) -> None:
     audio_path = tmp_path / "sample.wav"
-    audio_path.write_bytes(b"audio")
+    audio = _wav()
+    audio_path.write_bytes(audio)
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -198,7 +207,62 @@ def test_google_speech_adapter_returns_word_timestamps(tmp_path: Path) -> None:
     request_body = json.loads(seen[0].content)
     assert request_body["config"]["features"]["enableWordTimeOffsets"] is True
     assert request_body["config"]["languageCodes"] == ["en-US"]
-    assert request_body["content"] == base64.b64encode(b"audio").decode()
+    assert request_body["content"] == base64.b64encode(audio).decode()
+
+
+def test_google_speech_chunks_wav_and_offsets_word_timestamps(tmp_path: Path) -> None:
+    audio_path = tmp_path / "long-sample.wav"
+    audio = _wav(seconds=110)
+    audio_path.write_bytes(audio)
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        index = len(calls)
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "alternatives": [
+                            {
+                                "transcript": f"chunk {index}",
+                                "words": [
+                                    {
+                                        "word": f"chunk{index}",
+                                        "startOffset": "1s",
+                                        "endOffset": "2s",
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                ]
+            },
+        )
+
+    provider = GoogleCloudSpeechToTextProvider(
+        "access-token",
+        "project-id",
+        http_client=_client(httpx.MockTransport(handler)),
+    )
+    transcript = provider.transcribe(audio_path)
+
+    assert len(calls) == 3
+    chunk_durations = [
+        _wav_duration(base64.b64decode(json.loads(call.content)["content"])) for call in calls
+    ]
+    assert chunk_durations == pytest.approx([54, 54, 2])
+    assert all(duration < 55 for duration in chunk_durations)
+    segment = transcript.segments[0]
+    assert segment.text == "chunk 1 chunk 2 chunk 3"
+    assert [word.start_s for word in segment.words] == [1, 55, 109]
+    assert [word.end_s for word in segment.words] == [2, 56, 110]
+
+
+def _wav_duration(audio: bytes) -> float:
+    with wave.open(io.BytesIO(audio), "rb") as wav_file:
+        return wav_file.getnframes() / wav_file.getframerate()
 
 
 def test_wer_normalizes_case_and_punctuation_and_counts_edits() -> None:
@@ -230,6 +294,239 @@ def test_fixed_samples_and_price_placeholders_load() -> None:
     assert "Nadia:" not in samples[0].reference_text
     assert len(prices) == 4
     assert prices["elevenlabs"]["tts_usd_per_1000_characters"] is None
+
+
+def test_price_table_error_explains_json_syntax_requirement(tmp_path: Path) -> None:
+    module = _load_eval_script()
+    price_file = tmp_path / "prices.yaml"
+    price_file.write_text("providers:\n  elevenlabs: {}\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="JSON syntax \\(valid YAML-compatible JSON\\)"):
+        module.load_price_table(price_file)
+
+
+def test_english_voice_defaults_prefer_en_gb_and_accept_unlabelled() -> None:
+    module = _load_eval_script()
+    voices = [
+        VoiceInfo(id="en-au", name="Australian", language_codes=("en-AU",)),
+        VoiceInfo(id="en-gb", name="British", language_codes=("en-GB",)),
+        VoiceInfo(id="unknown", name="Unlabelled", language_codes=()),
+    ]
+
+    assert [voice.id for voice in module._english_voices(voices)] == ["en-gb", "en-au"]
+    assert module._english_voices([voices[-1]]) == [voices[-1]]
+
+
+def test_voice_selection_argument_parses_provider_and_ids() -> None:
+    module = _load_eval_script()
+    parse_voice_selection = module.parse_voice_selection
+
+    assert parse_voice_selection("elevenlabs=voice-a,voice-b") == (
+        "elevenlabs",
+        ["voice-a", "voice-b"],
+    )
+    with pytest.raises(module.argparse.ArgumentTypeError, match="--voices must be provider=id,id"):
+        parse_voice_selection("unknown=voice-a")
+
+
+def test_benchmarks_record_provider_and_sample_failures_and_continue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = _load_eval_script()
+    good_sample = module.Sample("good", (module.TextTurn("Nadia", "hello"),))
+    failed_sample = module.Sample("failed", (module.TextTurn("Nadia", "fail"),))
+    bad_wav_sample = module.Sample("bad-wav", (module.TextTurn("Nadia", "bad wav"),))
+    samples = [good_sample, failed_sample, bad_wav_sample]
+    english_voices = [
+        VoiceInfo(id="en-AU", name="Australian", language_codes=("en-AU",)),
+        VoiceInfo(id="en-GB", name="British", language_codes=("en-GB",)),
+    ]
+
+    class FakeTTS:
+        name = "fake_tts"
+
+        def __init__(self, fail_on_sample: bool = True) -> None:
+            self.used_voices: list[str] = []
+            self.fail_on_sample = fail_on_sample
+
+        def list_voices(self) -> list[VoiceInfo]:
+            return english_voices
+
+        def synthesize(self, text: str, voice: str, **opts: object) -> bytes:
+            self.used_voices.append(voice)
+            if self.fail_on_sample and text == "fail":
+                raise TTSProviderError("HTTP 429")
+            return b"not a wav" if self.fail_on_sample and text == "bad wav" else _wav()
+
+    class FakeASR:
+        name = "fake_asr"
+
+        def transcribe(self, audio_path: Path, language: str = "en") -> Transcript:
+            if audio_path.name == "bad.wav":
+                raise ASRProviderError("request timed out")
+            return Transcript(audio_id=uuid4(), source="asr", segments=[])
+
+    failing_tts = FakeTTS()
+    working_tts = FakeTTS(fail_on_sample=False)
+    monkeypatch.setattr(module.ElevenLabsTTSProvider, "from_env", lambda: failing_tts)
+    monkeypatch.setattr(module.GoogleCloudTTSProvider, "from_env", lambda: working_tts)
+
+    tts_results, audio_samples = module.benchmark_tts(
+        samples,
+        {},
+        tmp_path,
+        voice_selections={"elevenlabs": ["en-AU"]},
+    )
+
+    eleven_results = [row for row in tts_results if row.provider == "ElevenLabs"]
+    google_results = [row for row in tts_results if row.provider == "Google Cloud Text-to-Speech"]
+    assert [row.status for row in eleven_results] == [
+        "Measured",
+        "Error: HTTP 429",
+        "Error: TTS response is not a readable WAV file",
+    ]
+    assert all(row.status == "Measured" for row in google_results)
+    assert failing_tts.used_voices == ["en-AU", "en-AU", "en-AU"]
+    assert working_tts.used_voices == ["en-GB", "en-GB", "en-GB"]
+    assert len(audio_samples) == 4
+
+    monkeypatch.setattr(module.OpenAIWhisperProvider, "from_env", lambda: FakeASR())
+    monkeypatch.setattr(module.GoogleCloudSpeechToTextProvider, "from_env", lambda: FakeASR())
+    asr_samples = [
+        module.AudioSample("tts", good_sample, tmp_path / "good.wav", 1.0),
+        module.AudioSample("tts", failed_sample, tmp_path / "bad.wav", 1.0),
+    ]
+    asr_results = module.benchmark_asr(asr_samples, {})
+
+    assert len(asr_results) == 4
+    assert [row.status for row in asr_results] == [
+        "Measured",
+        "Error: request timed out",
+        "Measured",
+        "Error: request timed out",
+    ]
+    report_path = tmp_path / "report.md"
+    report_path.write_text(module.REPORT_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+    module.update_report(report_path, tts_results, asr_results)
+    report = report_path.read_text(encoding="utf-8")
+    assert "Error: HTTP 429" in report
+    assert "Error: request timed out" in report
+    assert "Measured" in report
+
+
+def test_tts_audio_write_error_is_reported_and_other_samples_continue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = _load_eval_script()
+    samples = [
+        module.Sample("write-fails", (module.TextTurn("Nadia", "first"),)),
+        module.Sample("continues", (module.TextTurn("Nadia", "second"),)),
+    ]
+
+    class FakeTTS:
+        def list_voices(self) -> list[VoiceInfo]:
+            return [VoiceInfo(id="en-GB", name="British", language_codes=("en-GB",))]
+
+        def synthesize(self, text: str, voice: str, **opts: object) -> bytes:
+            return _wav()
+
+    monkeypatch.setattr(module.ElevenLabsTTSProvider, "from_env", lambda: FakeTTS())
+    monkeypatch.setattr(module.GoogleCloudTTSProvider, "from_env", lambda: FakeTTS())
+    original_write_bytes = Path.write_bytes
+
+    def write_bytes(path: Path, data: bytes) -> int:
+        if path.name == "elevenlabs__write-fails.wav":
+            raise OSError("disk full")
+        return original_write_bytes(path, data)
+
+    monkeypatch.setattr(Path, "write_bytes", write_bytes)
+
+    results, audio_samples = module.benchmark_tts(samples, {}, tmp_path)
+
+    assert [row.status for row in results[:2]] == ["Error: disk full", "Measured"]
+    assert [row.status for row in results[2:]] == ["Measured", "Measured"]
+    assert len(audio_samples) == 3
+
+    report_path = tmp_path / "report.md"
+    report_path.write_text(module.REPORT_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+    module.update_report(report_path, results, [])
+    report = report_path.read_text(encoding="utf-8")
+    assert "Error: disk full" in report
+    assert "elevenlabs__continues.wav" in report
+    assert "Google Cloud Text-to-Speech | write-fails | Measured" in report
+
+
+def test_asr_audio_read_error_is_reported_and_other_samples_continue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = _load_eval_script()
+    samples = [
+        module.Sample("before", (module.TextTurn("Nadia", "first"),)),
+        module.Sample("missing", (module.TextTurn("Nadia", "missing"),)),
+        module.Sample("after", (module.TextTurn("Nadia", "last"),)),
+    ]
+    readable_path = tmp_path / "readable.wav"
+    readable_path.write_bytes(b"audio")
+    asr_samples = []
+    for sample in samples:
+        audio_path = readable_path if sample.name != "missing" else tmp_path / "missing.wav"
+        asr_samples.append(module.AudioSample("tts", sample, audio_path, 1.0))
+
+    class FakeASR:
+        def transcribe(self, audio_path: Path, language: str = "en") -> Transcript:
+            audio_path.read_bytes()
+            return Transcript(audio_id=uuid4(), source="asr", segments=[])
+
+    monkeypatch.setattr(module.OpenAIWhisperProvider, "from_env", lambda: FakeASR())
+    monkeypatch.setattr(module.GoogleCloudSpeechToTextProvider, "from_env", lambda: FakeASR())
+
+    results = module.benchmark_asr(asr_samples, {})
+
+    for provider_results in (results[:3], results[3:]):
+        assert provider_results[0].status == "Measured"
+        assert provider_results[1].status.startswith("Error:")
+        assert "missing.wav" in provider_results[1].status
+        assert provider_results[2].status == "Measured"
+
+    report_path = tmp_path / "report.md"
+    report_path.write_text(module.REPORT_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+    module.update_report(report_path, [], results)
+    report = report_path.read_text(encoding="utf-8")
+    assert "missing.wav" in report
+    assert "Measured" in report
+
+
+def test_tts_voice_listing_failure_is_recorded_for_provider_and_other_provider_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = _load_eval_script()
+    samples = [
+        module.Sample("one", (module.TextTurn("Nadia", "hello"),)),
+        module.Sample("two", (module.TextTurn("Nadia", "there"),)),
+    ]
+
+    class FailedListingProvider:
+        def list_voices(self) -> list[VoiceInfo]:
+            raise TTSProviderError("voice listing unavailable")
+
+    class WorkingProvider:
+        def list_voices(self) -> list[VoiceInfo]:
+            return [VoiceInfo(id="en-GB", name="British", language_codes=("en-GB",))]
+
+        def synthesize(self, text: str, voice: str, **opts: object) -> bytes:
+            return _wav()
+
+    monkeypatch.setattr(module.ElevenLabsTTSProvider, "from_env", lambda: FailedListingProvider())
+    monkeypatch.setattr(module.GoogleCloudTTSProvider, "from_env", lambda: WorkingProvider())
+
+    results, audio_samples = module.benchmark_tts(samples, {}, tmp_path)
+
+    assert [row.status for row in results[:2]] == [
+        "Error: voice listing unavailable",
+        "Error: voice listing unavailable",
+    ]
+    assert [row.status for row in results[2:]] == ["Measured", "Measured"]
+    assert len(audio_samples) == 2
 
 
 def test_turn_audio_is_combined_with_a_measured_pause() -> None:

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import base64
+import io
 import mimetypes
 import os
+import wave
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Protocol
@@ -17,6 +19,7 @@ from listening_core.schemas.transcript import Segment, Transcript, Word
 
 OPENAI_TRANSCRIPTIONS_URL = "https://api.openai.com/v1/audio/transcriptions"
 GOOGLE_SPEECH_URL = "https://speech.googleapis.com/v2"
+GOOGLE_MAX_CHUNK_DURATION_S = 54
 
 
 class ASRProvider(Protocol):
@@ -191,61 +194,91 @@ class GoogleCloudSpeechToTextProvider:
 
     def transcribe(self, audio_path: Path, language: str = "en") -> Transcript:
         audio = audio_path.read_bytes()
+        chunks = _split_wav_chunks(audio)
         recognizer_path = (
             f"projects/{quote(self._project_id, safe='')}/locations/"
             f"{quote(self._location, safe='')}/recognizers/{quote(self._recognizer, safe='')}"
         )
         url = f"{GOOGLE_SPEECH_URL}/{recognizer_path}:recognize"
-        response, payload = _request_json(
-            self._http,
-            url,
-            provider="Google Cloud Speech-to-Text",
-            timeout_s=self._timeout_s,
-            headers={"Authorization": f"Bearer {self._access_token}"},
-            json={
-                "config": {
-                    "autoDecodingConfig": {},
-                    "languageCodes": ["en-US" if language == "en" else language],
-                    "model": "long",
-                    "features": {"enableWordTimeOffsets": True},
-                },
-                "content": base64.b64encode(audio).decode("ascii"),
-            },
-        )
-        self.last_rate_limit_headers = _rate_limit_headers(response)
-        if not isinstance(payload, dict) or not isinstance(payload.get("results", []), list):
-            raise ASRProviderError("Google Cloud Speech-to-Text returned invalid results")
-
         texts: list[str] = []
         words: list[Word] = []
-        for result in payload.get("results", []):
-            if not isinstance(result, dict):
-                raise ASRProviderError("Google Cloud Speech-to-Text returned an invalid result")
-            alternatives = result.get("alternatives") or []
-            if not isinstance(alternatives, list):
-                raise ASRProviderError("Google Cloud Speech-to-Text returned invalid alternatives")
-            if alternatives and isinstance(alternatives[0], dict):
-                alternative: Mapping[str, Any] = alternatives[0]
-                text = alternative.get("transcript")
-                if isinstance(text, str):
-                    texts.append(text)
-                word_items = alternative.get("words") or []
-                if not isinstance(word_items, list):
-                    raise ASRProviderError("Google Cloud Speech-to-Text returned invalid words")
-                for item in word_items:
-                    if not isinstance(item, dict):
-                        raise ASRProviderError(
-                            "Google Cloud Speech-to-Text returned an invalid word"
-                        )
-                    token = item.get("word")
-                    start = _google_duration(item.get("startOffset"))
-                    end = _google_duration(item.get("endOffset"))
-                    if not isinstance(token, str) or start is None or end is None:
-                        raise ASRProviderError(
-                            "Google Cloud Speech-to-Text returned an invalid word timestamp"
-                        )
-                    words.append(Word(w=token, start_s=start, end_s=end))
+        for chunk_audio, offset_s in chunks:
+            response, payload = _request_json(
+                self._http,
+                url,
+                provider="Google Cloud Speech-to-Text",
+                timeout_s=self._timeout_s,
+                headers={"Authorization": f"Bearer {self._access_token}"},
+                json={
+                    "config": {
+                        "autoDecodingConfig": {},
+                        "languageCodes": ["en-US" if language == "en" else language],
+                        "model": "long",
+                        "features": {"enableWordTimeOffsets": True},
+                    },
+                    "content": base64.b64encode(chunk_audio).decode("ascii"),
+                },
+            )
+            self.last_rate_limit_headers = _rate_limit_headers(response)
+            if not isinstance(payload, dict) or not isinstance(payload.get("results", []), list):
+                raise ASRProviderError("Google Cloud Speech-to-Text returned invalid results")
+
+            for result in payload.get("results", []):
+                if not isinstance(result, dict):
+                    raise ASRProviderError("Google Cloud Speech-to-Text returned an invalid result")
+                alternatives = result.get("alternatives") or []
+                if not isinstance(alternatives, list):
+                    raise ASRProviderError(
+                        "Google Cloud Speech-to-Text returned invalid alternatives"
+                    )
+                if alternatives and isinstance(alternatives[0], dict):
+                    alternative: Mapping[str, Any] = alternatives[0]
+                    text = alternative.get("transcript")
+                    if isinstance(text, str):
+                        texts.append(text)
+                    word_items = alternative.get("words") or []
+                    if not isinstance(word_items, list):
+                        raise ASRProviderError("Google Cloud Speech-to-Text returned invalid words")
+                    for item in word_items:
+                        if not isinstance(item, dict):
+                            raise ASRProviderError(
+                                "Google Cloud Speech-to-Text returned an invalid word"
+                            )
+                        token = item.get("word")
+                        start = _google_duration(item.get("startOffset"))
+                        end = _google_duration(item.get("endOffset"))
+                        if not isinstance(token, str) or start is None or end is None:
+                            raise ASRProviderError(
+                                "Google Cloud Speech-to-Text returned an invalid word timestamp"
+                            )
+                        words.append(Word(w=token, start_s=offset_s + start, end_s=offset_s + end))
         return _transcript(" ".join(texts), words)
+
+
+def _split_wav_chunks(audio: bytes) -> list[tuple[bytes, float]]:
+    try:
+        with wave.open(io.BytesIO(audio), "rb") as wav_file:
+            params = wav_file.getparams()
+            sample_rate = wav_file.getframerate()
+            if sample_rate <= 0:
+                raise ValueError("WAV sample rate must be greater than zero")
+            frames_per_chunk = sample_rate * GOOGLE_MAX_CHUNK_DURATION_S
+            chunks: list[tuple[bytes, float]] = []
+            frame_offset = 0
+            while frames := wav_file.readframes(frames_per_chunk):
+                chunk = io.BytesIO()
+                with wave.open(chunk, "wb") as chunk_file:
+                    chunk_file.setnchannels(params.nchannels)
+                    chunk_file.setsampwidth(params.sampwidth)
+                    chunk_file.setframerate(sample_rate)
+                    chunk_file.writeframes(frames)
+                chunks.append((chunk.getvalue(), frame_offset / sample_rate))
+                frame_offset += len(frames) // (params.nchannels * params.sampwidth)
+    except (wave.Error, EOFError) as exc:
+        raise ValueError("Google Cloud Speech-to-Text requires a readable WAV file") from exc
+    if not chunks:
+        raise ValueError("Google Cloud Speech-to-Text requires a non-empty WAV file")
+    return chunks
 
 
 def _google_duration(value: object) -> float | None:
