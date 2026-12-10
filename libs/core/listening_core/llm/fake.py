@@ -9,6 +9,8 @@ assert fake.calls[0].temperature == 0.3
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import timedelta
+from time import monotonic
 from typing import Any
 
 from pydantic import BaseModel
@@ -54,6 +56,7 @@ class FakeLLMClient:
     ) -> None:
         self._responses: dict[str, CannedResponse] = dict(responses or {})
         self._default = default
+        self._cache: dict[tuple[str, str, str], tuple[float, BaseModel]] = {}
         self.calls: list[FakeCall] = []
         self.usage_log: list[LLMUsage] = []
 
@@ -80,10 +83,24 @@ class FakeLLMClient:
         model: str,
         temperature: float,
         max_tokens: int,
+        cache_key: str | None = None,
+        learner_path: bool = False,
+        cache_ttl: timedelta = timedelta(hours=24),
     ) -> T:
-        return self.generate_structured_with_usage(
+        key = (model, model_cls.__name__, cache_key or "")
+        if (
+            cache_key
+            and cache_ttl.total_seconds() > 0
+            and key in self._cache
+            and self._cache[key][0] > monotonic()
+        ):
+            return model_cls.model_validate(self._cache[key][1].model_dump())
+        value = self.generate_structured_with_usage(
             model_cls, system, user, model=model, temperature=temperature, max_tokens=max_tokens
         ).value
+        if cache_key and cache_ttl.total_seconds() > 0:
+            self._cache[key] = (monotonic() + cache_ttl.total_seconds(), value)
+        return value
 
     def generate_structured_with_usage[T: BaseModel](
         self,

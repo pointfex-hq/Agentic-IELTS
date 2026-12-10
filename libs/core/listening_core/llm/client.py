@@ -27,7 +27,7 @@ import httpx
 from pydantic import BaseModel, SecretStr, ValidationError
 
 from listening_core.config import LangfuseSettings, LLMSettings, ModelPrice, load_llm_settings
-from listening_core.llm.budget import daily_budget
+from listening_core.llm.budget import BudgetExceededError, LearnerFallbackError, reserve
 from listening_core.llm.cache import ResultCache
 from listening_core.llm.structured import (
     LLMOutputError,
@@ -304,6 +304,9 @@ class StructuredLLM(Protocol):
         model: str,
         temperature: float,
         max_tokens: int,
+        cache_key: str | None = None,
+        learner_path: bool = False,
+        cache_ttl: timedelta = timedelta(hours=24),
     ) -> T: ...
 
 
@@ -317,7 +320,6 @@ class LLMClient:
         backoff_s: float = 1.0,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self.cache: ResultCache | None = None
         self.provider = provider
         self.prices = prices
         self.tracer: Tracer = tracer or NoopTracer()
@@ -340,25 +342,29 @@ class LLMClient:
         temperature: float,
         max_tokens: int,
         cache_key: str | None = None,
+        learner_path: bool = False,
+        cache_ttl: timedelta = timedelta(hours=24),
     ) -> T:
-        if cache_key is not None and self.cache is not None:
-            return self.cache.get_or_set(
-                cache_key,
-                lambda: self.generate_structured(
+        def produce() -> T:
+            try:
+                return self.generate_structured_with_usage(
                     model_cls,
                     system,
                     user,
                     model=model,
                     temperature=temperature,
                     max_tokens=max_tokens,
-                ),
-                timedelta(hours=24),
-                schema=model_cls,
-                model=model,
-            )
-        return self.generate_structured_with_usage(
-            model_cls, system, user, model=model, temperature=temperature, max_tokens=max_tokens
-        ).value
+                ).value
+            except (BudgetExceededError, TransientProviderError) as exc:
+                if learner_path:
+                    raise LearnerFallbackError("Use the deterministic fallback") from exc
+                raise
+
+        if cache_key is None:
+            return produce()
+        return ResultCache().get_or_set(
+            cache_key, produce, cache_ttl, schema=model_cls, model=model
+        )
 
     def generate_structured_with_usage[T: BaseModel](
         self,
@@ -371,7 +377,6 @@ class LLMClient:
         max_tokens: int,
     ) -> StructuredResult[T]:
         """Like ``generate_structured`` but also returns the token/cost record."""
-        daily_budget.check()
         if not model:
             raise ValueError("model is required (set LLM_MODEL_* in the environment)")
         schema_name = model_cls.__name__
@@ -433,13 +438,24 @@ class LLMClient:
         self, messages: Sequence[Message], *, model: str, temperature: float, max_tokens: int
     ) -> ProviderResponse:
         def attempt() -> ProviderResponse:
-            return self.provider.complete(
+            # Reserve a conservative byte-based input estimate including chat framing.
+            bound = sum(32 + len(msg["content"].encode()) for msg in messages) + 32
+            reservation = reserve(self.prices.get(model), bound, max_tokens)
+            response = self.provider.complete(
                 messages,
                 model=model,
                 temperature=temperature,
                 max_tokens=max_tokens,
                 json_mode=True,
             )
+
+            if reservation:
+                cost = estimate_cost(
+                    self.prices, model, response.input_tokens, response.output_tokens
+                )
+                assert cost is not None
+                reservation.settle(cost)
+            return response
 
         try:
             return attempt()
@@ -471,7 +487,6 @@ class LLMClient:
             repaired=len(responses) > 1,
         )
         self.usage_log.append(usage)
-        daily_budget.record(usage.cost_usd)
         logger.info(
             "llm call schema=%s provider=%s model=%s request_ids=%s input_tokens=%d "
             "output_tokens=%d cost_usd=%s repaired=%s",

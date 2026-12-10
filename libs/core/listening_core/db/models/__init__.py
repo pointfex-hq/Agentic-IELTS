@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -226,3 +226,9 @@ class LLMCache(Created, Base):
     response: Mapped[Any] = mapped_column(JSONB, nullable=False)
     model: Mapped[str] = mapped_column(Text)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LLMDailySpend(Base):
+    __tablename__ = "llm_daily_spend"
+    day: Mapped[date] = mapped_column(primary_key=True)
+    usd: Mapped[Decimal] = mapped_column(Numeric)

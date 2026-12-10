@@ -5,7 +5,7 @@ from threading import Lock
 from time import monotonic
 from uuid import UUID
 
-from fastapi import HTTPException
+from app.errors import ApiError, ErrorCode
 
 
 class FeedbackLimiter:
@@ -22,7 +22,5 @@ class FeedbackLimiter:
             while hits and hits[0] <= now - self.seconds:
                 hits.popleft()
             if len(hits) >= self.limit:
-                raise HTTPException(
-                    429, detail={"code": "rate_limited", "message": "Try again later."}
-                )
+                raise ApiError(429, ErrorCode.RATE_LIMITED)
             hits.append(now)
