@@ -4,6 +4,13 @@ import { ACCESS_TOKEN_COOKIE } from "@/lib/auth/session";
 const API_ORIGIN = process.env.API_BASE_URL ?? "http://localhost:8000";
 const authPaths = new Set(["api/v1/auth/login", "api/v1/auth/refresh"]);
 const forwardedHeaders = ["accept", "content-type", "x-admin-key"];
+const REFRESH_TOKEN_COOKIE = "refresh_token";
+const REFRESH_PROXY_PATH = "/api/proxy/api/v1/auth/refresh";
+
+function getRefreshToken(setCookies: string[]) {
+  const refreshCookie = setCookies.find((cookie) => cookie.startsWith(`${REFRESH_TOKEN_COOKIE}=`));
+  return refreshCookie?.split(";", 1)[0].slice(`${REFRESH_TOKEN_COOKIE}=`.length);
+}
 
 function createTarget(path: string[]) {
   if (path[0] !== "api" || path[1] !== "v1" || path.some((segment) => !segment || segment === "." || segment === ".." || /[\\/]/.test(segment))) {
@@ -28,8 +35,8 @@ export async function forward(request: NextRequest, context: RouteContext<"/api/
   }
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
-  const refreshToken = request.cookies.get("refresh_token")?.value;
-  if (apiPath === "api/v1/auth/refresh" && refreshToken) headers.set("cookie", `refresh_token=${refreshToken}`);
+  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
+  if (apiPath === "api/v1/auth/refresh" && refreshToken) headers.set("cookie", `${REFRESH_TOKEN_COOKIE}=${refreshToken}`);
   const response = await fetch(target, {
     method: request.method,
     headers,
@@ -42,8 +49,16 @@ export async function forward(request: NextRequest, context: RouteContext<"/api/
     const token = (await response.json()) as { access_token?: string };
     const safeResponse = NextResponse.json({});
     if (token.access_token) safeResponse.cookies.set(ACCESS_TOKEN_COOKIE, token.access_token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 });
-    const refreshCookie = response.headers.get("set-cookie");
-    if (refreshCookie) safeResponse.headers.append("set-cookie", refreshCookie);
+    const refreshToken = getRefreshToken(response.headers.getSetCookie());
+    if (refreshToken) {
+      safeResponse.cookies.set(REFRESH_TOKEN_COOKIE, refreshToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: REFRESH_PROXY_PATH,
+        maxAge: 7 * 24 * 60 * 60,
+      });
+    }
     return safeResponse;
   }
   return new NextResponse(response.body, { status: response.status, headers: response.headers });

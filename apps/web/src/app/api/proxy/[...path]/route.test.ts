@@ -14,12 +14,14 @@ describe("API proxy", () => {
     expect(new Headers(fetchMock.mock.calls[0][1].headers).get("authorization")).toBe("Bearer token");
   });
 
-  it("hides login tokens and sets an httpOnly cookie", async () => {
+  it("hides login tokens and sets scoped httpOnly cookies", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ access_token: "secret" }), { headers: { "set-cookie": "refresh_token=refresh; HttpOnly" } })));
     const response = await POST(new NextRequest("http://web.test/api/proxy/api/v1/auth/login", { method: "POST" }), context(["api", "v1", "auth", "login"]));
     expect(await response.json()).toEqual({});
     expect(response.headers.get("set-cookie")).toContain("agentic_ielts_access=secret");
     expect(response.headers.get("set-cookie")).toContain("refresh_token=refresh");
+    expect(response.cookies.get("refresh_token")?.path).toBe("/api/proxy/api/v1/auth/refresh");
+    expect(response.cookies.get("refresh_token")?.httpOnly).toBe(true);
   });
 
   it("rejects encoded slash and backslash paths without fetching", async () => {

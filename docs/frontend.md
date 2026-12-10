@@ -9,7 +9,7 @@ L-34 establishes a small, accessible token set for the Listening shell. Use Tail
 | `ink` | `#172033` | Primary text |
 | `muted` | `#526070` | Secondary text |
 | `surface` | `#FFFFFF` | Cards and navigation |
-| `line` | `#D7DEE8` | Borders |
-| `focus` | `#F59E0B` | Visible keyboard focus ring |
+| `line` | `#64748B` | Borders |
+| `focus` | `#9A3412` | Visible keyboard focus ring |
 
 Spacing uses the default Tailwind scale plus `18` (4.5rem) and `22` (5.5rem). `text-display` is 2.25rem/1.15 at weight 700. Motion is intentionally not introduced in the shell; later UI must respect `prefers-reduced-motion` (§12).
