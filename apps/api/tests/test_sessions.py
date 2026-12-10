@@ -2,7 +2,8 @@ from collections.abc import Callable
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
-from tests.conftest import SeededTest, as_user, assert_no_private_data
+
+from .conftest import SeededTest, as_user, assert_no_private_data
 
 MakeTest = Callable[..., SeededTest]
 MakeUser = Callable[[], UUID]

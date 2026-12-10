@@ -4,11 +4,13 @@ Learner-facing rows are built only from public columns. Private marking fields
 (correct_answer, accepted_answers, evidence, distractor_note) are never selected here.
 """
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
 from app.deps import Cursor
 from app.errors import ApiError, ErrorCode
+from app.services import modes
 from listening_core.schemas.question_bank import GroupPublic, QuestionPublic
 
 ALL_SECTIONS = [1, 2, 3, 4]
@@ -98,23 +100,9 @@ def start_attempt(
     return UUID(str(created["id"]))
 
 
-def start_section(db: Cursor, user_id: UUID, attempt_id: UUID, number: int) -> None:
-    """Idempotent: a second call keeps the first started_at."""
-    attempt = owned_attempt(db, user_id, attempt_id)
-    if attempt["status"] != "in_progress":
-        raise ApiError(409, ErrorCode.ATTEMPT_ALREADY_SUBMITTED)
-    if number not in attempt["section_nos"]:
-        raise ApiError(409, ErrorCode.SECTION_NOT_STARTED)
-    db.execute(
-        """INSERT INTO attempt_sections (attempt_id, section_no, started_at, audio_play_count)
-        VALUES (%s, %s, now(), 0) ON CONFLICT (attempt_id, section_no) DO NOTHING""",
-        (attempt_id, number),
-    )
-    db.execute(
-        """UPDATE attempts SET current_section = greatest(coalesce(current_section, 0), %s),
-        updated_at = now() WHERE id = %s""",
-        (number, attempt_id),
-    )
+def start_section(db: Cursor, user_id: UUID, attempt_id: UUID, number: int, now: datetime) -> None:
+    """Idempotent: a second call keeps the first started_at and deadline (rules: L-23)."""
+    modes.start_section(db, owned_attempt(db, user_id, attempt_id), number, now)
 
 
 def _sections(db: Cursor, attempt: dict[str, Any]) -> list[dict[str, Any]]:

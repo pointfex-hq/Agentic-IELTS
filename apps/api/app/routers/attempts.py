@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Path
 
-from app.deps import Db, UserId
+from app.deps import Db, Now, UserId
 from app.errors import UnimplementedRouteError
 from app.schemas.http import (
     AnswerUpsert,
@@ -33,9 +33,9 @@ def get_attempt(id: UUID, db: Db, user_id: UserId) -> AttemptState:
 
 @router.post("/attempts/{id}/sections/{n}/start", response_model=AttemptSection)
 def start_section(
-    id: UUID, n: Annotated[int, Path(ge=1, le=4)], db: Db, user_id: UserId
+    id: UUID, n: Annotated[int, Path(ge=1, le=4)], db: Db, user_id: UserId, now: Now
 ) -> AttemptSection:
-    sessions.start_section(db, user_id, id, n)
+    sessions.start_section(db, user_id, id, n, now)
     return AttemptSection.model_validate(sessions.section_state(db, user_id, id, n))
 
 

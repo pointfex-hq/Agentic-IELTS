@@ -4,6 +4,7 @@ import json
 import os
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -15,7 +16,7 @@ from fastapi import Header
 from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
 
-from app.deps import Cursor, current_user_id, get_db
+from app.deps import Cursor, current_user_id, get_db, server_now
 from app.errors import ApiError, ErrorCode
 from app.main import create_app
 
@@ -44,8 +45,23 @@ def db(conn: psycopg.Connection[dict[str, Any]]) -> Iterator[Cursor]:
         yield cursor
 
 
+@dataclass
+class Clock:
+    """Injectable server clock for time-travel tests."""
+
+    now: datetime
+
+    def advance(self, seconds: float) -> None:
+        self.now += timedelta(seconds=seconds)
+
+
 @pytest.fixture
-def client(conn: psycopg.Connection[dict[str, Any]]) -> Iterator[TestClient]:
+def clock() -> Clock:
+    return Clock(datetime(2026, 1, 15, 9, 0, tzinfo=UTC))
+
+
+@pytest.fixture
+def client(conn: psycopg.Connection[dict[str, Any]], clock: Clock) -> Iterator[TestClient]:
     service = create_app()
 
     def test_db() -> Iterator[Cursor]:
@@ -59,6 +75,7 @@ def client(conn: psycopg.Connection[dict[str, Any]]) -> Iterator[TestClient]:
 
     service.dependency_overrides[get_db] = test_db
     service.dependency_overrides[current_user_id] = test_user
+    service.dependency_overrides[server_now] = lambda: clock.now
     with TestClient(service) as test_client:
         yield test_client
 
