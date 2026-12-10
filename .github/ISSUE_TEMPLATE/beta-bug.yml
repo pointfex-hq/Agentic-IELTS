@@ -1,0 +1,24 @@
+name: Beta bug
+description: Report a reproducible Listening beta problem
+title: "[Beta] "
+body:
+  - type: input
+    id: build
+    attributes:
+      label: Build, device and browser
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options: [Blocker, Major, Minor, Polish]
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Mode, section and reproduction steps
+      description: Include expected and observed behavior. Remove emails, tokens and signed URLs.
+    validations:
+      required: true
