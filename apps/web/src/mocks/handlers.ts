@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { testFixture, userFixture } from "./fixtures";
+import { progressFixture, testFixture, userFixture } from "./fixtures";
 
 const proxy = "*/api/proxy/api/v1";
 
@@ -8,7 +8,7 @@ export const handlers = [
   http.get(`${proxy}/tests`, () => HttpResponse.json([testFixture])),
   http.get(`${proxy}/tests/:id`, ({ params }) => HttpResponse.json({ ...testFixture, id: String(params.id), sections: [] })),
   http.get(`${proxy}/auth/me`, () => HttpResponse.json(userFixture)),
-  http.get(`${proxy}/me/progress`, () => HttpResponse.json({ by_question_type: [], total_attempts: 0 })),
+  http.get(`${proxy}/me/progress`, () => HttpResponse.json(progressFixture)),
   http.post(`${proxy}/auth/login`, () => HttpResponse.json({})),
   http.post(`${proxy}/auth/register`, () => HttpResponse.json(userFixture)),
 ];

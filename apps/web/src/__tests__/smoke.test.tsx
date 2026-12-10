@@ -4,6 +4,10 @@ import { NextRequest } from "next/server";
 import AppLayout from "@/app/(app)/layout";
 import TestsPage from "@/app/(app)/tests/page";
 import ProgressPage from "@/app/(app)/progress/page";
+import TestPage from "@/app/(app)/tests/[id]/page";
+import AttemptPage from "@/app/(app)/attempts/[id]/page";
+import ResultPage from "@/app/(app)/attempts/[id]/result/page";
+import FeedbackPage from "@/app/(app)/attempts/[id]/feedback/page";
 import LoginPage from "@/app/login/page";
 import RegisterPage from "@/app/register/page";
 import { proxy } from "@/proxy";
@@ -22,6 +26,10 @@ describe("app shell", () => {
       renderToStaticMarkup(<LoginPage />),
       renderToStaticMarkup(<RegisterPage />),
       renderToStaticMarkup(<AppLayout><TestsPage /></AppLayout>),
+      renderToStaticMarkup(<AppLayout><TestPage /></AppLayout>),
+      renderToStaticMarkup(<AppLayout><AttemptPage /></AppLayout>),
+      renderToStaticMarkup(<AppLayout><ResultPage /></AppLayout>),
+      renderToStaticMarkup(<AppLayout><FeedbackPage /></AppLayout>),
       renderToStaticMarkup(<AppLayout><ProgressPage /></AppLayout>),
     ];
     expect(pages.join(" ")).toContain("Listening");
@@ -35,5 +43,12 @@ describe("app shell", () => {
   it("allows a protected route when the httpOnly session cookie is present", () => {
     const response = proxy(new NextRequest("http://localhost/progress", { headers: { cookie: "agentic_ielts_access=token" } }));
     expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("allows protected routes in non-production mock mode", () => {
+    const previousMocking = process.env.NEXT_PUBLIC_API_MOCKING;
+    process.env.NEXT_PUBLIC_API_MOCKING = "enabled";
+    expect(proxy(new NextRequest("http://localhost/tests")).headers.get("x-middleware-next")).toBe("1");
+    process.env.NEXT_PUBLIC_API_MOCKING = previousMocking;
   });
 });

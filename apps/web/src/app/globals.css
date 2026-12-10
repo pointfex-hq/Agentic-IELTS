@@ -4,6 +4,7 @@
 :root {
   --background: #f8fafc;
   --foreground: #172033;
+  --focus: #9A3412;
 }
 
 @theme inline {
@@ -21,4 +22,4 @@ body {
 
 * { box-sizing: border-box; }
 a, button, input { outline-offset: 3px; }
-a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #f59e0b; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); }

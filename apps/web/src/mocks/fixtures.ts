@@ -13,3 +13,11 @@ export const userFixture = {
   display_name: "Practice learner",
   role: "learner",
 } satisfies components["schemas"]["User"];
+
+export const progressFixture = {
+  error_tags: {},
+  history: [],
+  recent_type_accuracy: [],
+  type_accuracy: [],
+  weakest_types: [],
+} satisfies components["schemas"]["ProgressSummary"];
