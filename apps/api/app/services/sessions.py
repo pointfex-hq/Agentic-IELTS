@@ -156,7 +156,7 @@ def attempt_state(db: Cursor, user_id: UUID, attempt_id: UUID) -> dict[str, Any]
     attempt = owned_attempt(db, user_id, attempt_id)
     db.execute(
         """SELECT question_id, response, saved_at FROM answers
-        WHERE attempt_id = %s ORDER BY question_id""",
+        WHERE attempt_id = %s AND response <> 'null'::jsonb ORDER BY question_id""",
         (attempt_id,),
     )
     answers = db.fetchall()

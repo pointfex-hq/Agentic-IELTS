@@ -61,6 +61,7 @@ _SECTION_EXAMPLE: dict[str, Any] = {
 }
 
 _SCORES_EXAMPLE: dict[str, Any] = {
+    "accuracy_percent": 77.5,
     "raw_score": 31,
     "band_estimate": 7.0,
     "label": "Estimated",
@@ -234,6 +235,7 @@ class QuestionResult(GradeResult):
 
 
 class SubmitResult(BaseModel):
+    accuracy_percent: float = Field(ge=0, le=100)
     model_config = _example(_SCORES_EXAMPLE)
 
     raw_score: int

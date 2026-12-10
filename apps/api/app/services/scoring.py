@@ -1,14 +1,19 @@
-# ruff: noqa: E501
 """Deterministic totals over one grade per Listening question slot (§8)."""
 
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from importlib import import_module
 from pathlib import Path
-from typing import Any, Protocol, TypedDict
+from typing import Any, TypedDict
 from uuid import UUID
 
-from listening_core.schemas.question_bank import QuestionType
+from app.deps import Cursor
+from app.errors import ApiError, ErrorCode, UnimplementedRouteError
+from app.schemas.http import QuestionResult, Result, SectionScore, TypeAccuracy
+from app.services.sessions import owned_attempt
+from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
+from listening_core.schemas.question_bank import QuestionGroup, QuestionType
 
 
 class Band(TypedDict):
@@ -69,36 +74,60 @@ def summarize(slots: list[ScoredSlot]) -> Scores:
     }
 
 
-class SubmitCursor(Protocol):
-    def execute(self, query: str, params: tuple[object, ...]) -> object: ...
-    def fetchone(self) -> dict[str, Any] | None: ...
-    def fetchall(self) -> list[dict[str, Any]]: ...
-
-
 class GradedSlot(TypedDict):
     question_id: UUID
     is_correct: bool
     reason_code: str
 
 
+Grader = Callable[[list[dict[str, Any]]], list[GradedSlot]]
+
+
+def grade_rows(rows: list[dict[str, Any]]) -> list[GradedSlot]:
+    # TODO(L-26): replace with listening_core.grading.grade_attempt directly once merged.
+    try:
+        module = import_module("listening_core.grading")
+    except ModuleNotFoundError as exc:
+        if exc.name != "listening_core.grading":
+            raise
+        raise UnimplementedRouteError from exc
+    groups: dict[UUID, dict[str, Any]] = {}
+    answers = {}
+    for row in rows:
+        group = groups.setdefault(row["group_id"], {**row["group_data"], "questions": []})
+        group["questions"].append({**row["question_data"], "type": group["type"]})
+        if row["response"] is not None:
+            value = row["response"]
+            answers[row["question_id"]] = (
+                TextAnswer.model_validate(value)
+                if "text" in value
+                else ChoiceAnswer.model_validate(value)
+            )
+    grades = module.grade_attempt(
+        [QuestionGroup.model_validate(g) for g in groups.values()], answers
+    )
+    return [
+        GradedSlot(question_id=g.question_id, is_correct=g.is_correct, reason_code=g.reason_code)
+        for g in grades
+    ]
+
+
 def submit_locked(
-    db: SubmitCursor,
+    db: Cursor,
     user_id: UUID,
     attempt_id: UUID,
     grade: Callable[[list[dict[str, Any]]], list[GradedSlot]],
 ) -> tuple[dict[str, Any], bool]:
     """Call in a transaction. Enqueue feedback only after a successful new commit."""
-    db.execute("SELECT * FROM attempts WHERE id=%s FOR UPDATE", (attempt_id,))
-    attempt = db.fetchone()
-    if attempt is None:
-        raise LookupError("attempt_not_found")
-    if attempt["user_id"] != user_id:
-        raise PermissionError("forbidden")
+    attempt = owned_attempt(db, user_id, attempt_id)
     if attempt["status"] == "submitted":
         return attempt, False
     db.execute(
         """SELECT q.id AS question_id,q.number,q.prompt,q.correct_answer,q.accepted_answers,
-        g.id AS group_id,g.type,g.word_limit,g.options,g.n_correct,s.section_no,a.response
+        g.id AS group_id,g.type,s.section_no,a.response,
+        to_jsonb(g)-ARRAY['section_id','position','created_at','updated_at'] AS group_data,
+        to_jsonb(q)-ARRAY['group_id','test_id','created_at','updated_at','validation',
+        'prompt_versions','reject_reason'] AS question_data
         FROM sections s JOIN question_groups g ON g.section_id=s.id
         JOIN questions q ON q.group_id=g.id
         LEFT JOIN answers a ON a.question_id=q.id AND a.attempt_id=%s
@@ -124,7 +153,8 @@ def submit_locked(
         db.execute(
             """INSERT INTO answers(attempt_id,question_id,response,saved_at,is_correct,reason_code)
             VALUES (%s,%s,%s::jsonb,now(),%s,%s) ON CONFLICT (attempt_id,question_id)
-            DO UPDATE SET is_correct=excluded.is_correct,reason_code=excluded.reason_code,updated_at=now()""",
+            DO UPDATE SET is_correct=excluded.is_correct,reason_code=excluded.reason_code,
+            updated_at=now()""",
             (
                 attempt_id,
                 item["question_id"],
@@ -145,5 +175,51 @@ def submit_locked(
         ),
     )
     row = db.fetchone()
-    assert row is not None
+    if row is None:
+        raise RuntimeError("locked attempt disappeared during submission")
     return row, True
+
+
+def stored_result(db: Cursor, user_id: UUID, attempt_id: UUID) -> Result:
+    attempt = owned_attempt(db, user_id, attempt_id)
+    if attempt["status"] != "submitted":
+        raise ApiError(409, ErrorCode.ATTEMPT_NOT_SUBMITTED)
+    db.execute(
+        """SELECT a.question_id,a.response,a.is_correct,a.reason_code,
+        q.correct_answer,q.evidence,g.type,s.section_no FROM answers a
+        JOIN questions q ON q.id=a.question_id JOIN question_groups g ON g.id=q.group_id
+        JOIN sections s ON s.id=g.section_id WHERE a.attempt_id=%s ORDER BY q.number""",
+        (attempt_id,),
+    )
+    rows = db.fetchall()
+    totals = summarize(
+        [
+            ScoredSlot(r["question_id"], r["section_no"], QuestionType(r["type"]), r["is_correct"])
+            for r in rows
+        ]
+    )
+    return Result(
+        raw_score=totals["raw_score"],
+        band_estimate=totals["band_estimate"],
+        label=totals["label"],
+        accuracy_percent=(100 * totals["raw_score"] / len(rows) if rows else 0),
+        section_scores=[
+            SectionScore(section_no=n, raw_score=v) for n, v in totals["section_scores"].items()
+        ],
+        type_accuracy=[
+            TypeAccuracy(question_type=t, attempted=a, correct=c)
+            for t, (a, c) in totals["type_counts"].items()
+        ],
+        questions=[
+            QuestionResult(
+                question_id=row["question_id"],
+                response=row["response"],
+                is_correct=row["is_correct"],
+                reason_code=row["reason_code"],
+                correct_answer=row["correct_answer"],
+                evidence=row["evidence"],
+                matched_answer=None,
+            )
+            for row in rows
+        ],
+    )

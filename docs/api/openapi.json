@@ -1111,6 +1111,7 @@
       "Result": {
         "examples": [
           {
+            "accuracy_percent": 77.5,
             "band_estimate": 7.0,
             "label": "Estimated",
             "questions": [
@@ -1158,6 +1159,12 @@
           }
         ],
         "properties": {
+          "accuracy_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Accuracy Percent",
+            "type": "number"
+          },
           "band_estimate": {
             "anyOf": [
               {
@@ -1200,6 +1207,7 @@
           }
         },
         "required": [
+          "accuracy_percent",
           "raw_score",
           "band_estimate",
           "label",
@@ -1358,6 +1366,7 @@
       "SubmitResult": {
         "examples": [
           {
+            "accuracy_percent": 77.5,
             "band_estimate": 7.0,
             "label": "Estimated",
             "raw_score": 31,
@@ -1389,6 +1398,12 @@
           }
         ],
         "properties": {
+          "accuracy_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Accuracy Percent",
+            "type": "number"
+          },
           "band_estimate": {
             "anyOf": [
               {
@@ -1424,6 +1439,7 @@
           }
         },
         "required": [
+          "accuracy_percent",
           "raw_score",
           "band_estimate",
           "label",
