@@ -254,7 +254,7 @@ Errors always use `{"error":{"code":"snake_case_code","message":"human text"}}` 
 | `PUT /attempts/{id}/answers/{question_id}` `{response}` | idempotent upsert |
 | `PUT /attempts/{id}/answers` `{answers:[...]}` | batch autosave (max 40) |
 | `POST /attempts/{id}/submit` | lock, grade, score, enqueue feedback |
-| `GET /attempts/{id}/result` | raw, band estimate, section/type scores, per-question graded rows with correct answer + evidence (only after submit) |
+| `GET /attempts/{id}/result` | raw, accuracy_percent (0–100), band estimate, section/type scores, per-question graded rows with correct answer + evidence (only after submit) |
 | `GET /attempts/{id}/feedback` | explanations; `status: pending|ready` for polling |
 | `GET /me/progress`, `GET /me/recommendations` | progress + next practice |
 | `GET/PATCH /admin/questions`, `POST /admin/questions/{id}/approve|reject`, `POST /admin/audio` | review tool + uploads |
