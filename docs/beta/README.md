@@ -25,8 +25,8 @@ Record build, date, facilitator, participant completion count versus total, know
 
 ## Aggregate export
 
-Place consenting beta account UUIDs in a private text file, one per line. With PostgreSQL client tools installed and a read-only database connection configured through standard libpq environment variables, run:
+Place consenting beta account UUIDs in a private text file, one per line. Point `DATABASE_URL` at a read-only database user (the script also opens a read-only transaction) and run:
 
-    python apps/pipeline/scripts/export_beta_stats.py private-cohort.txt > beta-stats.csv
+    DATABASE_URL=... uv run python apps/pipeline/scripts/export_beta_stats.py private-cohort.txt > beta-stats.csv
 
 The export contains cohort totals and question UUIDs. It omits learner identifiers entirely. Completion is submitted attempts divided by started attempts. Mean seconds uses submitted attempts only. Accuracy uses graded answer rows; a question with no graded answers has no row. Keep small cohort reports within the team.
