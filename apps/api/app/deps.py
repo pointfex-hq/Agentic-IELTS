@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Annotated, Any, Protocol
 from uuid import UUID
 
@@ -28,6 +29,11 @@ def get_db() -> Iterator[Cursor]:
         yield cursor
 
 
+def server_now() -> datetime:
+    """The only clock used for exam rules; client time is never trusted."""
+    return datetime.now(UTC)
+
+
 def current_user_id() -> UUID:
     # TODO(L-21): replace with the JWT-backed user from the auth module. Until it is
     # merged every learner route answers 401, so nothing is reachable without auth.
@@ -36,3 +42,4 @@ def current_user_id() -> UUID:
 
 Db = Annotated[Cursor, Depends(get_db, scope="function")]
 UserId = Annotated[UUID, Depends(current_user_id)]
+Now = Annotated[datetime, Depends(server_now)]
