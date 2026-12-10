@@ -1,0 +1,42 @@
+name: Staging containers
+on:
+  pull_request:
+    branches: [dev]
+    paths: ['infra/**', 'apps/**/Dockerfile', '.github/workflows/deploy-staging.yml']
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build containers
+        run: |
+          for service in api pipeline web; do
+            docker build -f "apps/$service/Dockerfile" -t "listening-$service:local" .
+          done
+      - name: Run staging smoke
+        env:
+          POSTGRES_PASSWORD: ci-ephemeral
+          DATABASE_URL: postgresql://postgres:ci-ephemeral@db/listening
+        run: |
+          docker compose -f infra/compose.staging.yml up -d
+          curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+          curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:3000/
+      - name: Publish staging images
+        if: github.event_name == 'push'
+        env:
+          REGISTRY: ${{ vars.STAGING_REGISTRY }}
+          IMAGE_PREFIX: ${{ vars.STAGING_IMAGE_PREFIX }}
+          REGISTRY_USER: ${{ secrets.STAGING_REGISTRY_USER }}
+          REGISTRY_TOKEN: ${{ secrets.STAGING_REGISTRY_TOKEN }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin
+          for service in api pipeline web; do
+            image="$REGISTRY/$IMAGE_PREFIX/$service:$GITHUB_SHA"
+            docker tag "listening-$service:local" "$image"
+            docker push "$image"
+          done
+          # TODO(platform): run the migration job against staging, then roll out these immutable images.

@@ -1,0 +1,7 @@
+# Listening staging deployment
+
+Set POSTGRES_PASSWORD and DATABASE_URL in the staging secret manager. For the compose-managed database use host db, user postgres and database listening. URL-encode password characters in the connection string. Run `docker compose -f infra/compose.staging.yml up --build -d`. The migration job must exit successfully before the API starts. L-05 supplies its Alembic configuration. Check /health for liveness and /ready for database connectivity and migration head. Request logs contain a generated request ID, elapsed milliseconds and status.
+
+The main-branch workflow builds three images, runs a disposable compose smoke test and publishes commit-tagged images. Configure STAGING_REGISTRY, STAGING_IMAGE_PREFIX and the staging registry credentials in GitHub. The platform owner must supply the staging deployment command and migration-job invocation once the target is selected. Local compose binds loopback ports. Terminate TLS at the staging ingress.
+
+For rollback, select the previous image digest and check its compatibility with the current migration. Back up the database before schema changes. Restore into a new database and validate readiness if a rollback requires a schema reversal. Rotate registry and database credentials in the secret manager, restart the affected services, verify readiness and revoke the previous credentials. Rotate signing secrets in coordination with the API owner because active sessions or audio links may expire.
