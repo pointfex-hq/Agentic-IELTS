@@ -18,7 +18,8 @@ from app.services.modes import (
     review_window,
     section_deadline,
 )
-from tests.conftest import Clock, SeededTest, as_user
+
+from .conftest import Clock, SeededTest, as_user
 
 MakeTest = Callable[..., SeededTest]
 MakeUser = Callable[[], UUID]
