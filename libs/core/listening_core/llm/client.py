@@ -20,13 +20,16 @@ import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import httpx
+import psycopg
 from pydantic import BaseModel, SecretStr, ValidationError
 
 from listening_core.config import LangfuseSettings, LLMSettings, ModelPrice, load_llm_settings
+from listening_core.llm.budget import BudgetExceededError, LearnerFallbackError, reserve
+from listening_core.llm.cache import ResultCache
 from listening_core.llm.structured import (
     LLMOutputError,
     describe_validation_error,
@@ -302,6 +305,9 @@ class StructuredLLM(Protocol):
         model: str,
         temperature: float,
         max_tokens: int,
+        cache_key: str | None = None,
+        learner_path: bool = False,
+        cache_ttl: timedelta = timedelta(hours=24),
     ) -> T: ...
 
 
@@ -336,10 +342,30 @@ class LLMClient:
         model: str,
         temperature: float,
         max_tokens: int,
+        cache_key: str | None = None,
+        learner_path: bool = False,
+        cache_ttl: timedelta = timedelta(hours=24),
     ) -> T:
-        return self.generate_structured_with_usage(
-            model_cls, system, user, model=model, temperature=temperature, max_tokens=max_tokens
-        ).value
+        def produce() -> T:
+            try:
+                return self.generate_structured_with_usage(
+                    model_cls,
+                    system,
+                    user,
+                    model=model,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                ).value
+            except (BudgetExceededError, TransientProviderError, LLMOutputError) as exc:
+                if learner_path:
+                    raise LearnerFallbackError("Use the deterministic fallback") from exc
+                raise
+
+        if cache_key is None:
+            return produce()
+        return ResultCache().get_or_set(
+            cache_key, produce, cache_ttl, schema=model_cls, model=model
+        )
 
     def generate_structured_with_usage[T: BaseModel](
         self,
@@ -413,13 +439,28 @@ class LLMClient:
         self, messages: Sequence[Message], *, model: str, temperature: float, max_tokens: int
     ) -> ProviderResponse:
         def attempt() -> ProviderResponse:
-            return self.provider.complete(
+            # Reserve a conservative byte-based input estimate including chat framing.
+            bound = sum(32 + len(msg["content"].encode()) for msg in messages) + 32
+            reservation = reserve(self.prices.get(model), bound, max_tokens)
+            response = self.provider.complete(
                 messages,
                 model=model,
                 temperature=temperature,
                 max_tokens=max_tokens,
                 json_mode=True,
             )
+
+            if reservation:
+                cost = estimate_cost(
+                    self.prices, model, response.input_tokens, response.output_tokens
+                )
+                if cost is None:
+                    raise RuntimeError("Reserved request has no configured price")
+                try:
+                    reservation.settle(cost)
+                except psycopg.OperationalError:
+                    logger.warning("LLM usage settlement unavailable; reservation retained")
+            return response
 
         try:
             return attempt()

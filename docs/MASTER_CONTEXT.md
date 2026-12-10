@@ -168,6 +168,7 @@ All PKs are UUID (`gen_random_uuid()`), all tables have `created_at`, mutable on
 | `user_error_stats` | user_id, error_tag, count (unique user+tag) |
 | `progress_processed_attempts` | attempt_id (PK) (makes progress updates idempotent) |
 | `llm_cache` | key (PK, hash), response (JSONB), model, created_at, expires_at |
+| `llm_daily_spend` | day (UTC date, PK), usd (reserved and settled spend), created_at, updated_at |
 
 Rules: never edit an applied Alembic migration, add a new one. One migration per PR. Questions are immutable once their test is `published` (create a new version instead).
 
@@ -326,6 +327,9 @@ Audio source rule: default is TTS (script is known, transcript is exact). Real r
 ---
 
 ## §10 LLM layer rules
+
+With LLM_DAILY_BUDGET_USD configured, API and offline workers reserve estimated cost in a shared UTC-day row before each provider attempt. Successful calls settle to reported usage. A failed settlement retains the reservation and returns the paid response. Offline jobs receive BudgetExceededError when funds run out. Learner-facing callers catch LearnerFallbackError on exhaustion, transient provider failure or invalid structured output after the repair retry, then use the deterministic §11 template.
+
 
 - One wrapper `listening_core.llm.client.LLMClient` (`generate_structured(model_cls, system, user, *, model, temperature, max_tokens)`), built in L-50; cache, budget and rate limits are added on top in L-33. Providers are swappable by env. No direct provider SDK calls elsewhere.
 - Every call returns a validated Pydantic object. On validation failure: one automatic repair retry, then raise.
