@@ -1,6 +1,7 @@
 """Listening service ASGI entry point and OpenAPI export."""
 
 import json
+import os
 from collections.abc import Mapping
 
 from fastapi import FastAPI, Request
@@ -18,6 +19,7 @@ from app.errors import (
 )
 from app.routers import admin, answers, attempts, audio, auth, progress, results, tests
 from app.schemas.http import ErrorDetail, ErrorEnvelope, ItemError
+from app.security import configure_security
 
 
 def envelope(
@@ -39,6 +41,9 @@ def envelope(
 
 def create_app() -> FastAPI:
     service = FastAPI(title="Agentic IELTS Listening API", version="0.1.0")
+    configure_security(
+        service, [s.strip() for s in os.getenv("CORS_ORIGINS", "").split(",") if s.strip()]
+    )
 
     @service.exception_handler(UnimplementedRouteError)
     async def unavailable(request: Request, exc: UnimplementedRouteError) -> JSONResponse:

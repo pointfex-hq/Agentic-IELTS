@@ -9,7 +9,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv export --all-packages --no-emit-workspace --no-hashes --format requirements-txt > /tmp/listening-requirements.txt
-      - run: uvx pip-audit --no-deps --disable-pip -r /tmp/listening-requirements.txt
+      - run: |
+          args=()
+          while read -r id; do
+            [[ -z "$id" || "$id" == "#"* ]] || args+=(--ignore-vuln "$id")
+          done < .github/audit/python-allowlist.txt
+          uvx pip-audit --no-deps --disable-pip "${args[@]}" -r /tmp/listening-requirements.txt
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: apps/web/package.json

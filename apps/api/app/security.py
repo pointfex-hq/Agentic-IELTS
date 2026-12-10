@@ -1,6 +1,5 @@
-"""HTTP protections for the Listening API."""
+"""Request protections for one API worker."""
 
-import re
 from collections import deque
 from collections.abc import Awaitable, Callable
 from threading import Lock
@@ -10,9 +9,36 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse, Response
 
-LIMITED = re.compile(
-    r"^/api/v1/(auth/(login|register)|attempts/[^/]+/(submit|feedback/regenerate))/?$"
-)
+from app.deps import UserId
+from app.errors import MESSAGES, ApiError, ErrorCode
+
+
+class Limiter:
+    def __init__(self, limit: int, window: int) -> None:
+        self.limit = limit
+        self.window = window
+        self.lock = Lock()
+        self.buckets: dict[str, deque[float]] = {}
+        self.cleanup = 0.0
+
+    def allow(self, key: str) -> bool:
+        with self.lock:
+            now = monotonic()
+            if now >= self.cleanup:
+                self.buckets = {k: v for k, v in self.buckets.items() if v[-1] > now - self.window}
+                self.cleanup = now + self.window
+            hits = self.buckets.setdefault(key, deque())
+            while hits and hits[0] <= now - self.window:
+                hits.popleft()
+            if len(hits) >= self.limit:
+                return False
+            hits.append(now)
+            return True
+
+
+def limit_submission(request: Request, user: UserId) -> None:
+    if not request.app.state.submit_limiter.allow(str(user)):
+        raise ApiError(429, ErrorCode.RATE_LIMITED)
 
 
 def configure_security(
@@ -20,38 +46,27 @@ def configure_security(
 ) -> None:
     if "*" in origins:
         raise ValueError("credentialed requests require explicit origins")
-    buckets: dict[tuple[str, str], deque[float]] = {}
-    lock = Lock()
-    next_cleanup = 0.0
+    auth = Limiter(limit, window)
+    app.state.submit_limiter = Limiter(limit, window)
 
     @app.middleware("http")
     async def protect(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        nonlocal next_cleanup
-        match = LIMITED.fullmatch(request.url.path)
-        limited = False
-        if request.method == "POST" and match:
-            key = (
-                request.client.host if request.client else "",
-                match[2] or request.url.path.split("/")[-1],
-            )
-            now = monotonic()
-            with lock:
-                if now >= next_cleanup:
-                    for old in [k for k, v in buckets.items() if v[-1] <= now - window]:
-                        del buckets[old]
-                    next_cleanup = now + window
-                hits = buckets.setdefault(key, deque())
-                while hits and hits[0] <= now - window:
-                    hits.popleft()
-                limited = len(hits) >= limit
-                if not limited:
-                    hits.append(now)
+        path = request.url.path.rstrip("/")
         response: Response
-        if limited:
+        if (
+            request.method == "POST"
+            and path in {"/api/v1/auth/login", "/api/v1/auth/register"}
+            and not auth.allow(f"{request.client.host if request.client else ''}:{path}")
+        ):
             response = JSONResponse(
-                {"error": {"code": "rate_limited", "message": "Try again later."}},
+                {
+                    "error": {
+                        "code": ErrorCode.RATE_LIMITED,
+                        "message": MESSAGES[ErrorCode.RATE_LIMITED],
+                    }
+                },
                 status_code=429,
                 headers={"Retry-After": str(window)},
             )
