@@ -1,0 +1,5 @@
+[Lecturer]: Today I will discuss how urban trees influence local temperatures. First, consider shade. A tree canopy blocks direct sunlight from reaching pavements and building walls, so those surfaces absorb less heat during the day. This effect is strongest in streets with continuous tree cover.
+
+[Lecturer]: Second, trees cool the air through a process called transpiration. Water moves from the soil through the roots and leaves, then evaporates into the atmosphere. The process uses heat energy, which can lower the temperature around the tree. The amount of cooling depends on water availability and the type of tree.
+
+[Lecturer]: Finally, we need to think about measurement. A single temperature reading beside one tree cannot represent an entire neighbourhood. Researchers compare shaded and unshaded streets over several weeks, recording both air and surface temperatures. They also note wind, rainfall, and building height. Taken together, these measurements show why planting trees can help reduce heat, but also why location and maintenance matter.
