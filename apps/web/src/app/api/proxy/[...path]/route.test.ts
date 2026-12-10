@@ -15,11 +15,16 @@ describe("API proxy", () => {
   });
 
   it("hides login tokens and sets scoped httpOnly cookies", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ access_token: "secret" }), { headers: { "set-cookie": "refresh_token=refresh; HttpOnly" } })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ access_token: "secret" }), {
+      headers: { "set-cookie": "refresh_token=refresh; HttpOnly; Max-Age=604800; Path=/api/v1/auth/refresh; SameSite=lax" },
+    })));
     const response = await POST(new NextRequest("http://web.test/api/proxy/api/v1/auth/login", { method: "POST" }), context(["api", "v1", "auth", "login"]));
+    const setCookie = response.headers.get("set-cookie") ?? "";
     expect(await response.json()).toEqual({});
-    expect(response.headers.get("set-cookie")).toContain("agentic_ielts_access=secret");
-    expect(response.headers.get("set-cookie")).toContain("refresh_token=refresh");
+    expect(setCookie).toContain("agentic_ielts_access=secret");
+    expect(setCookie).toContain("refresh_token=refresh");
+    expect(setCookie).toContain("Path=/api/proxy/api/v1/auth/refresh");
+    expect(setCookie).not.toContain("Path=/api/v1/");
     expect(response.cookies.get("refresh_token")?.path).toBe("/api/proxy/api/v1/auth/refresh");
     expect(response.cookies.get("refresh_token")?.httpOnly).toBe(true);
   });
