@@ -48,4 +48,4 @@ testpaths = [
     "scripts/tests",
 ]
 # apps/* are not installed packages; make their top-level modules importable in tests.
-pythonpath = ["apps/api", "apps/pipeline", "apps/review", "scripts"]
+pythonpath = [".", "apps/api", "apps/pipeline", "apps/review", "scripts"]

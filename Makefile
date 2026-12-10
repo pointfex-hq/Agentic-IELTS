@@ -20,7 +20,7 @@ db-down: ## Stop PostgreSQL (data volume is kept)
 	docker compose down
 
 db-migrate: ## Apply database migrations
-	@echo "db-migrate: not implemented yet (L-05)"
+	uv run alembic -c apps/api/alembic.ini upgrade head
 
 dev-api: ## Run the FastAPI service with reload on :8000
 	cd apps/api && uv run uvicorn app.main:app --reload --port 8000
@@ -48,7 +48,8 @@ test-web:
 	pnpm -C $(WEB) test
 
 openapi: ## Regenerate docs/api/openapi.json
-	@echo "openapi: not implemented yet (L-04)"
+	@mkdir -p docs/api
+	PYTHONPATH=apps/api uv run python -m app.main > docs/api/openapi.json.tmp && mv docs/api/openapi.json.tmp docs/api/openapi.json
 
 schema: ## Regenerate JSON Schema in docs/schemas/
 	uv run python scripts/export_schemas.py
