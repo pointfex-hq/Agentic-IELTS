@@ -1630,7 +1630,26 @@
   "paths": {
     "/api/v1/admin/audio": {
       "post": {
+        "description": "Store an uploaded MP3 and create its ``audios`` row.\n\nThe body is raw audio bytes (L-04 contract), so metadata that cannot be derived\nfrom the bytes stays neutral: ``duration_s=0.0``, ``source='tts'``,\n``qa_status='pending'``. The content pipeline later fills the real values.",
         "operationId": "upload_audio_api_v1_admin_audio_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Admin-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/octet-stream": {
@@ -2557,6 +2576,98 @@
         "summary": "Submit",
         "tags": [
           "results"
+        ]
+      }
+    },
+    "/api/v1/audio/files/{key}": {
+      "get": {
+        "operationId": "stream_audio_api_v1_audio_files__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expires"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sig",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sig"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Stream Audio",
+        "tags": [
+          "audio"
         ]
       }
     },
