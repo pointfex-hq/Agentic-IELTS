@@ -26,7 +26,7 @@ class Reservation:
     def settle(self, actual: float) -> None:
         with psycopg.connect(os.environ["DATABASE_URL"]) as db:
             db.execute(
-                "UPDATE llm_daily_spend SET usd=usd-%s+%s WHERE day=%s",
+                "UPDATE llm_daily_spend SET usd=usd-%s+%s,updated_at=now() WHERE day=%s",
                 (self.amount, Decimal(str(actual)), self.day),
             )
 
@@ -49,7 +49,7 @@ def reserve(price: ModelPrice | None, input_bound: int, max_tokens: int) -> Rese
     with psycopg.connect(os.environ["DATABASE_URL"]) as db:
         row = db.execute(
             """INSERT INTO llm_daily_spend(day,usd) VALUES (%s,%s)
-            ON CONFLICT(day) DO UPDATE SET usd=llm_daily_spend.usd+excluded.usd
+            ON CONFLICT(day) DO UPDATE SET usd=llm_daily_spend.usd+excluded.usd,updated_at=now()
             WHERE llm_daily_spend.usd+excluded.usd<=%s RETURNING day""",
             (day, amount, limit),
         ).fetchone()

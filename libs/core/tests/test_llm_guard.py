@@ -22,7 +22,8 @@ class Example(BaseModel):
     value: int
 
 
-def test_cache_miss_hit_expiry() -> None:
+def test_cache_miss_hit_expiry(monkeypatch: pytest.MonkeyPatch, scratch_url: str) -> None:
+    monkeypatch.setenv("DATABASE_URL", scratch_url.replace("postgresql+psycopg:", "postgresql:"))
     command.upgrade(Config("apps/api/alembic.ini"), "head")
     producer = Mock(return_value=Example(value=1))
     key = str(uuid4())
@@ -82,7 +83,10 @@ def test_daily_shared_reservation(monkeypatch: pytest.MonkeyPatch, scratch_url: 
     assert reserve(price, 1000, 1)
 
 
-def test_client_uses_cache_key_without_setup(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_client_uses_cache_key_without_setup(
+    monkeypatch: pytest.MonkeyPatch, scratch_url: str
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", scratch_url.replace("postgresql+psycopg:", "postgresql:"))
     from listening_core.llm.client import ProviderResponse
 
     command.upgrade(Config("apps/api/alembic.ini"), "head")
@@ -99,3 +103,17 @@ def test_client_uses_cache_key_without_setup(monkeypatch: pytest.MonkeyPatch) ->
             == 2
         )
     provider.complete.assert_called_once()
+
+
+def test_invalid_repair_uses_learner_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    from listening_core.llm.client import LLMOutputError, ProviderResponse
+
+    monkeypatch.delenv("LLM_DAILY_BUDGET_USD", raising=False)
+    for learner, error in ((True, LearnerFallbackError), (False, LLMOutputError)):
+        provider = Mock()
+        provider.complete.return_value = ProviderResponse('{"nope":1}', 1, 1, None, "test")
+        with pytest.raises(error):
+            LLMClient(provider, prices={}).generate_structured(
+                Example, "", "", model="test", temperature=0, max_tokens=10, learner_path=learner
+            )
+        assert provider.complete.call_count == 2

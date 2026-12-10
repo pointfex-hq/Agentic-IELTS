@@ -228,7 +228,7 @@ class LLMCache(Created, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class LLMDailySpend(Base):
+class LLMDailySpend(Created, Updated, Base):
     __tablename__ = "llm_daily_spend"
     day: Mapped[date] = mapped_column(primary_key=True)
     usd: Mapped[Decimal] = mapped_column(Numeric)

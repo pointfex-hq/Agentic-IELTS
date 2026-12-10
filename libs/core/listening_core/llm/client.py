@@ -24,6 +24,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import httpx
+import psycopg
 from pydantic import BaseModel, SecretStr, ValidationError
 
 from listening_core.config import LangfuseSettings, LLMSettings, ModelPrice, load_llm_settings
@@ -355,7 +356,7 @@ class LLMClient:
                     temperature=temperature,
                     max_tokens=max_tokens,
                 ).value
-            except (BudgetExceededError, TransientProviderError) as exc:
+            except (BudgetExceededError, TransientProviderError, LLMOutputError) as exc:
                 if learner_path:
                     raise LearnerFallbackError("Use the deterministic fallback") from exc
                 raise
@@ -453,8 +454,12 @@ class LLMClient:
                 cost = estimate_cost(
                     self.prices, model, response.input_tokens, response.output_tokens
                 )
-                assert cost is not None
-                reservation.settle(cost)
+                if cost is None:
+                    raise RuntimeError("Reserved request has no configured price")
+                try:
+                    reservation.settle(cost)
+                except psycopg.OperationalError:
+                    logger.warning("LLM usage settlement unavailable; reservation retained")
             return response
 
         try:
