@@ -16,7 +16,7 @@ from app.errors import (
     ItemFailure,
     UnimplementedRouteError,
 )
-from app.routers import admin, attempts, audio, auth, progress, results, tests
+from app.routers import admin, answers, attempts, audio, auth, progress, results, tests
 from app.schemas.http import ErrorDetail, ErrorEnvelope, ItemError
 
 
@@ -57,7 +57,7 @@ def create_app() -> FastAPI:
         code = STATUS_CODES.get(exc.status_code, ErrorCode.INVALID_REQUEST)
         return envelope(exc.status_code, code, headers=exc.headers)
 
-    for module in (auth, tests, attempts, audio, results, progress, admin):
+    for module in (auth, tests, attempts, answers, audio, results, progress, admin):
         service.include_router(
             module.router,
             prefix="/api/v1",

@@ -4,13 +4,9 @@ from uuid import UUID
 from fastapi import APIRouter, Path
 
 from app.deps import Db, Now, UserId
-from app.errors import UnimplementedRouteError
 from app.schemas.http import (
-    AnswerUpsert,
     AttemptSection,
     AttemptState,
-    BatchAnswerUpsert,
-    SavedAnswer,
     StartAttempt,
 )
 from app.services import sessions
@@ -37,13 +33,3 @@ def start_section(
 ) -> AttemptSection:
     sessions.start_section(db, user_id, id, n, now)
     return AttemptSection.model_validate(sessions.section_state(db, user_id, id, n))
-
-
-@router.put("/attempts/{id}/answers/{question_id}", response_model=SavedAnswer)
-def save_answer(id: UUID, question_id: UUID, payload: AnswerUpsert) -> SavedAnswer:
-    raise UnimplementedRouteError
-
-
-@router.put("/attempts/{id}/answers", response_model=list[SavedAnswer])
-def autosave(id: UUID, payload: BatchAnswerUpsert) -> list[SavedAnswer]:
-    raise UnimplementedRouteError
