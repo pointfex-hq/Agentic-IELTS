@@ -30,3 +30,28 @@ def test_exam_window_and_replay() -> None:
     assert is_editable(attempt, 1, end - timedelta(microseconds=1))
     assert not is_editable(attempt, 1, end)
     can_issue_audio(replace(attempt, mode="practice"), replace(section, audio_play_count=2), end)
+
+
+def test_signer_failure_does_not_consume_play() -> None:
+    from unittest.mock import Mock
+    from uuid import uuid4
+
+    from app.services.modes import issue_audio
+
+    user = uuid4()
+    now = datetime.now(UTC)
+    db = Mock()
+    db.fetchone.side_effect = [
+        {
+            "user_id": user,
+            "status": "in_progress",
+            "mode": "exam",
+            "current_section": 1,
+            "section_nos": [1, 2, 3, 4],
+            "storage_key": "test.wav",
+        },
+        {"started_at": now, "deadline_at": now + timedelta(minutes=1), "audio_play_count": 0},
+    ]
+    with pytest.raises(ValueError, match="signer"):
+        issue_audio(db, uuid4(), user, 1, now, Mock(side_effect=ValueError("signer")))
+    assert db.execute.call_count == 2

@@ -1,8 +1,10 @@
 """Server-side Listening mode rules. Pass a server clock and lock the attempt before mutation."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Any, Literal, Protocol
+from uuid import UUID
 
 SECTION_GRACE = timedelta(seconds=30)
 Mode = Literal["exam", "practice"]
@@ -73,3 +75,59 @@ def is_editable(attempt: AttemptWindow, question_section: int, now: datetime) ->
     return question_section <= attempt.current_section and (
         attempt.final_deadline is None or now < attempt.final_deadline
     )
+
+
+class PlaybackCursor(Protocol):
+    def execute(self, query: str, params: tuple[object, ...]) -> object: ...
+    def fetchone(self) -> dict[str, Any] | None: ...
+
+
+def issue_audio[T](
+    db: PlaybackCursor,
+    attempt_id: UUID,
+    user_id: UUID,
+    number: int,
+    now: datetime,
+    sign: Callable[[str], T],
+) -> T:
+    """Serialize concurrent playback requests. Commit the transaction before returning the URL."""
+    db.execute(
+        """SELECT a.user_id,a.status,a.mode,a.current_section,a.section_nos,
+        w.started_at,w.deadline_at,w.audio_play_count,au.storage_key FROM attempts a
+        JOIN sections s ON s.test_id=a.test_id AND s.section_no=%s
+        JOIN audios au ON au.id=s.audio_id LEFT JOIN attempt_sections w
+        ON w.attempt_id=a.id AND w.section_no=s.section_no WHERE a.id=%s FOR UPDATE OF a""",
+        (number, attempt_id),
+    )
+    row = db.fetchone()
+    if row is None:
+        raise ModeError(404, "attempt_not_found")
+    if row["user_id"] != user_id:
+        raise ModeError(403, "forbidden")
+    # Read after acquiring the attempt lock to see the latest competing grant.
+    db.execute(
+        """SELECT started_at,deadline_at,audio_play_count FROM attempt_sections
+        WHERE attempt_id=%s AND section_no=%s FOR UPDATE""",
+        (attempt_id, number),
+    )
+    window = db.fetchone()
+    if window is None:
+        raise ModeError(409, "section_not_started")
+    attempt = AttemptWindow(
+        row["mode"],
+        row["status"] == "submitted",
+        row["current_section"],
+        tuple(row["section_nos"]),
+        None,
+    )
+    section = SectionWindow(
+        number, window["started_at"], window["deadline_at"], window["audio_play_count"]
+    )
+    can_issue_audio(attempt, section, now)
+    grant = sign(row["storage_key"])
+    db.execute(
+        """UPDATE attempt_sections SET audio_play_count=audio_play_count+1,
+        last_audio_url_issued_at=%s,updated_at=%s WHERE attempt_id=%s AND section_no=%s""",
+        (now, now, attempt_id, number),
+    )
+    return grant
