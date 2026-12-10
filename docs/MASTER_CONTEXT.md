@@ -249,6 +249,7 @@ Errors always use `{"error":{"code":"snake_case_code","message":"human text"}}` 
 | `GET /attempts/{id}` | `AttemptState`: sections, `QuestionPublic` groups, saved answers, deadlines, status |
 | `POST /attempts/{id}/sections/{n}/start` | marks the section started, sets deadline |
 | `GET /attempts/{id}/sections/{n}/audio` | returns `{url, expires_at}` signed URL. Exam: once per section else `403 audio_already_played` |
+| `GET /audio/files/{key}?expires&sig` | local-store audio via HMAC-signed URL (no bearer auth; `403` on bad or expired signature; supports `Range`) |
 | `PUT /attempts/{id}/answers/{question_id}` `{response}` | idempotent upsert |
 | `PUT /attempts/{id}/answers` `{answers:[...]}` | batch autosave (max 40) |
 | `POST /attempts/{id}/submit` | lock, grade, score, enqueue feedback |

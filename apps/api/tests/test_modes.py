@@ -6,7 +6,7 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 
-from app.errors import ApiError
+from app.errors import ApiError, UnimplementedRouteError
 from app.routers.audio import audio_signer
 from app.schemas.http import SignedAudio
 from app.services.modes import (
@@ -179,8 +179,13 @@ def test_unavailable_signer_does_not_consume_the_play(
     headers = as_user(user)
     base = f"/api/v1/attempts/{start(client, test, user, 'exam')['id']}/sections"
     client.post(f"{base}/1/start", headers=headers)
+
+    def unavailable(key: str) -> SignedAudio:
+        raise UnimplementedRouteError
+
+    client.app.dependency_overrides[audio_signer] = lambda: unavailable  # type: ignore[attr-defined]
     pending = client.get(f"{base}/1/audio", headers=headers)
-    assert pending.status_code == 501  # TODO(L-10): real signer
+    assert pending.status_code == 501
 
     def sign(key: str) -> SignedAudio:
         return SignedAudio(url="https://audio.test/x", expires_at=START)
