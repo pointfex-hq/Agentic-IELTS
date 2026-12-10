@@ -1,3 +1,7 @@
 allowBuilds:
   sharp: false
   unrs-resolver: false
+
+# Accepted web advisories require a reviewed GHSA ID and a reason.
+auditConfig:
+  ignoreGhsas: []
