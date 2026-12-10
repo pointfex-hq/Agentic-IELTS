@@ -8,6 +8,8 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.32",
     "alembic>=1.20.1",
+    "argon2-cffi>=23.1",
+    "pyjwt>=2.10.1",
 ]
 
 [tool.uv]

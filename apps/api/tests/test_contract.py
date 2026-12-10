@@ -30,6 +30,7 @@ def test_required_operations() -> None:
         "post": [
             "auth/register",
             "auth/login",
+            "auth/refresh",
             "attempts",
             "attempts/{id}/sections/{n}/start",
             "attempts/{id}/submit",
@@ -44,6 +45,12 @@ def test_required_operations() -> None:
         for route in routes:
             assert method in paths["/api/v1/" + route]
     assert "get" in paths["/health"] and "get" in paths["/ready"]
+
+
+def test_refresh_reads_the_refresh_cookie() -> None:
+    operation = app.openapi()["paths"]["/api/v1/auth/refresh"]["post"]
+    parameters = {(item["in"], item["name"]) for item in operation.get("parameters", [])}
+    assert parameters == {("cookie", "refresh_token")}
 
 
 def test_public_responses_exclude_private_fields() -> None:
