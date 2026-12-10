@@ -1,17 +1,14 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from app.errors import UnimplementedRouteError
 from app.schemas.http import Feedback, Result, SubmitResult
-from app.security import limit_submission
 
 router = APIRouter(tags=["results"])
 
 
-@router.post(
-    "/attempts/{id}/submit", response_model=SubmitResult, dependencies=[Depends(limit_submission)]
-)
+@router.post("/attempts/{id}/submit", response_model=SubmitResult)
 def submit(id: UUID) -> SubmitResult:
     raise UnimplementedRouteError
 

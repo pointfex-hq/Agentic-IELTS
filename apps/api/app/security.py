@@ -40,6 +40,8 @@ class Limiter:
 
 
 def limit_submission(request: Request, user: UserId) -> None:
+    if request.method != "POST" or not request.url.path.rstrip("/").endswith("/submit"):
+        return
     if not request.app.state.submit_limiter.allow(str(user)):
         raise ApiError(429, ErrorCode.RATE_LIMITED)
 
