@@ -147,7 +147,7 @@ def test_errors_use_the_envelope() -> None:
     assert missing.status_code == 404
     assert missing.json() == {"error": {"code": "not_found", "message": "Not found."}}
     assert client.delete("/health").json()["error"]["code"] == "invalid_request"
-    invalid = client.post("/api/v1/attempts", json={"mode": "exam"})
+    invalid = client.post("/api/v1/auth/login", json={"email": "x"})
     assert invalid.status_code == 422
     assert invalid.json()["error"]["code"] == "invalid_request"
     body = client.get("/api-error").json()
