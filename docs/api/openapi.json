@@ -2440,6 +2440,8 @@
             "name": "n",
             "required": true,
             "schema": {
+              "maximum": 4,
+              "minimum": 1,
               "title": "N",
               "type": "integer"
             }

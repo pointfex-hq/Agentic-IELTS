@@ -2,17 +2,18 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
-from app.errors import UnimplementedRouteError
+from app.deps import Db, UserId
 from app.schemas.http import CatalogItem, TestDetail
+from app.services import sessions
 
 router = APIRouter(tags=["tests"])
 
 
 @router.get("/tests", response_model=list[CatalogItem])
-def catalog() -> list[CatalogItem]:
-    raise UnimplementedRouteError
+def catalog(db: Db, user_id: UserId) -> list[CatalogItem]:
+    return [CatalogItem.model_validate(row) for row in sessions.catalog(db)]
 
 
 @router.get("/tests/{id}", response_model=TestDetail)
-def test_detail(id: UUID) -> TestDetail:
-    raise UnimplementedRouteError
+def test_detail(id: UUID, db: Db, user_id: UserId) -> TestDetail:
+    return TestDetail.model_validate(sessions.test_detail(db, id))
