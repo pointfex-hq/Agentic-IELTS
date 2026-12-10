@@ -1,20 +1,19 @@
-# ruff: noqa: E501
 """Post-tagging progress persistence. All writes share the caller's transaction."""
 
-from typing import Any, Protocol
 from uuid import UUID
 
-
-class ProgressCursor(Protocol):
-    def execute(self, query: str, params: tuple[object, ...]) -> object: ...
-    def fetchone(self) -> dict[str, Any] | None: ...
-    def fetchall(self) -> list[dict[str, Any]]: ...
+from app.deps import Cursor
+from app.schemas.http import ProgressSummary
 
 
-def update_progress(db: ProgressCursor, attempt_id: UUID) -> bool:
+def update_progress(db: Cursor, attempt_id: UUID) -> bool:
+    """L-30 calls after persisting tags for every incorrect answer in this transaction."""
     db.execute(
         """INSERT INTO progress_processed_attempts(attempt_id)
         SELECT id FROM attempts WHERE id=%s AND status='submitted'
+        AND EXISTS (SELECT 1 FROM answers WHERE attempt_id=attempts.id)
+        AND NOT EXISTS (SELECT 1 FROM answers WHERE attempt_id=attempts.id
+            AND (is_correct IS NULL OR (NOT is_correct AND coalesce(cardinality(error_tags),0)=0)))
         ON CONFLICT DO NOTHING RETURNING attempt_id""",
         (attempt_id,),
     )
@@ -41,7 +40,7 @@ def update_progress(db: ProgressCursor, attempt_id: UUID) -> bool:
     return True
 
 
-def progress_summary(db: ProgressCursor, user_id: UUID) -> dict[str, list[dict[str, Any]]]:
+def progress_summary(db: Cursor, user_id: UUID) -> ProgressSummary:
     db.execute(
         """SELECT question_type,attempted,correct, correct::numeric/nullif(attempted,0)
         AS accuracy FROM user_type_stats WHERE user_id=%s ORDER BY accuracy,question_type""",
@@ -59,7 +58,8 @@ def progress_summary(db: ProgressCursor, user_id: UUID) -> dict[str, list[dict[s
     )
     recent = db.fetchall()
     db.execute(
-        "SELECT error_tag,count FROM user_error_stats WHERE user_id=%s ORDER BY count DESC,error_tag",
+        """SELECT error_tag,count FROM user_error_stats WHERE user_id=%s
+        ORDER BY count DESC,error_tag""",
         (user_id,),
     )
     tags = db.fetchall()
@@ -68,10 +68,12 @@ def progress_summary(db: ProgressCursor, user_id: UUID) -> dict[str, list[dict[s
         WHERE user_id=%s AND status='submitted' ORDER BY submitted_at DESC,id DESC""",
         (user_id,),
     )
-    return {
-        "type_accuracy": all_time,
-        "last_five": recent,
-        "error_tags": tags,
-        "history": db.fetchall(),
-        "weakest_types": [row for row in all_time if row["attempted"] >= 10],
-    }
+    return ProgressSummary.model_validate(
+        {
+            "type_accuracy": all_time,
+            "recent_type_accuracy": recent,
+            "error_tags": {row["error_tag"]: row["count"] for row in tags},
+            "history": db.fetchall(),
+            "weakest_types": [row["question_type"] for row in all_time if row["attempted"] >= 10],
+        }
+    )
