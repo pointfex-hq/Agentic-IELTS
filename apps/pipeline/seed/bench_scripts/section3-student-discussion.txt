@@ -1,8 +1,0 @@
-[Ravi]: Have you both looked at the data for our campus transport project? I think we should focus on the evening shuttle because students keep saying the last bus leaves too early.
-[Mina]: I agree that transport matters, but the survey shows more complaints about the cycle racks. There are only twelve spaces near the science building, and they are usually full by nine.
-[Theo]: I thought the shuttle was the main problem too. But after speaking to the library staff, I found that many students finish late and walk back in the dark. Better lighting might be a faster improvement.
-[Ravi]: That is a useful point. We could compare the cost of extra lights with extending the shuttle by one hour.
-[Mina]: The facilities team can give us lighting estimates by Friday. I can email them today.
-[Theo]: I will ask the transport office for the shuttle timetable and passenger numbers. We should not use last year's figures because the evening route changed in September.
-[Ravi]: Good. Then our presentation can compare safety, cost, and how many students would benefit.
-[Mina]: And we can recommend a short trial before the university commits to either change.
