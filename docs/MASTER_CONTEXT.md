@@ -243,7 +243,7 @@ Errors always use `{"error":{"code":"snake_case_code","message":"human text"}}` 
 
 | Method + path | Purpose |
 |---|---|
-| `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | accounts (L-21) |
+| `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` | accounts (L-21). Login returns `Token` and sets the `refresh_token` cookie; refresh reads that cookie and returns a new `Token` (401 `not_authenticated` if missing, expired or invalid) |
 | `GET /tests`, `GET /tests/{id}` | catalog of **published** tests |
 | `POST /attempts` `{test_id, mode, section_nos?}` | start, or return the existing in-progress attempt for same user+test+mode |
 | `GET /attempts/{id}` | `AttemptState`: sections, `QuestionPublic` groups, saved answers, deadlines, status |
@@ -365,7 +365,7 @@ Flow after `POST /submit`: grade (sync) -> score -> response returns -> backgrou
 
 - Pre-submit endpoints must never expose `correct_answer`, `accepted_answers`, `evidence`, `distractor_note` (automated leak test in L-46).
 - Audio only via short-lived signed URLs (TTL 15 min, HMAC with `AUDIO_URL_SECRET` or S3 presign). No public bucket.
-- Passwords hashed with argon2. JWT expiry 60 min with refresh via cookie. Rate limit auth and submit.
+- Passwords hashed with argon2. Access JWT expiry 60 min. Refresh token: stateless JWT signed with `JWT_SECRET`, expiry 7 days, sent only as the httpOnly `refresh_token` cookie, with a token-type claim so it is never accepted as an access token. No server-side token store (no table, no migration). Rate limit auth and submit.
 - Users access only their own attempts (403 otherwise).
 - Secrets only from env. `.env.example` lists names, never values. Never commit keys.
 - Env vars: `DATABASE_URL, JWT_SECRET, ADMIN_API_KEY, AUDIO_STORE (local|s3), S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY, AUDIO_URL_SECRET, LLM_PROVIDER, LLM_API_KEY, LLM_MODEL_GENERATOR, LLM_MODEL_VALIDATOR, LLM_MODEL_EXPLAINER, LLM_DAILY_BUDGET_USD, TTS_PROVIDER, TTS_API_KEY, ASR_PROVIDER, ASR_API_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_HOST, EXAM_REVIEW_SECONDS, FEEDBACK_DEFAULT_LANG`.
