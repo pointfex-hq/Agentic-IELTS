@@ -20,7 +20,7 @@ db-down: ## Stop PostgreSQL (data volume is kept)
 	docker compose down
 
 db-migrate: ## Apply database migrations
-	@echo "db-migrate: not implemented yet (L-05)"
+	uv run alembic -c apps/api/alembic.ini upgrade head
 
 dev-api: ## Run the FastAPI service with reload on :8000
 	cd apps/api && uv run uvicorn app.main:app --reload --port 8000
