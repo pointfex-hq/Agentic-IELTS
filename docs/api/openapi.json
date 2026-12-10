@@ -1,6 +1,32 @@
 {
   "components": {
     "schemas": {
+      "AnswerItem": {
+        "properties": {
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/ChoiceAnswer"
+              }
+            ],
+            "title": "Response"
+          }
+        },
+        "required": [
+          "response",
+          "question_id"
+        ],
+        "title": "AnswerItem",
+        "type": "object"
+      },
       "AnswerUpsert": {
         "properties": {
           "response": {
@@ -22,6 +48,36 @@
         "type": "object"
       },
       "AttemptSection": {
+        "examples": [
+          {
+            "deadline_at": "2026-01-15T09:08:30Z",
+            "groups": [
+              {
+                "allow_reuse": false,
+                "id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                "instructions": "Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+                "questions": [
+                  {
+                    "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+                    "number": 1,
+                    "prompt": {
+                      "label": "Surname"
+                    },
+                    "type": "form_completion"
+                  }
+                ],
+                "type": "form_completion",
+                "word_limit": {
+                  "allow_number": true,
+                  "max_words": 2
+                }
+              }
+            ],
+            "instructions": "You will hear a conversation about booking a hotel room.",
+            "section_no": 1,
+            "started_at": "2026-01-15T09:00:00Z"
+          }
+        ],
         "properties": {
           "deadline_at": {
             "anyOf": [
@@ -76,6 +132,54 @@
         "type": "object"
       },
       "AttemptState": {
+        "examples": [
+          {
+            "answers": [
+              {
+                "question_id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+                "response": {
+                  "text": "Greenwood"
+                },
+                "saved_at": "2026-01-15T09:12:30Z"
+              }
+            ],
+            "current_section": 1,
+            "id": "5e4d3c2b-1a09-4f8e-a7d6-c5b4a3928170",
+            "mode": "exam",
+            "sections": [
+              {
+                "deadline_at": "2026-01-15T09:08:30Z",
+                "groups": [
+                  {
+                    "allow_reuse": false,
+                    "id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                    "instructions": "Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+                    "questions": [
+                      {
+                        "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+                        "number": 1,
+                        "prompt": {
+                          "label": "Surname"
+                        },
+                        "type": "form_completion"
+                      }
+                    ],
+                    "type": "form_completion",
+                    "word_limit": {
+                      "allow_number": true,
+                      "max_words": 2
+                    }
+                  }
+                ],
+                "instructions": "You will hear a conversation about booking a hotel room.",
+                "section_no": 1,
+                "started_at": "2026-01-15T09:00:00Z"
+              }
+            ],
+            "status": "in_progress",
+            "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f"
+          }
+        ],
         "properties": {
           "answers": {
             "items": {
@@ -83,6 +187,19 @@
             },
             "title": "Answers",
             "type": "array"
+          },
+          "current_section": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Section"
           },
           "id": {
             "format": "uuid",
@@ -123,19 +240,67 @@
           "test_id",
           "mode",
           "status",
+          "current_section",
           "sections",
           "answers"
         ],
         "title": "AttemptState",
         "type": "object"
       },
+      "AttemptSummary": {
+        "properties": {
+          "band_estimate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band Estimate"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "exam",
+              "practice"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "raw_score": {
+            "title": "Raw Score",
+            "type": "integer"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "raw_score",
+          "band_estimate",
+          "submitted_at"
+        ],
+        "title": "AttemptSummary",
+        "type": "object"
+      },
       "BatchAnswerUpsert": {
         "properties": {
           "answers": {
             "items": {
-              "$ref": "#/components/schemas/SavedAnswer"
+              "$ref": "#/components/schemas/AnswerItem"
             },
             "maxItems": 40,
+            "minItems": 1,
             "title": "Answers",
             "type": "array"
           }
@@ -147,6 +312,18 @@
         "type": "object"
       },
       "CatalogItem": {
+        "examples": [
+          {
+            "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+            "question_types": [
+              "form_completion",
+              "mcq_single",
+              "map_labelling"
+            ],
+            "section_count": 4,
+            "title": "Practice Test 1"
+          }
+        ],
         "properties": {
           "id": {
             "format": "uuid",
@@ -211,11 +388,46 @@
         "title": "Credentials",
         "type": "object"
       },
+      "ErrorCode": {
+        "enum": [
+          "not_implemented",
+          "invalid_request",
+          "not_found",
+          "not_authenticated",
+          "forbidden",
+          "rate_limited",
+          "test_not_found",
+          "invalid_sections",
+          "section_not_started",
+          "audio_already_played",
+          "attempt_not_found",
+          "attempt_already_submitted",
+          "attempt_not_submitted",
+          "invalid_answer_payload",
+          "answer_not_editable"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
-            "title": "Code",
-            "type": "string"
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ItemError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per-item failures of a batch request.",
+            "title": "Items"
           },
           "message": {
             "title": "Message",
@@ -310,6 +522,16 @@
         "type": "object"
       },
       "Feedback": {
+        "examples": [
+          {
+            "items": [
+              {
+                "question_id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f"
+              }
+            ],
+            "status": "pending"
+          }
+        ],
         "properties": {
           "items": {
             "items": {
@@ -459,6 +681,24 @@
         "title": "GroupPublic",
         "type": "object"
       },
+      "ItemError": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "code"
+        ],
+        "title": "ItemError",
+        "type": "object"
+      },
       "Option": {
         "additionalProperties": false,
         "properties": {
@@ -480,6 +720,41 @@
         "type": "object"
       },
       "ProgressSummary": {
+        "description": "Learner progress (L-31). Empty lists for a learner with no submitted attempts.",
+        "examples": [
+          {
+            "error_tags": {
+              "distractor_trap": 3,
+              "spelling": 4
+            },
+            "history": [
+              {
+                "band_estimate": 7.0,
+                "id": "5e4d3c2b-1a09-4f8e-a7d6-c5b4a3928170",
+                "mode": "exam",
+                "raw_score": 31,
+                "submitted_at": "2026-01-15T09:40:00Z"
+              }
+            ],
+            "recent_type_accuracy": [
+              {
+                "attempted": 10,
+                "correct": 6,
+                "question_type": "mcq_single"
+              }
+            ],
+            "type_accuracy": [
+              {
+                "attempted": 20,
+                "correct": 11,
+                "question_type": "mcq_single"
+              }
+            ],
+            "weakest_types": [
+              "mcq_single"
+            ]
+          }
+        ],
         "properties": {
           "error_tags": {
             "additionalProperties": {
@@ -491,17 +766,43 @@
             "title": "Error Tags",
             "type": "object"
           },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptSummary"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "recent_type_accuracy": {
+            "description": "Accuracy by type over the last five submitted attempts.",
+            "items": {
+              "$ref": "#/components/schemas/TypeAccuracy"
+            },
+            "title": "Recent Type Accuracy",
+            "type": "array"
+          },
           "type_accuracy": {
             "items": {
               "$ref": "#/components/schemas/TypeAccuracy"
             },
             "title": "Type Accuracy",
             "type": "array"
+          },
+          "weakest_types": {
+            "description": "Weakest first; only types with at least 10 answered questions.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionType"
+            },
+            "title": "Weakest Types",
+            "type": "array"
           }
         },
         "required": [
           "type_accuracy",
-          "error_tags"
+          "recent_type_accuracy",
+          "error_tags",
+          "history",
+          "weakest_types"
         ],
         "title": "ProgressSummary",
         "type": "object"
@@ -643,8 +944,18 @@
         "additionalProperties": false,
         "properties": {
           "correct_answer": {
-            "title": "Correct Answer",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Correct Answer"
           },
           "evidence": {
             "$ref": "#/components/schemas/Evidence"
@@ -732,6 +1043,12 @@
         "type": "string"
       },
       "Recommendation": {
+        "examples": [
+          {
+            "question_type": "mcq_single",
+            "tip": "Read all options before the audio starts. Listen for the speaker correcting themselves."
+          }
+        ],
         "properties": {
           "question_type": {
             "$ref": "#/components/schemas/QuestionType"
@@ -792,6 +1109,54 @@
         "type": "object"
       },
       "Result": {
+        "examples": [
+          {
+            "band_estimate": 7.0,
+            "label": "Estimated",
+            "questions": [
+              {
+                "correct_answer": "Greenwood",
+                "evidence": {
+                  "end_s": 44.8,
+                  "quote": "It's Greenwood, G-R-E-E-N-W-O-O-D.",
+                  "start_s": 41.2
+                },
+                "is_correct": false,
+                "question_id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+                "reason_code": "spelling_near_miss",
+                "response": {
+                  "text": "Grenwood"
+                }
+              }
+            ],
+            "raw_score": 31,
+            "section_scores": [
+              {
+                "raw_score": 9,
+                "section_no": 1
+              },
+              {
+                "raw_score": 8,
+                "section_no": 2
+              },
+              {
+                "raw_score": 7,
+                "section_no": 3
+              },
+              {
+                "raw_score": 7,
+                "section_no": 4
+              }
+            ],
+            "type_accuracy": [
+              {
+                "attempted": 10,
+                "correct": 9,
+                "question_type": "form_completion"
+              }
+            ]
+          }
+        ],
         "properties": {
           "band_estimate": {
             "anyOf": [
@@ -846,6 +1211,15 @@
         "type": "object"
       },
       "SavedAnswer": {
+        "examples": [
+          {
+            "question_id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+            "response": {
+              "text": "Greenwood"
+            },
+            "saved_at": "2026-01-15T09:12:30Z"
+          }
+        ],
         "properties": {
           "question_id": {
             "format": "uuid",
@@ -862,11 +1236,17 @@
               }
             ],
             "title": "Response"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
           }
         },
         "required": [
           "response",
-          "question_id"
+          "question_id",
+          "saved_at"
         ],
         "title": "SavedAnswer",
         "type": "object"
@@ -912,6 +1292,12 @@
         "type": "object"
       },
       "SignedAudio": {
+        "examples": [
+          {
+            "expires_at": "2026-01-15T09:15:00Z",
+            "url": "https://audio.example/section-1.mp3?expires=1768468800&sig=abc123"
+          }
+        ],
         "properties": {
           "expires_at": {
             "format": "date-time",
@@ -970,6 +1356,38 @@
         "type": "object"
       },
       "SubmitResult": {
+        "examples": [
+          {
+            "band_estimate": 7.0,
+            "label": "Estimated",
+            "raw_score": 31,
+            "section_scores": [
+              {
+                "raw_score": 9,
+                "section_no": 1
+              },
+              {
+                "raw_score": 8,
+                "section_no": 2
+              },
+              {
+                "raw_score": 7,
+                "section_no": 3
+              },
+              {
+                "raw_score": 7,
+                "section_no": 4
+              }
+            ],
+            "type_accuracy": [
+              {
+                "attempted": 10,
+                "correct": 9,
+                "question_type": "form_completion"
+              }
+            ]
+          }
+        ],
         "properties": {
           "band_estimate": {
             "anyOf": [
@@ -1016,6 +1434,36 @@
         "type": "object"
       },
       "TestDetail": {
+        "examples": [
+          {
+            "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+            "question_types": [
+              "form_completion",
+              "mcq_single",
+              "map_labelling"
+            ],
+            "section_count": 4,
+            "sections": [
+              {
+                "instructions": "Section 1 instructions.",
+                "section_no": 1
+              },
+              {
+                "instructions": "Section 2 instructions.",
+                "section_no": 2
+              },
+              {
+                "instructions": "Section 3 instructions.",
+                "section_no": 3
+              },
+              {
+                "instructions": "Section 4 instructions.",
+                "section_no": 4
+              }
+            ],
+            "title": "Practice Test 1"
+          }
+        ],
         "properties": {
           "id": {
             "format": "uuid",
@@ -1072,6 +1520,11 @@
         "type": "object"
       },
       "Token": {
+        "examples": [
+          {
+            "access_token": "eyJhbGciOiJIUzI1NiJ9.example.signature"
+          }
+        ],
         "properties": {
           "access_token": {
             "title": "Access Token",
@@ -1107,6 +1560,14 @@
         "type": "object"
       },
       "User": {
+        "examples": [
+          {
+            "display_name": "Rahim",
+            "email": "learner@example.com",
+            "id": "8f9d3a52-3c1e-4b47-9a0e-1f2b3c4d5e6f",
+            "role": "learner"
+          }
+        ],
         "properties": {
           "display_name": {
             "title": "Display Name",

@@ -1,14 +1,40 @@
 """Listening service ASGI entry point and OpenAPI export."""
 
 import json
+from collections.abc import Mapping
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
-from app.errors import ErrorCode, UnimplementedRouteError
+from app.errors import (
+    MESSAGES,
+    STATUS_CODES,
+    ApiError,
+    ErrorCode,
+    ItemFailure,
+    UnimplementedRouteError,
+)
 from app.routers import admin, attempts, audio, auth, progress, results, tests
-from app.schemas.http import ErrorEnvelope
+from app.schemas.http import ErrorDetail, ErrorEnvelope, ItemError
+
+
+def envelope(
+    status: int,
+    code: ErrorCode,
+    items: list[ItemFailure] | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> JSONResponse:
+    detail = ErrorDetail(
+        code=code,
+        message=MESSAGES[code],
+        items=None
+        if items is None
+        else [ItemError(question_id=item.question_id, code=item.code) for item in items],
+    )
+    body = ErrorEnvelope(error=detail).model_dump(mode="json", exclude_none=True)
+    return JSONResponse(body, status_code=status, headers=headers)
 
 
 def create_app() -> FastAPI:
@@ -16,22 +42,20 @@ def create_app() -> FastAPI:
 
     @service.exception_handler(UnimplementedRouteError)
     async def unavailable(request: Request, exc: UnimplementedRouteError) -> JSONResponse:
-        return JSONResponse(
-            {
-                "error": {
-                    "code": ErrorCode.NOT_IMPLEMENTED,
-                    "message": "This operation is not implemented yet.",
-                }
-            },
-            status_code=501,
-        )
+        return envelope(501, ErrorCode.NOT_IMPLEMENTED)
 
     @service.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
-        return JSONResponse(
-            {"error": {"code": "invalid_request", "message": "Invalid request parameters."}},
-            status_code=422,
-        )
+        return envelope(422, ErrorCode.INVALID_REQUEST)
+
+    @service.exception_handler(ApiError)
+    async def api_error(request: Request, exc: ApiError) -> JSONResponse:
+        return envelope(exc.status, exc.code, exc.items)
+
+    @service.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+        code = STATUS_CODES.get(exc.status_code, ErrorCode.INVALID_REQUEST)
+        return envelope(exc.status_code, code, headers=exc.headers)
 
     for module in (auth, tests, attempts, audio, results, progress, admin):
         service.include_router(
