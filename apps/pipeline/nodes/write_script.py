@@ -2,7 +2,8 @@
 
 import json
 import math
-from collections.abc import Mapping
+import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from string import Template
 
@@ -18,16 +19,19 @@ _PROMPT_FILES = {
     4: "script_section4.v1.md",
 }
 _USER_PROMPT_MARKER = "<!-- user-prompt -->"
+_FRONT_MATTER_PATTERN = re.compile(
+    r"\A---\s*\n(?P<header>.*?)\n---\s*\n(?P<system>.*)\Z",
+    re.DOTALL,
+)
+_VERSION_PATTERN = re.compile(r"(?m)^version:\s*(\d+)\s*$")
 _MAX_TOKENS = 4000
-QuestionPlan = str | Mapping[str, object]
+QuestionPlan = Sequence[Mapping[str, object]]
 
 
 def _format_question_plan(question_plan: QuestionPlan) -> str:
-    if isinstance(question_plan, str):
-        return question_plan
     try:
         return json.dumps(
-            dict(question_plan),
+            question_plan,
             ensure_ascii=False,
             indent=2,
             sort_keys=True,
@@ -35,6 +39,16 @@ def _format_question_plan(question_plan: QuestionPlan) -> str:
         )
     except (TypeError, ValueError) as exc:
         raise ValueError("question_plan must contain JSON-serializable values") from exc
+
+
+def _strip_front_matter(content: str, prompt_file: str) -> tuple[str, int]:
+    match = _FRONT_MATTER_PATTERN.match(content)
+    if match is None:
+        raise ValueError(f"{prompt_file} must have valid YAML front matter")
+    version_match = _VERSION_PATTERN.search(match.group("header"))
+    if version_match is None:
+        raise ValueError(f"{prompt_file} front matter must contain a version")
+    return match.group("system"), int(version_match.group(1))
 
 
 def render_script_prompt(
@@ -45,8 +59,8 @@ def render_script_prompt(
     target_duration_s: float,
     question_plan: QuestionPlan,
     retry_feedback: str = "",
-) -> tuple[str, str]:
-    """Load the selected section prompt and render its system and user messages."""
+) -> tuple[str, str, int]:
+    """Load the selected section prompt and render messages with its version."""
     try:
         prompt_file = _PROMPT_FILES[section_no]
     except KeyError as exc:
@@ -55,6 +69,7 @@ def render_script_prompt(
         raise ValueError("target_duration_s must be a finite positive number")
 
     content = (_PROMPT_DIR / prompt_file).read_text(encoding="utf-8")
+    content, prompt_version = _strip_front_matter(content, prompt_file)
     if content.count(_USER_PROMPT_MARKER) != 1:
         raise ValueError(f"{prompt_file} must contain exactly one user-prompt marker")
     system, user_template = content.split(_USER_PROMPT_MARKER, maxsplit=1)
@@ -66,7 +81,7 @@ def render_script_prompt(
         question_plan=_format_question_plan(question_plan),
         retry_feedback=retry_feedback or "None.",
     )
-    return system.strip(), user.strip()
+    return system.strip(), user.strip(), prompt_version
 
 
 def write_script(
@@ -79,9 +94,9 @@ def write_script(
     question_plan: QuestionPlan,
     model: str,
     retry_feedback: str = "",
-) -> Script:
-    """Generate a Pydantic-validated script through the shared structured LLM client."""
-    system, user = render_script_prompt(
+) -> tuple[Script, int]:
+    """Generate a validated script and return the prompt version used."""
+    system, user, prompt_version = render_script_prompt(
         section_no=section_no,
         topic=topic,
         accent_profile=accent_profile,
@@ -89,11 +104,7 @@ def write_script(
         question_plan=question_plan,
         retry_feedback=retry_feedback,
     )
-    return llm.generate_structured(
-        Script,
-        system,
-        user,
-        model=model,
-        temperature=0.8,
-        max_tokens=_MAX_TOKENS,
+    script = llm.generate_structured(
+        Script, system, user, model=model, temperature=0.8, max_tokens=_MAX_TOKENS
     )
+    return script, prompt_version

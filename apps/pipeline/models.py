@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from listening_core.schemas.question_bank import QuestionType
+
 
 class Speaker(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -19,12 +21,20 @@ class Turn(BaseModel):
     text: str = Field(description="Only the words spoken in this turn.")
 
 
+class PlantedFact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    text: str
+    question_type_hint: QuestionType
+
+
 class Script(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     turns: list[Turn]
     speakers: list[Speaker]
-    planted_facts: list[str] = Field(
+    planted_facts: list[PlantedFact] = Field(
         description="Answer-bearing facts that appear verbatim in the spoken turns."
     )
 

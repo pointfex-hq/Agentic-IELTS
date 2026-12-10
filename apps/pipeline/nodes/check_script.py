@@ -83,9 +83,9 @@ def check_script(script: Script, *, section_no: int, target_duration_s: float) -
         errors.append("Declared speakers must match the speakers used in turns.")
 
     for fact in script.planted_facts:
-        fact_words = _words(fact)
+        fact_words = _words(fact.text)
         if not fact_words or not _contains_word_sequence(spoken_words, fact_words):
-            errors.append(f"Planted fact does not appear in the script: {fact!r}.")
+            errors.append(f"Planted fact does not appear in the script: {fact.text!r}.")
 
     return CheckReport(
         passed=not errors,

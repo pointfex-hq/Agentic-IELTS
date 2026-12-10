@@ -1,12 +1,14 @@
+import json
 from collections.abc import Sequence
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from types import ModuleType
 
 import pytest
-from models import Script, Speaker, Turn
+from models import PlantedFact, Script, Speaker, Turn
 
 from listening_core.llm.fake import FakeLLMClient
+from listening_core.schemas.question_bank import QuestionType
 
 PIPELINE_DIR = Path(__file__).resolve().parents[1]
 _PLANTED_FACT = "The meeting starts at nine thirty."
@@ -32,7 +34,7 @@ def _script(
     *,
     word_count: int = 750,
     speaker_ids: Sequence[str] = ("Maya", "Elliot"),
-    planted_facts: list[str] | None = None,
+    planted_facts: list[PlantedFact] | None = None,
 ) -> Script:
     words = _PLANTED_FACT.split()
     words.extend("spoken" for _ in range(word_count - len(words)))
@@ -46,7 +48,15 @@ def _script(
             Speaker(id=speaker_id, accent="British English", gender="unspecified")
             for speaker_id in speaker_ids
         ],
-        planted_facts=[_PLANTED_FACT] if planted_facts is None else planted_facts,
+        planted_facts=[
+            PlantedFact(
+                id="meeting_start",
+                text=_PLANTED_FACT,
+                question_type_hint=QuestionType.NOTE_COMPLETION,
+            )
+        ]
+        if planted_facts is None
+        else planted_facts,
     )
 
 
@@ -97,7 +107,15 @@ def test_check_script_rejects_wrong_speaker_count() -> None:
 
 
 def test_check_script_requires_each_planted_fact_in_the_script() -> None:
-    script = _script(planted_facts=["The garden closes at sunset."])
+    script = _script(
+        planted_facts=[
+            PlantedFact(
+                id="closing_time",
+                text="The garden closes at sunset.",
+                question_type_hint=QuestionType.NOTE_COMPLETION,
+            )
+        ]
+    )
 
     report = check_script(script, section_no=1, target_duration_s=300)
 
@@ -106,23 +124,46 @@ def test_check_script_requires_each_planted_fact_in_the_script() -> None:
 
 
 def test_render_script_prompt_includes_all_inputs_for_each_section() -> None:
+    question_plan = [
+        {"type": "note_completion", "count": 4},
+        {"type": "map_labelling", "count": 6},
+    ]
+    section_distractor_rules = {
+        1: "R-GEN-53",
+        2: "R-GEN-153",
+        3: "R-GEN-143",
+        4: "R-GEN-93",
+    }
     for section_no in range(1, 5):
-        system, user = render_script_prompt(
+        system, user, prompt_version = render_script_prompt(
             section_no=section_no,
             topic="community transport",
             accent_profile="British English",
             target_duration_s=300,
-            question_plan={"question_types": ["note_completion"]},
+            question_plan=question_plan,
             retry_feedback="Make the route details clearer.",
         )
 
-        assert f"script_section{section_no}" in system
+        assert "---" not in system
+        assert "name: script_section" not in system
+        assert prompt_version == 1
+        assert "id, text, and" in system
+        assert "question_type_hint" in system
+        assert "natural distractor" in system
+        assert "R-GEN-11" in system
+        assert section_distractor_rules[section_no] in system
         assert f"Section number: {section_no}" in user
         assert "community transport" in user
         assert "British English" in user
         assert "300" in user
         assert "note_completion" in user
+        assert "map_labelling" in user
+        plan_json = user.split("Question plan:\n", maxsplit=1)[1].split(
+            "\n\nChecker feedback", maxsplit=1
+        )[0]
+        assert json.loads(plan_json) == question_plan
         assert "Make the route details clearer." in user
+        assert "None means this is the first attempt" in user
 
 
 def test_render_script_prompt_rejects_non_positive_duration() -> None:
@@ -132,28 +173,30 @@ def test_render_script_prompt_rejects_non_positive_duration() -> None:
             topic="community transport",
             accent_profile="British English",
             target_duration_s=0,
-            question_plan="Include a route.",
+            question_plan=[{"type": "map_labelling", "count": 1}],
         )
 
 
 def test_write_script_uses_structured_client_and_script_temperature() -> None:
     fake = FakeLLMClient({"Script": _script()})
 
-    script = write_script(
+    script, prompt_version = write_script(
         fake,
         section_no=1,
         topic="community transport",
         accent_profile="British English",
         target_duration_s=300,
-        question_plan="Include a route and a corrected time.",
+        question_plan=[{"type": "form_completion", "count": 5}],
         model="test-model",
     )
 
     assert isinstance(script, Script)
+    assert prompt_version == 1
     assert fake.last_call.schema_name == "Script"
     assert fake.last_call.model == "test-model"
     assert fake.last_call.temperature == 0.8
-    assert "corrected time" in fake.last_call.user
+    assert "form_completion" in fake.last_call.user
+    assert "None." in fake.last_call.user
 
 
 def test_write_script_retries_once_with_checker_feedback() -> None:
@@ -162,18 +205,17 @@ def test_write_script_retries_once_with_checker_feedback() -> None:
     )
 
     def generate(retry_feedback: str) -> Script:
-        return Script.model_validate(
-            write_script(
-                fake,
-                section_no=1,
-                topic="community transport",
-                accent_profile="British English",
-                target_duration_s=300,
-                question_plan="Include a route and a corrected time.",
-                model="test-model",
-                retry_feedback=retry_feedback,
-            )
+        script, _ = write_script(
+            fake,
+            section_no=1,
+            topic="community transport",
+            accent_profile="British English",
+            target_duration_s=300,
+            question_plan=[{"type": "form_completion", "count": 5}],
+            model="test-model",
+            retry_feedback=retry_feedback,
         )
+        return Script.model_validate(script)
 
     script, report = generate_script_with_retry(generate, section_no=1, target_duration_s=300)
 
