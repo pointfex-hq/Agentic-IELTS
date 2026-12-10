@@ -23,7 +23,7 @@ db-migrate: ## Apply database migrations
 	uv run alembic -c apps/api/alembic.ini upgrade head
 
 dev-api: ## Run the FastAPI service with reload on :8000
-	cd apps/api && uv run uvicorn app.main:app --reload --port 8000
+	cd apps/api && uv run uvicorn app.main:app --no-proxy-headers --reload --port 8000
 
 dev-web: ## Run the Next.js dev server on :3000
 	pnpm -C $(WEB) dev

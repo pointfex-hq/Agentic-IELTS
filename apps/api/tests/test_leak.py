@@ -5,6 +5,7 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -13,23 +14,6 @@ from app.schemas.http import SignedAudio
 from app.security import configure_security
 
 from .conftest import SeededTest, as_user, assert_no_private_data
-
-
-def assert_public(node: Any, private_values: set[str]) -> None:
-    if isinstance(node, dict):
-        assert not {
-            "correct_answer",
-            "accepted_answers",
-            "evidence",
-            "distractor_note",
-        }.intersection(node)
-        for value in node.values():
-            assert_public(value, private_values)
-    elif isinstance(node, list):
-        for value in node:
-            assert_public(value, private_values)
-    elif isinstance(node, str):
-        assert not any(secret in node for secret in private_values)
 
 
 def test_login_limits_and_headers() -> None:
@@ -50,7 +34,7 @@ def test_login_limits_and_headers() -> None:
             assert limited.status_code == 429 and limited.json()["error"]["code"] == "rate_limited"
             assert limited.headers["X-Content-Type-Options"] == "nosniff"
             assert "max-age" in limited.headers["Strict-Transport-Security"]
-            assert_public(limited.json(), {"PRIVATE_FIXTURE_ANSWER"})
+            assert_no_private_data(limited.json(), {"PRIVATE_FIXTURE_ANSWER"})
 
     asyncio.run(exercise())
 
@@ -106,3 +90,29 @@ def test_submit_limit_is_per_user(client: TestClient, make_user: Callable[[], UU
         assert client.post(path, headers=first).status_code != 429
     assert client.post(path, headers=first).json()["error"]["code"] == "rate_limited"
     assert client.post(path, headers=as_user(make_user())).status_code != 429
+
+
+def test_auth_limits_behind_tls_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.main import create_app
+
+    monkeypatch.setenv("TRUSTED_PROXIES", "192.0.2.10")
+    for peer, trusted in (("192.0.2.10", True), ("192.0.2.11", False)):
+        app = create_app()
+        with TestClient(app, client=(peer, 1234)) as client:
+
+            def login(addr: str) -> httpx.Response:
+                return cast(
+                    httpx.Response,
+                    client.post(
+                        "/api/v1/auth/login",
+                        json={"email": "demo@example.test", "password": "fixture"},
+                        headers={"X-Forwarded-For": addr, "X-Forwarded-Proto": "https"},
+                    ),
+                )
+
+            for _ in range(10):
+                reply = login("198.51.100.1")
+                assert reply.status_code != 429
+                assert ("strict-transport-security" in reply.headers) == trusted
+            assert login("198.51.100.1").status_code == 429
+            assert (login("198.51.100.2").status_code != 429) == trusted

@@ -1,13 +1,16 @@
 """Request protections for one API worker."""
 
+import os
 from collections import deque
 from collections.abc import Awaitable, Callable
+from ipaddress import ip_network
 from threading import Lock
 from time import monotonic
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse, Response
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.deps import UserId
 from app.errors import MESSAGES, ApiError, ErrorCode
@@ -85,3 +88,14 @@ def configure_security(
         allow_methods=["GET", "POST", "PUT", "PATCH"],
         allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
     )
+
+    # Process forwarding metadata before rate limiting and HSTS.
+    proxies = [
+        str(ip_network(item.strip()))
+        for item in os.getenv("TRUSTED_PROXIES", "").split(",")
+        if item.strip()
+    ]
+    if any(ip_network(network).prefixlen == 0 for network in proxies):
+        raise ValueError("TRUSTED_PROXIES must identify specific ingress addresses")
+    if proxies:
+        app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=proxies)

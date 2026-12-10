@@ -17,4 +17,4 @@ ENV PATH="/srv/.venv/bin:$PATH" PYTHONPATH="/srv/apps/api:/srv"
 USER 65532:65532
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"
-CMD ["uvicorn","infra.asgi:app","--host","0.0.0.0","--no-access-log"]
+CMD ["uvicorn","infra.asgi:app","--host","0.0.0.0","--no-access-log","--no-proxy-headers"]

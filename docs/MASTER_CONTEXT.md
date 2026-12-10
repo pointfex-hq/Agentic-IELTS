@@ -363,6 +363,9 @@ Flow after `POST /submit`: grade (sync) -> score -> response returns -> backgrou
 
 ## §13 Security, privacy, configuration
 
+Set `CORS_ORIGINS` to the comma-separated web origins. Set `TRUSTED_PROXIES` to explicit ingress IPs or CIDRs. Only those peers may forward the client IP and HTTPS scheme for auth throttling and HSTS. Configure the ingress to overwrite untrusted forwarding headers, and use Uvicorn with `--no-proxy-headers` so the application sees the original peer. Empty settings trust no proxy and permit no cross-origin credentials.
+
+
 - Pre-submit endpoints must never expose `correct_answer`, `accepted_answers`, `evidence`, `distractor_note` (automated leak test in L-46).
 - Audio only via short-lived signed URLs (TTL 15 min, HMAC with `AUDIO_URL_SECRET` or S3 presign). No public bucket.
 - Passwords hashed with argon2. Access JWT expiry 60 min. Refresh token: stateless JWT signed with `JWT_SECRET`, expiry 7 days, sent only as the httpOnly `refresh_token` cookie, with a token-type claim so it is never accepted as an access token. No server-side token store (no table, no migration). Rate limit auth and submit.
