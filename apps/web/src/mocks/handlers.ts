@@ -1,0 +1,14 @@
+import { http, HttpResponse } from "msw";
+import { testFixture, userFixture } from "./fixtures";
+
+const proxy = "*/api/proxy/api/v1";
+
+// Fixtures use values from docs/api/openapi.json examples and its generated schema.
+export const handlers = [
+  http.get(`${proxy}/tests`, () => HttpResponse.json([testFixture])),
+  http.get(`${proxy}/tests/:id`, ({ params }) => HttpResponse.json({ ...testFixture, id: String(params.id), sections: [] })),
+  http.get(`${proxy}/auth/me`, () => HttpResponse.json(userFixture)),
+  http.get(`${proxy}/me/progress`, () => HttpResponse.json({ by_question_type: [], total_attempts: 0 })),
+  http.post(`${proxy}/auth/login`, () => HttpResponse.json({})),
+  http.post(`${proxy}/auth/register`, () => HttpResponse.json(userFixture)),
+];

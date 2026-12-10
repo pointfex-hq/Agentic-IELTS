@@ -55,4 +55,4 @@ schema: ## Regenerate JSON Schema in docs/schemas/
 	uv run python scripts/export_schemas.py
 
 gen-api: ## Regenerate the typed web API client from OpenAPI
-	@echo "gen-api: not implemented yet (L-34)"
+	pnpm -C $(WEB) gen:api
