@@ -8,12 +8,16 @@ export function answersByQuestion(saved: components["schemas"]["SavedAnswer"][])
 
 export function unansweredQuestionIds(sections: components["schemas"]["AttemptSection"][], answers: Record<string, Answer>) {
   return sections.flatMap((section) => section.groups.flatMap((group) => group.questions))
-    .filter((question) => !(question.id in answers))
+    .filter((question) => !hasAnswer(answers[question.id]))
     .map((question) => question.id);
 }
 
-export function canNavigateToSection(mode: components["schemas"]["AttemptState"]["mode"], currentSection: number, targetSection: number) {
-  return mode === "practice" || targetSection >= currentSection;
+export function hasAnswer(answer: Answer | undefined) {
+  return Boolean(answer && (("text" in answer && answer.text.trim()) || ("choice" in answer && answer.choice.trim())));
+}
+
+export function canNavigateToSection(mode: components["schemas"]["AttemptState"]["mode"], currentSection: number | null, targetSection: number) {
+  return mode === "practice" || targetSection === currentSection;
 }
 
 export function secondsUntil(deadlineAt: string | null, now = Date.now()) {

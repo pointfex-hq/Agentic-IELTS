@@ -5,7 +5,7 @@ import { canNavigateToSection, formatDuration, secondsUntil } from "../session-l
 describe("session logic", () => {
   it("locks earlier exam sections but leaves practice navigation open", () => {
     expect(canNavigateToSection("exam", 2, 1)).toBe(false);
-    expect(canNavigateToSection("exam", 2, 3)).toBe(true);
+    expect(canNavigateToSection("exam", 2, 3)).toBe(false);
     expect(canNavigateToSection("practice", 2, 1)).toBe(true);
   });
 
