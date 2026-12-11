@@ -1,0 +1,230 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { redirect, useParams } from "next/navigation";
+import type { ReactNode } from "react";
+
+import type { components } from "@/lib/api/schema";
+
+import { resultQueryOptions } from "./results-query";
+
+type Result = components["schemas"]["Result"];
+type QuestionResult = components["schemas"]["QuestionResult"];
+type QuestionType = components["schemas"]["QuestionType"];
+type ReasonCode = components["schemas"]["ReasonCode"];
+
+const reasonLabels = {
+  correct: "Correct",
+  blank: "No answer",
+  wrong: "Incorrect",
+  spelling_near_miss: "Check the spelling",
+  plural_mismatch: "Check the singular or plural form",
+  exceeds_word_limit: "Over the word limit",
+  invalid_option: "Invalid option",
+} satisfies Record<ReasonCode, string>;
+
+const questionTypeLabels = {
+  form_completion: "Form completion",
+  note_completion: "Note completion",
+  table_completion: "Table completion",
+  flow_chart_completion: "Flow-chart completion",
+  summary_completion: "Summary completion",
+  sentence_completion: "Sentence completion",
+  short_answer: "Short answer",
+  mcq_single: "Multiple choice (single answer)",
+  mcq_multi: "Multiple choice (multiple answers)",
+  matching: "Matching",
+  map_labelling: "Map labelling",
+  plan_labelling: "Plan labelling",
+  diagram_labelling: "Diagram labelling",
+} satisfies Record<QuestionType, string>;
+
+const percentFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+
+const secondaryLink = "inline-flex items-center justify-center rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-slate-50";
+const primaryLink = "inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-strong";
+
+export function ResultsLoading() {
+  return (
+    <section aria-labelledby="results-heading" className="space-y-4">
+      <h1 id="results-heading" className="text-display text-ink">Listening results</h1>
+      <p role="status" className="rounded-xl bg-surface p-6 text-muted">
+        Loading results…
+      </p>
+    </section>
+  );
+}
+
+export function ResultsRoute() {
+  const attemptId = useParams<{ id: string }>()?.id;
+  return attemptId ? <ResultsScreen attemptId={attemptId} /> : <ResultsLoading />;
+}
+
+export function ResultsScreen({ attemptId }: { attemptId: string }) {
+  const query = useQuery(resultQueryOptions(attemptId));
+
+  if (query.isPending) return <ResultsLoading />;
+
+  if (query.isError) {
+    return (
+      <section aria-labelledby="results-heading" className="space-y-4">
+        <h1 id="results-heading" className="text-display text-ink">Listening results</h1>
+        <div className="rounded-xl border border-line/30 bg-surface p-6">
+          <p role="alert" className="text-ink">We couldn’t load your results.</p>
+          <button
+            type="button"
+            className={secondaryLink + " mt-4 disabled:opacity-60"}
+            onClick={() => void query.refetch()}
+            disabled={query.isFetching}
+          >
+            {query.isFetching ? "Retrying…" : "Try again"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const attemptPath = "/attempts/" + encodeURIComponent(attemptId);
+  if (query.data === null) redirect(attemptPath);
+
+  return <ResultView result={query.data} attemptPath={attemptPath} />;
+}
+
+function ResultView({ result, attemptPath }: { result: Result; attemptPath: string }) {
+  const sectionCount = new Set(result.section_scores.map((score) => score.section_no)).size;
+  const isFull = result.questions.length === 40 && sectionCount === 4;
+  const typeAccuracy = result.type_accuracy
+    .filter(({ attempted }) => attempted > 0)
+    .map((row) => ({ ...row, accuracy: row.correct / row.attempted * 100 }))
+    .sort((left, right) => left.accuracy - right.accuracy);
+  const weakType = typeAccuracy.find(({ correct, attempted }) => correct < attempted);
+  const practicePath = weakType
+    ? { pathname: "/tests", query: { question_type: weakType.question_type } }
+    : "/tests";
+
+  return (
+    <article aria-labelledby="results-heading" className="space-y-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <h1 id="results-heading" className="text-display text-ink">Listening results</h1>
+        <nav aria-label="Result actions" className="flex flex-wrap gap-2">
+          <Link className={secondaryLink} href={practicePath}>Practice weak types</Link>
+          <Link className={primaryLink} href={attemptPath + "/feedback"}>See explanations</Link>
+        </nav>
+      </header>
+
+      <section aria-label="Score summary" className="overflow-hidden rounded-2xl border border-line/30 bg-surface shadow-sm">
+        <dl className={"grid divide-y divide-line/20 sm:divide-x sm:divide-y-0 " + (isFull ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+          <Metric label="Raw score">
+            {result.raw_score}
+            <span className="ml-1 text-xl font-medium text-muted">/ {result.questions.length}</span>
+          </Metric>
+          {isFull && (
+            result.band_estimate === null
+              ? <Metric label="Band estimate" emphasis><span className="text-lg">{result.label}</span></Metric>
+              : <Metric label={result.label + " band"} emphasis>{result.band_estimate.toFixed(1)}</Metric>
+          )}
+          <Metric label="Accuracy">{percentFormat.format(result.accuracy_percent)}%</Metric>
+        </dl>
+        {!isFull && <p className="border-t border-line/20 px-6 py-3 text-sm text-muted">{result.label}</p>}
+      </section>
+
+      {isFull && (
+        <>
+          <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.4fr]">
+            <section aria-labelledby="section-scores-heading" className="rounded-2xl border border-line/30 bg-surface p-5 shadow-sm sm:p-6">
+              <h2 id="section-scores-heading" className="text-lg font-bold text-ink">Section scores</h2>
+              <dl className="mt-3 divide-y divide-line/20">
+                {result.section_scores.map(({ section_no, raw_score }) => (
+                  <div key={section_no} className="flex items-baseline justify-between gap-3 py-3">
+                    <dt className="text-muted">Section {section_no}</dt>
+                    <dd className="font-semibold text-ink tabular-nums">{raw_score} <span className="font-normal text-muted">/ 10</span></dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section aria-labelledby="type-accuracy-heading" className="rounded-2xl border border-line/30 bg-surface p-5 shadow-sm sm:p-6">
+              <h2 id="type-accuracy-heading" className="text-lg font-bold text-ink">Accuracy by question type</h2>
+              <ul className="mt-5 space-y-4">
+                {typeAccuracy.map(({ question_type, correct, attempted, accuracy }) => (
+                  <li key={question_type} className="space-y-1.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                      <span className="font-medium text-ink">{questionTypeLabels[question_type]}</span>
+                      <span className="text-muted tabular-nums">{correct} / {attempted} · {percentFormat.format(accuracy)}%</span>
+                    </div>
+                    <progress
+                      aria-label={questionTypeLabels[question_type] + " accuracy"}
+                      className="block h-2 w-full appearance-none overflow-hidden rounded-full bg-brand-soft [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-brand-soft [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-brand"
+                      max={100}
+                      value={accuracy}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          <section aria-labelledby="question-review-heading" className="rounded-2xl border border-line/30 bg-surface shadow-sm">
+            <h2 id="question-review-heading" className="px-5 py-5 text-lg font-bold text-ink sm:px-6">Question review</h2>
+            <QuestionTable questions={result.questions} />
+          </section>
+        </>
+      )}
+    </article>
+  );
+}
+
+function Metric({ label, emphasis = false, children }: { label: string; emphasis?: boolean; children: ReactNode }) {
+  return (
+    <div className={"p-6 " + (emphasis ? "bg-brand-soft/55" : "")}>
+      <dt className="text-sm font-semibold text-muted">{label}</dt>
+      <dd className="mt-2 text-3xl font-bold text-ink tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+function QuestionTable({ questions }: { questions: QuestionResult[] }) {
+  return (
+    <div
+      aria-label="Question review table"
+      role="region"
+      tabIndex={0}
+      className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+    >
+      <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
+        <caption className="sr-only">Answers and grading results by question</caption>
+        <thead className="border-y border-line/20 bg-slate-50 text-muted">
+          <tr>
+            <th scope="col" className="px-5 py-3 sm:px-6">Question</th>
+            <th scope="col" className="px-3 py-3">Your answer</th>
+            <th scope="col" className="px-3 py-3">Correct answer</th>
+            <th scope="col" className="px-3 py-3">Result</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line/20">
+          {questions.map(({ question_id, response, correct_answer, is_correct, reason_code }, index) => {
+            const answer = response === null ? null : "text" in response ? response.text : response.choice;
+            const correct = Array.isArray(correct_answer) ? correct_answer.join(", ") : correct_answer;
+            const icon = is_correct ? "✓" : reason_code === "blank" ? "–" : "×";
+            return (
+              <tr key={question_id}>
+                <th scope="row" className="px-5 py-3 font-semibold text-muted tabular-nums sm:px-6">{index + 1}</th>
+                <td className="px-3 py-3 wrap-anywhere text-ink">{answer?.trim() ? answer : <span className="text-muted">Unanswered</span>}</td>
+                <td className="px-3 py-3 wrap-anywhere text-ink">{correct}</td>
+                <td className="px-3 py-3">
+                  <span className={"inline-flex items-baseline gap-1.5 rounded-md px-2 py-1 font-medium " + (
+                    is_correct ? "bg-brand-soft text-brand-strong" : "bg-slate-100 text-ink"
+                  )}>
+                    <span aria-hidden="true">{icon}</span>
+                    {reasonLabels[reason_code]}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
