@@ -24,7 +24,8 @@ Answer = TextAnswer | ChoiceAnswer
 def normalize_response(kind: QuestionType, options: set[str], answer: Answer) -> dict[str, str]:
     """Return the stored form, or raise ValueError if it does not fit the question type.
 
-    Empty text is kept as ``{"text": ""}``: it clears the answer (graded as blank).
+    An empty answer clears the question (MASTER_CONTEXT §6): ``{"text": ""}`` or
+    ``{"choice": ""}`` is stored as it is and graded as blank.
     """
     if is_text_answer(kind):
         if not isinstance(answer, TextAnswer):
@@ -32,7 +33,9 @@ def normalize_response(kind: QuestionType, options: set[str], answer: Answer) ->
         if any(unicodedata.category(c) == "Cc" for c in answer.text):
             raise ValueError("control characters")
         return {"text": answer.text.strip()}
-    if not isinstance(answer, ChoiceAnswer) or answer.choice not in options:
+    if not isinstance(answer, ChoiceAnswer):
+        raise ValueError("choice answer expected")
+    if answer.choice != "" and answer.choice not in options:
         raise ValueError("unknown option")
     return {"choice": answer.choice}
 
