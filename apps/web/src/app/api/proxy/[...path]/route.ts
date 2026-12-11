@@ -3,7 +3,8 @@ import { ACCESS_TOKEN_COOKIE } from "@/lib/auth/session";
 
 const API_ORIGIN = process.env.API_BASE_URL ?? "http://localhost:8000";
 const authPaths = new Set(["api/v1/auth/login", "api/v1/auth/refresh"]);
-const forwardedHeaders = ["accept", "content-type", "x-admin-key"];
+// range and if-range let the audio endpoint answer 206, which seeking and Safari need.
+const forwardedHeaders = ["accept", "content-type", "x-admin-key", "range", "if-range"];
 const REFRESH_TOKEN_COOKIE = "refresh_token";
 const REFRESH_PROXY_PATH = "/api/proxy/api/v1/auth/refresh";
 
