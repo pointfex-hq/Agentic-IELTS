@@ -221,6 +221,7 @@ class QuestionGroup(BaseModel):
 - text-answer types: `{"text": "Greenwood"}` (max 200 chars)
 - choice-answer types: `{"choice": "C"}`
 - `mcq_multi`: one answer per question slot in the group; the UI distributes the selected letters into the group's question slots in sorted order; grading treats the group's slots as a set (order irrelevant, each distinct correct letter = 1 mark).
+- Clearing: an empty value clears an answer: `{"text": ""}` or `{"choice": ""}`. The API stores it, the UI counts the question as unanswered, and grading gives `blank`. There is no other way to remove a saved answer.
 
 **Public vs private**: `QuestionPublic` (served before submit) contains only `id, number, type, prompt, group instructions/options/word_limit/template/image`. It must **not** contain `correct_answer`, `accepted_answers`, `evidence`, `distractor_note`, `difficulty`.
 
@@ -279,7 +280,7 @@ Code: `libs/core/listening_core/grading/`. Pure functions, no I/O, no LLM.
 6. else if edit distance (Damerau-Levenshtein) <= 1 for length >= 5, or <= 2 for length >= 9 → `spelling_near_miss`, **0 marks** (used only for feedback tags).
 7. else `wrong`.
 
-**grade_choice_answer**: normalize key to uppercase; not in group options → `invalid_option`; equals correct → `correct`. `matching` with `allow_reuse=False`: a repeated key across questions of the group is allowed to be submitted but only the first (lowest number) matching question earns a mark if it is correct. `mcq_multi`: group-level set logic as in §6.
+**grade_choice_answer**: missing or empty → `blank`; normalize key to uppercase; not in group options → `invalid_option`; equals correct → `correct`. `matching` with `allow_reuse=False`: a repeated key across questions of the group is allowed to be submitted but only the first (lowest number) matching question earns a mark if it is correct. `mcq_multi`: group-level set logic as in §6.
 
 **Scoring** (`apps/api/app/services/scoring.py`): raw = sum of marks. Section score = marks per section. Per-type accuracy. Band from this table (config file `band_table.json`):
 
@@ -358,7 +359,7 @@ Flow after `POST /submit`: grade (sync) -> score -> response returns -> backgrou
 
 - Next.js App Router, TypeScript `strict`, Tailwind, TanStack Query. API calls only through the generated client in `src/lib/api`. Never hand-write request/response types.
 - Browser talks to Next route handlers (`/api/proxy/*`) that forward to FastAPI and hold the JWT in an httpOnly cookie.
-- Question rendering: `src/components/questions/registry.ts` maps `QuestionType` -> renderer. Each renderer receives `{group, question, value, onChange, disabled}` and emits `TextAnswer` or `ChoiceAnswer` (§6). Adding a type = adding one renderer + one registry line.
+- Question rendering: `src/components/questions/registry.ts` maps `QuestionType` -> renderer. A renderer draws one whole question group, and the session page mounts it once per group (never once per question). It receives `{group, answers, onChange, disabled}`: `answers` maps question id -> the current `TextAnswer` or `ChoiceAnswer` (a missing id means unanswered), and `onChange(questionId, answer)` emits one answer for one question slot (§6), once per slot that changes. To clear a slot a renderer emits the empty answer (`{"text": ""}` or `{"choice": ""}`), never `undefined` or `null`. A template group draws its template once, with an input at every placeholder. `mcq_multi` fills its slots as §6 describes. `matching` and the labelling types show the option list once above their items. Adding a type = adding one renderer + one registry line.
 - Session page keeps answers in a local store, autosaves with 500 ms debounce through the batch endpoint, shows save status, retries with backoff, and restores from the server on reload.
 - The server is the authority for deadlines and audio rules. The UI only reflects them.
 - Accessibility: keyboard operable, labelled inputs, visible focus, contrast AA, `prefers-reduced-motion`.
