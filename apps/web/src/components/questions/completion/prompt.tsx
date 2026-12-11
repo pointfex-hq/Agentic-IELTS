@@ -1,11 +1,14 @@
-import { wordLimitInstruction, type QuestionRendererProps } from "../types";
+import { questionRangeLabel, type QuestionRendererProps } from "../types";
+import { GroupInstructions } from "./group-instructions";
 import { CompletionInput } from "./text-input";
 
+/** Sentence completion and short answer: one prompt and input per question. */
 export function PromptCompletion(props: QuestionRendererProps) {
-  const label = typeof props.question.prompt.label === "string" ? props.question.prompt.label : "Answer";
-  const instruction = wordLimitInstruction(props.group.word_limit);
-  return <section className="space-y-3" aria-label={`${props.question.type} question ${props.question.number ?? ""}`}>
-    {instruction && <p className="font-semibold text-ink">{instruction}</p>}
-    <p className="text-ink">{label} <CompletionInput {...props} /></p>
+  return <section className="space-y-3" aria-label={questionRangeLabel(props.group)}>
+    <GroupInstructions group={props.group} />
+    {props.group.questions.map((question) => {
+      const label = typeof question.prompt.label === "string" ? question.prompt.label : "Answer";
+      return <p key={question.id} className="text-ink">{label} <CompletionInput question={question} answers={props.answers} onChange={props.onChange} disabled={props.disabled} /></p>;
+    })}
   </section>;
 }

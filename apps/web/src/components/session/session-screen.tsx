@@ -1,94 +1,164 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { AudioPlayer } from "@/components/player";
 import { QuestionRenderer } from "@/components/questions/registry";
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { answersByQuestion, canNavigateToSection, formatDuration, hasAnswer, secondsUntil, type Answer, unansweredQuestionIds } from "@/lib/session/session-logic";
+import { Autosave, type SaveStatus } from "@/lib/session/autosave";
+import { saveAnswers, sectionAudio, startSection, submitAttempt, type ErrorCode, type ItemError } from "@/lib/session/session-api";
+import { answersByQuestion, canAnswerSection, canNavigateToSection, formatDuration, hasAnswer, secondsUntil, type Answer, unansweredQuestionIds } from "@/lib/session/session-logic";
 
 type AttemptState = components["schemas"]["AttemptState"];
 
-function errorMessage(error: unknown, fallback: string) {
-  const detail = error as { error?: { code?: string; message?: string } } | undefined;
-  if (detail?.error?.code === "audio_already_played") return "You have already played this section’s audio. In exam mode it can play only once.";
-  if (detail?.error?.code === "section_not_started") return "Start this section before requesting its audio.";
-  if (detail?.error?.code === "attempt_already_submitted") return "This attempt was already submitted.";
-  return detail?.error?.message ?? fallback;
+const saveStatusText: Record<SaveStatus, string> = {
+  saved: "All answers saved",
+  saving: "Saving…",
+  offline: "Offline. Your answers are kept on this page and saved when the connection returns.",
+  stopped: "Answers can no longer be saved.",
+};
+
+function stoppedMessage(code: ErrorCode | undefined) {
+  if (code === "not_authenticated") return "Your session has ended. Sign in again; answers changed since the last save were not stored.";
+  return "We could not save your answers. Reload the page to continue.";
+}
+
+function questionList(ids: string[], numbers: Map<string, number | null>) {
+  return ids.map((id) => numbers.get(id) ?? "?").join(", ");
+}
+
+function rejectedMessage(items: ItemError[], numbers: Map<string, number | null>) {
+  const closed = items.filter(({ code }) => code === "answer_not_editable").map(({ question_id }) => question_id);
+  const invalid = items.filter(({ code }) => code !== "answer_not_editable").map(({ question_id }) => question_id);
+  return [
+    closed.length ? `Question ${questionList(closed, numbers)}: this section is closed, so the change was not saved.` : "",
+    invalid.length ? `Question ${questionList(invalid, numbers)}: the answer was not accepted.` : "",
+  ].filter(Boolean).join(" ");
 }
 
 export function SessionScreen({ attempt }: { attempt: AttemptState }) {
   const router = useRouter();
-  const [sectionNo, setSectionNo] = useState(attempt.current_section ?? attempt.sections[0]?.section_no ?? 1);
+  const resultPath = `/attempts/${encodeURIComponent(attempt.id)}/result`;
+  const submitted = attempt.status === "submitted";
+  const sectionNos = useMemo(() => attempt.sections.map(({ section_no }) => section_no), [attempt.sections]);
+  const numbers = useMemo(() => new Map(attempt.sections.flatMap((section) => section.groups.flatMap((group) => group.questions.map(({ id, number }) => [id, number] as const)))), [attempt.sections]);
   const [sections, setSections] = useState(attempt.sections);
+  const [currentSection, setCurrentSection] = useState(attempt.current_section);
+  const [sectionNo, setSectionNo] = useState(attempt.current_section ?? attempt.sections[0]?.section_no ?? 1);
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => answersByQuestion(attempt.answers));
-  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "offline">("saved");
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [error, setError] = useState<string>();
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [now, setNow] = useState(0);
   const [flagged, setFlagged] = useState<Set<string>>(() => new Set());
-  const pendingRef = useRef<Record<string, Answer>>({});
-  const current = sections.find((section) => section.section_no === sectionNo) ?? sections[0];
+  const [autosave] = useState(() => new Autosave({
+    save: (batch, keepalive) => saveAnswers(apiClient, attempt.id, batch, keepalive),
+    onStatus: setSaveStatus,
+    onRejected: (items) => setError(rejectedMessage(items, numbers)),
+    onStopped: (code) => {
+      if (code === "attempt_already_submitted") router.replace(resultPath);
+      else setError(stoppedMessage(code));
+    },
+  }));
   const unanswered = useMemo(() => unansweredQuestionIds(sections, answers), [sections, answers]);
 
-  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
-  const flush = async () => {
-    const batch = Object.entries(pendingRef.current).map(([question_id, response]) => ({ question_id, response }));
-    if (!batch.length) return true;
-    setSaveStatus("saving");
-    const { data, error: apiError } = await apiClient.PUT("/api/v1/attempts/{id}/answers", { params: { path: { id: attempt.id } }, body: { answers: batch } });
-    if (!data) { setSaveStatus("offline"); setError(errorMessage(apiError, "Answers are stored locally and will retry when you continue.")); return false; }
-    for (const { question_id, response } of batch) if (pendingRef.current[question_id] === response) delete pendingRef.current[question_id];
-    setSaveStatus("saved");
-    return true;
-  };
-  const flushRef = useRef(flush);
-  useEffect(() => { flushRef.current = flush; });
   useEffect(() => {
-    const timer = window.setTimeout(() => void flushRef.current(), 500);
-    return () => window.clearTimeout(timer);
-  }, [answers]);
+    if (submitted) router.replace(resultPath);
+  }, [submitted, resultPath, router]);
   useEffect(() => {
-    const onPageHide = () => { void flushRef.current(); };
-    window.addEventListener("pagehide", onPageHide);
-    return () => window.removeEventListener("pagehide", onPageHide);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
-    if (saveStatus !== "offline") return;
-    const retry = window.setTimeout(() => void flushRef.current(), 2000);
-    return () => window.clearTimeout(retry);
-  }, [saveStatus]);
+    const onPageHide = () => autosave.flushOnExit();
+    const onHidden = () => { if (document.visibilityState === "hidden") autosave.flushOnExit(); };
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onHidden);
+      // Leaving the page inside the app: send what is still waiting for the debounce.
+      autosave.flushOnExit();
+      autosave.dispose();
+    };
+  }, [autosave]);
 
+  const current = sections.find((section) => section.section_no === sectionNo) ?? sections[0];
+  if (submitted) return <p role="status">This attempt was submitted. Opening your result…</p>;
   if (!current) return <p role="alert">This attempt has no sections.</p>;
-  const deadline = now ? formatDuration(secondsUntil(current.deadline_at, now)) : "Calculating…";
-  const setAnswer = (questionId: string, answer: Answer) => { pendingRef.current[questionId] = answer; setAnswers((value) => ({ ...value, [questionId]: answer })); };
+
+  const exam = attempt.mode === "exam";
+  // While exam audio plays its player stays mounted, whichever section is on screen.
+  const playerSectionNo = exam && audioPlaying && currentSection !== null ? currentSection : current.section_no;
+  const audioAlreadyPlayed = exam && playerSectionNo < (currentSection ?? 0);
+  const editable = canAnswerSection(attempt.mode, currentSection, current.section_no);
+  const timed = exam ? sections.find((section) => section.section_no === currentSection) : undefined;
+  const timerText = !exam ? "No time limit"
+    : !timed?.deadline_at ? "Starts with the audio"
+    : now ? `Section ${timed.section_no}: ${formatDuration(secondsUntil(timed.deadline_at, now))}` : "Calculating…";
+  const flaggedIds = [...flagged];
+
+  const setAnswer = (questionId: string, answer: Answer) => {
+    setAnswers((value) => ({ ...value, [questionId]: answer }));
+    autosave.set(questionId, answer);
+  };
+  const toggleFlag = (questionId: string) => setFlagged((old) => {
+    const next = new Set(old);
+    if (next.has(questionId)) next.delete(questionId);
+    else next.add(questionId);
+    return next;
+  });
   const fetchAudio = async () => {
-    const started = await apiClient.POST("/api/v1/attempts/{id}/sections/{n}/start", { params: { path: { id: attempt.id, n: current.section_no } } });
-    if (!started.data) throw new Error((started.error as { error?: { code?: string } } | undefined)?.error?.code ?? "section_not_started");
-    setSections((items) => items.map((item) => item.section_no === started.data?.section_no ? started.data : item));
-    const response = await apiClient.GET("/api/v1/attempts/{id}/sections/{n}/audio", { params: { path: { id: attempt.id, n: current.section_no } } });
-    if (!response.data) throw new Error((response.error as { error?: { code?: string } } | undefined)?.error?.code ?? "audio_error");
-    return response.data;
+    const started = await startSection(apiClient, attempt.id, playerSectionNo);
+    setSections((items) => items.map((item) => item.section_no === started.section_no ? started : item));
+    setCurrentSection((value) => Math.max(value ?? 0, started.section_no));
+    return sectionAudio(apiClient, attempt.id, playerSectionNo);
   };
   const submit = async () => {
     setSubmitting(true);
-    if (!await flush()) { setSubmitting(false); return; }
-    const { data, error: apiError } = await apiClient.POST("/api/v1/attempts/{id}/submit", { params: { path: { id: attempt.id } } });
-    if (!data) { setError(errorMessage(apiError, "We could not submit this attempt.")); setSubmitting(false); return; }
-    router.push(`/attempts/${encodeURIComponent(attempt.id)}/result`);
+    setError(undefined);
+    const result = await submitAttempt(apiClient, attempt.id, () => autosave.flush());
+    if (result.ok) {
+      router.push(resultPath);
+      return;
+    }
+    setError(result.code ? `We could not submit this attempt (${result.code}).` : "Some answers are not saved yet. Check your connection and try again.");
+    setSubmitting(false);
   };
 
-  return <main className="space-y-6" aria-labelledby="session-heading">
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-muted">{attempt.mode === "exam" ? "Exam mode" : "Practice mode"}</p><h1 id="session-heading" className="text-display text-ink">Section {current.section_no}</h1></div><p aria-live="polite" className="rounded-lg bg-brand-soft px-3 py-2 font-semibold tabular-nums">Time: {deadline}</p></header>
-    <p aria-live="polite" className="text-sm text-muted">Answers: {saveStatus}</p>
+  return <section className="space-y-6" aria-labelledby="session-heading">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <div><p className="text-sm text-muted">{exam ? "Exam mode" : "Practice mode"}</p><h1 id="session-heading" className="text-display text-ink">Section {current.section_no}</h1></div>
+      <p className="rounded-lg bg-brand-soft px-3 py-2 font-semibold tabular-nums">Time: {timerText}</p>
+    </header>
+    <p aria-live="polite" className="text-sm text-muted">{saveStatusText[saveStatus]}</p>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
-    <AudioPlayer key={current.section_no} mode={attempt.mode} fetchUrl={fetchAudio} onStarted={() => undefined} onEnded={() => undefined} onError={setError} />
-    <nav aria-label="Sections" className="flex flex-wrap gap-2">{sections.map((section) => <button key={section.section_no} type="button" disabled={!canNavigateToSection(attempt.mode, attempt.current_section, section.section_no)} onClick={() => setSectionNo(section.section_no)} className="rounded border border-line px-3 py-2 disabled:opacity-50">Section {section.section_no}</button>)}</nav>
-    <section aria-label="Question palette" className="flex flex-wrap gap-2">{current.groups.flatMap((group) => group.questions).map((question) => <button key={question.id} type="button" onClick={() => setFlagged((old) => { const next = new Set(old); if (next.has(question.id)) next.delete(question.id); else next.add(question.id); return next; })} className={(flagged.has(question.id) ? "bg-amber-100 text-amber-900" : hasAnswer(answers[question.id]) ? "bg-brand-soft text-brand-strong" : "bg-slate-100 text-muted") + " rounded px-2 py-1 text-sm"}>{question.number ?? "?"}</button>)}</section>
-    <section className="space-y-5"><p className="text-muted">{current.instructions}</p>{current.groups.map((group) => <div key={group.id} className="rounded-xl border border-line/30 p-4">{group.questions.map((question) => { const answer = answers[question.id]; return <QuestionRenderer key={question.id} group={group} question={question} value={answer && "text" in answer ? { text: answer.text } : undefined} onChange={(value: components["schemas"]["TextAnswer"]) => setAnswer(question.id, value)} disabled={attempt.status === "submitted"} />; })}</div>)}</section>
-    {!reviewing ? <button type="button" onClick={() => setReviewing(true)} className="rounded bg-brand px-5 py-3 font-semibold text-white">Review and submit</button> : <section role="dialog" aria-modal="true" aria-labelledby="review-heading" className="rounded-xl border border-line bg-surface p-5"><h2 id="review-heading" className="text-lg font-bold">Ready to submit?</h2><p className="mt-2 text-muted">{unanswered.length ? `${unanswered.length} question(s) are unanswered.` : "All questions have an answer."}</p><div className="mt-4 flex gap-2"><button type="button" onClick={() => void submit()} disabled={submitting} className="rounded bg-brand px-4 py-2 font-semibold text-white disabled:opacity-60">{submitting ? "Submitting…" : "Confirm submit"}</button><button type="button" onClick={() => setReviewing(false)} className="rounded border border-line px-4 py-2">Back to answers</button></div></section>}
-  </main>;
+    {audioAlreadyPlayed
+      ? <p className="rounded-lg border border-line p-3 text-muted">The audio for this section has already played. You can still check your answers.</p>
+      : <AudioPlayer key={playerSectionNo} mode={attempt.mode} fetchUrl={fetchAudio} onStarted={() => setAudioPlaying(true)} onEnded={() => setAudioPlaying(false)} onError={setError} />}
+    <nav aria-label="Sections" className="flex flex-wrap gap-2">{sections.map((section) => <button key={section.section_no} type="button" aria-current={section.section_no === current.section_no ? "step" : undefined} disabled={!canNavigateToSection(attempt.mode, currentSection, section.section_no, sectionNos, audioPlaying)} onClick={() => setSectionNo(section.section_no)} className="rounded border border-line px-3 py-2 aria-[current=step]:bg-brand-soft disabled:opacity-50">Section {section.section_no}</button>)}</nav>
+    <section aria-label="Question palette" className="space-y-2">
+      <p className="text-sm text-muted">Select a number to flag a question for review.</p>
+      <div className="flex flex-wrap gap-2">{current.groups.flatMap((group) => group.questions).map((question) => {
+        const answered = hasAnswer(answers[question.id]);
+        const isFlagged = flagged.has(question.id);
+        return <button key={question.id} type="button" aria-pressed={isFlagged} aria-label={`Question ${question.number ?? "?"}, ${answered ? "answered" : "unanswered"}${isFlagged ? ", flagged" : ""}`} onClick={() => toggleFlag(question.id)} className={(answered ? "bg-brand-soft text-brand-strong" : "bg-slate-100 text-muted") + (isFlagged ? " ring-2 ring-amber-500" : "") + " rounded px-2 py-1 text-sm"}>{question.number ?? "?"}{isFlagged ? " ⚑" : ""}</button>;
+      })}</div>
+    </section>
+    <section className="space-y-5">
+      <p className="text-muted">{current.instructions}</p>
+      {!editable && <p className="text-sm text-muted">You can answer these questions once this section&apos;s audio starts.</p>}
+      {current.groups.map((group) => <div key={group.id} className="rounded-xl border border-line/30 p-4"><QuestionRenderer group={group} answers={answers} onChange={setAnswer} disabled={!editable} /></div>)}
+    </section>
+    {!reviewing ? <button type="button" onClick={() => setReviewing(true)} className="rounded bg-brand px-5 py-3 font-semibold text-white">Review and submit</button> : <section role="dialog" aria-modal="true" aria-labelledby="review-heading" className="rounded-xl border border-line bg-surface p-5">
+      <h2 id="review-heading" className="text-lg font-bold">Ready to submit?</h2>
+      <p className="mt-2 text-muted">{unanswered.length ? `${unanswered.length} question(s) are unanswered: ${questionList(unanswered, numbers)}.` : "All questions have an answer."}</p>
+      {flaggedIds.length > 0 && <p className="mt-1 text-muted">Flagged for review: {questionList(flaggedIds, numbers)}.</p>}
+      <div className="mt-4 flex gap-2"><button type="button" onClick={() => void submit()} disabled={submitting} className="rounded bg-brand px-4 py-2 font-semibold text-white disabled:opacity-60">{submitting ? "Submitting…" : "Confirm submit"}</button><button type="button" onClick={() => setReviewing(false)} className="rounded border border-line px-4 py-2">Back to answers</button></div>
+    </section>}
+  </section>;
 }

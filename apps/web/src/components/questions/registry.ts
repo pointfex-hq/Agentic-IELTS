@@ -2,16 +2,11 @@ import { createElement } from "react";
 import { Labelling } from "./choice/labelling";
 import { MultiChoice, SingleChoice } from "./choice/multiple-choice";
 import { ChoiceSelectionGroup } from "./choice/selection-group";
-import type { ChoiceQuestionType, ChoiceRendererProps } from "./choice/types";
 import { PromptCompletion } from "./completion/prompt";
 import { TemplateCompletion } from "./completion/template";
-import { completionQuestionTypes } from "./types";
-import type { CompletionQuestionType, QuestionRendererComponent, QuestionRendererProps, QuestionType } from "./types";
+import type { QuestionRendererComponent, QuestionRendererProps, QuestionType } from "./types";
 
-type Registry = Record<CompletionQuestionType, QuestionRendererComponent>
-  & Record<ChoiceQuestionType, (props: ChoiceRendererProps) => React.ReactElement>;
-
-export const questionRendererRegistry: Registry = {
+export const questionRendererRegistry: Record<QuestionType, QuestionRendererComponent> = {
   form_completion: TemplateCompletion,
   note_completion: TemplateCompletion,
   table_completion: TemplateCompletion,
@@ -27,18 +22,9 @@ export const questionRendererRegistry: Registry = {
   diagram_labelling: Labelling,
 };
 
-function isCompletionType(type: QuestionType): type is CompletionQuestionType {
-  return completionQuestionTypes.some((completionType) => completionType === type);
-}
-
-export function QuestionRenderer(props: QuestionRendererProps | ChoiceRendererProps) {
-  const type = "question" in props ? props.question.type : props.group.type;
-  if ("question" in props) {
-    if (props.group.type === type && isCompletionType(type)) {
-      return createElement(questionRendererRegistry[type], props);
-    }
-  } else if (!isCompletionType(type) && Object.hasOwn(questionRendererRegistry, type)) {
-    return createElement(questionRendererRegistry[type], props);
-  }
+/** Mount once per question group (MASTER_CONTEXT §12). */
+export function QuestionRenderer(props: QuestionRendererProps) {
+  const type = props.group.type;
+  if (Object.hasOwn(questionRendererRegistry, type)) return createElement(questionRendererRegistry[type], props);
   return createElement("p", { role: "alert", className: "rounded border border-line p-3 text-ink" }, "Unsupported question type: " + type);
 }

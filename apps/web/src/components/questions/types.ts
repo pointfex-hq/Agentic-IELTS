@@ -5,12 +5,16 @@ export type Question = components["schemas"]["QuestionPublic"];
 export type QuestionType = components["schemas"]["QuestionType"];
 
 export type TextAnswer = components["schemas"]["TextAnswer"];
+export type ChoiceAnswer = components["schemas"]["ChoiceAnswer"];
+export type Answer = TextAnswer | ChoiceAnswer;
 
+/** MASTER_CONTEXT §12: a renderer draws one whole question group. */
 export type QuestionRendererProps = {
   group: QuestionGroup;
-  question: Question;
-  value: TextAnswer | undefined;
-  onChange: (answer: TextAnswer) => void;
+  /** Current answers indexed by question id. */
+  answers: Readonly<Partial<Record<string, Answer>>>;
+  /** Store one question's answer. Clearing emits `{text: ""}` or `{choice: ""}`. */
+  onChange: (questionId: string, answer: Answer) => void;
   disabled: boolean;
 };
 
@@ -42,4 +46,16 @@ export function textAnswer(text: string): TextAnswer {
 
 export function trimmedTextAnswer(text: string): TextAnswer {
   return textAnswer(text.trim());
+}
+
+export function textValue(answer: Answer | undefined) {
+  return answer && "text" in answer ? answer.text : "";
+}
+
+export function questionRangeLabel(group: QuestionGroup) {
+  const numbers = group.questions.flatMap(({ number }) => number === null ? [] : [number]);
+  if (!numbers.length) return "Questions";
+  const first = Math.min(...numbers);
+  const last = Math.max(...numbers);
+  return first === last ? `Question ${first}` : `Questions ${first}–${last}`;
 }
