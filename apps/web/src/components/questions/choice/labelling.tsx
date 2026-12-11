@@ -50,9 +50,9 @@ function ZoomableImage({ src, alt, id }: { src: string; alt: string; id: string 
 }
 
 export function Labelling(props: ChoiceRendererProps) {
-  const { group, question } = props;
+  const { group } = props;
   const typeLabel = imageLabels[group.type] ?? "Image";
-  const { alt, item } = question.prompt;
+  const { alt, item } = group.questions[0]?.prompt ?? {};
   const description = typeof alt === "string" && alt.trim() ? alt
     : typeof item === "string" && item.trim() ? typeLabel + " for labelling: " + item
     : typeLabel + " for labelling";
