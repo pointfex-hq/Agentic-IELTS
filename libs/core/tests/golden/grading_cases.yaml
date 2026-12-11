@@ -1,0 +1,1888 @@
+[
+  {
+    "id": "one-mark-exact", "rule": "R-GRD-01",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["reception"], "response": "reception",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "One exact answer earns one mark."
+  },
+  {
+    "id": "half-answer-zero", "rule": "R-GRD-01",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["garden gloves"], "response": "garden",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "An answer containing just one of the required words earns zero."
+  },
+  {
+    "id": "wrong-date-zero", "rule": "R-GRD-01",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["14 March"], "response": "October",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A different month earns zero."
+  },
+  {
+    "id": "explicit-answer-one", "rule": "R-GRD-01",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["bike rack","cycle stand"], "response": "cycle stand",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A listed alternate answer earns the same one mark as the key."
+  },
+  {
+    "id": "binary-marks-partial-score", "rule": "R-GRD-01",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","B","A"],
+    "expected_reason": ["correct","wrong","correct"], "expected_correct": [true,false,true],
+    "note": "Two correct answers and one distractor total exactly two marks.",
+    "score": {
+      "sections": [1,1,1],
+      "raw_score": 2,
+      "band_estimate": null,
+      "label": "Partial attempt: raw score only",
+      "section_scores": {"1":2},
+      "type_counts": {"mcq_single":[3,2]}
+    }
+  },
+  {
+    "id": "wrong-answer-no-deduction", "rule": "R-GRD-02",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","B","B"],
+    "expected_reason": ["correct","wrong","wrong"], "expected_correct": [true,false,false],
+    "note": "Wrong guesses do not deduct from a correct answer.",
+    "score": {
+      "sections": [1,1,1],
+      "raw_score": 1,
+      "band_estimate": null,
+      "label": "Partial attempt: raw score only",
+      "section_scores": {"1":1},
+      "type_counts": {"mcq_single":[3,1]}
+    }
+  },
+  {
+    "id": "blank-answer-no-deduction", "rule": "R-GRD-02",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A",null,"A"],
+    "expected_reason": ["correct","blank","correct"], "expected_correct": [true,false,true],
+    "note": "An unanswered slot does not affect marks earned by the others.",
+    "score": {
+      "sections": [1,1,1],
+      "raw_score": 2,
+      "band_estimate": null,
+      "label": "Partial attempt: raw score only",
+      "section_scores": {"1":2},
+      "type_counts": {"mcq_single":[3,2]}
+    }
+  },
+  {
+    "id": "all-wrong-score-zero", "rule": "R-GRD-02",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["B","B","B"],
+    "expected_reason": ["wrong","wrong","wrong"], "expected_correct": [false,false,false],
+    "note": "Three wrong guesses give zero rather than a negative score.",
+    "score": {
+      "sections": [2,2,2],
+      "raw_score": 0,
+      "band_estimate": null,
+      "label": "Partial attempt: raw score only",
+      "section_scores": {"2":0},
+      "type_counts": {"mcq_single":[3,0]}
+    }
+  },
+  {
+    "id": "thirty-of-forty-with-blanks-and-wrong", "rule": "R-GRD-02",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","B","B","B","B","B","B",null,null,null,null],
+    "expected_reason": ["correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","wrong","wrong","wrong","wrong","wrong","wrong","blank","blank","blank","blank"], "expected_correct": [true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,false,false,false,false,false,false,false,false],
+    "note": "The Rule Book 30 correct, 6 wrong and 4 blank example totals 30.",
+    "score": {
+      "sections": [1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4],
+      "raw_score": 30,
+      "band_estimate": 7,
+      "label": "Estimated",
+      "section_scores": {"1":10,"2":10,"3":10,"4":0},
+      "type_counts": {"mcq_single":[40,30]}
+    }
+  },
+  {
+    "id": "repeat-exact", "rule": "R-GRD-03",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["lighthouse"], "response": "LIGHTHOUSE",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Repeated grading gives the same correct result."
+  },
+  {
+    "id": "repeat-near-miss", "rule": "R-GRD-03",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Pemberton"], "response": "Pemberten",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "Repeated grading leaves a spelling diagnostic at zero marks."
+  },
+  {
+    "id": "repeat-plural", "rule": "R-GRD-03",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["gloves"], "response": "glove",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "Repeated grading leaves a plural diagnostic at zero marks."
+  },
+  {
+    "id": "repeat-blank", "rule": "R-GRD-03",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["timetable"], "response": " ",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "Repeated grading leaves an empty response blank."
+  },
+  {
+    "id": "repeat-word-limit", "rule": "R-GRD-03",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["north entrance"], "response": "the north entrance",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "Repeated grading still enforces the limit."
+  },
+  {
+    "id": "missing-text", "rule": "R-GRD-04",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Greenwood"], "response": null,
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "A missing response is blank."
+  },
+  {
+    "id": "empty-text", "rule": "R-GRD-04",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Greenwood"], "response": "",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "An empty submitted string is blank."
+  },
+  {
+    "id": "ascii-whitespace", "rule": "R-GRD-04",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["museum"], "response": " \t\n ",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "A response containing only ASCII whitespace is blank."
+  },
+  {
+    "id": "unicode-whitespace", "rule": "R-GRD-04",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["museum"], "response": "   ",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "A response containing only Unicode spaces is blank."
+  },
+  {
+    "id": "single-full-stop", "rule": "R-GRD-04",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Greenwood"], "response": ".",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "The Rule Book full-stop-only example is blank."
+  },
+  {
+    "id": "all-edge-punctuation", "rule": "R-GRD-04",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["timetable"], "response": " . , ; : ! ? ",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "Eligible punctuation and whitespace leave an empty answer."
+  },
+  {
+    "id": "fullwidth-punctuation-only", "rule": "R-GRD-04",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["museum"], "response": "！？",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "Compatibility punctuation becomes removable ASCII punctuation."
+  },
+  {
+    "id": "apostrophe-only", "rule": "R-GRD-04",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["museum"], "response": "'",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "An apostrophe remains after normalization."
+  },
+  {
+    "id": "keep-zero", "rule": "R-GRD-04",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["zero"], "response": "0",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Zero is an answer and earns a mark when accepted."
+  },
+  {
+    "id": "choice-answer-missing", "rule": "R-GRD-04",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": null,
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "A choice slot without a submitted answer is blank."
+  },
+  {
+    "id": "choice-whitespace-only", "rule": "R-GRD-04",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": " \t",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "A whitespace-only choice is blank."
+  },
+  {
+    "id": "greenwood-lowercase", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Greenwood"], "response": "greenwood",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Lowercase response matches the capitalized key."
+  },
+  {
+    "id": "greenwood-uppercase", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Greenwood"], "response": "GREENWOOD",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The Rule Book uppercase example matches."
+  },
+  {
+    "id": "collapse-spaces", "rule": "R-GRD-10",
+    "question_type": "note_completion", "word_limit": {"max_words":2},
+    "accepted_answers": ["garden gloves"], "response": "  Garden    Gloves ",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Leading, trailing and repeated spaces are normalized."
+  },
+  {
+    "id": "collapse-tabs-newlines", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["garden gloves"], "response": "\tGARDEN\n\tGLOVES\r\n",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Tabs and line breaks collapse like spaces."
+  },
+  {
+    "id": "nbsp-between-words", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["north entrance"], "response": "North Entrance",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A non-breaking space is a word separator."
+  },
+  {
+    "id": "narrow-nbsp", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["cycle route"], "response": "CYCLE ROUTE",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A narrow non-breaking space is a word separator."
+  },
+  {
+    "id": "ideographic-space", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["garden gloves"], "response": "　garden　gloves　",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Ideographic spaces are normalized."
+  },
+  {
+    "id": "uppercase-german-casefold", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Straße"], "response": "STRASSE",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Full casefold expands sharp s."
+  },
+  {
+    "id": "greek-casefold", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Αθήνα"], "response": "ΑΘΉΝΑ",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Accented Greek letters casefold."
+  },
+  {
+    "id": "decomposed-accent", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["café"], "response": "café",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A decomposed acute accent matches its composed form."
+  },
+  {
+    "id": "decomposed-key", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["café"], "response": "Café",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Accepted answers receive Unicode normalization too."
+  },
+  {
+    "id": "compatibility-ligature", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["office"], "response": "oﬃce",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A compatibility ligature has the same form after NFKC."
+  },
+  {
+    "id": "fullwidth-latin", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["north"], "response": "ＮＯＲＴＨ",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Fullwidth Latin letters fold to ASCII letters."
+  },
+  {
+    "id": "compatibility-kelvin-letter", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["King Street"], "response": "King Street",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The Kelvin sign has the same normalized letter as K."
+  },
+  {
+    "id": "keep-diacritic", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["café"], "response": "cafe",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Normalization preserves the accent and both words are under five characters."
+  },
+  {
+    "id": "preserve-internal-zero-width", "rule": "R-GRD-10",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["foodhall"], "response": "food​hall",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "A zero-width space inside a long word is still a character difference."
+  },
+  {
+    "id": "trailing-period", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Greenwood"], "response": "Greenwood.",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A trailing period is ignored."
+  },
+  {
+    "id": "leading-comma", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Greenwood"], "response": ",greenwood",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A leading comma is ignored."
+  },
+  {
+    "id": "outer-mixed-punctuation", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["garden gloves"], "response": " :; Garden Gloves ?!, ",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "All six specified edge characters are removable."
+  },
+  {
+    "id": "punctuation-with-edge-spaces", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["museum"], "response": "! . museum ; ?",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Edge whitespace between removable characters also disappears."
+  },
+  {
+    "id": "fullwidth-edge-exclamation", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["museum"], "response": "museum！",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "NFKC converts the fullwidth exclamation mark at the edge."
+  },
+  {
+    "id": "keep-internal-comma", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["red, blue"], "response": "red, blue",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The same internal comma matches."
+  },
+  {
+    "id": "missing-internal-comma", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["red, blue"], "response": "red blue",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "An internal comma is significant."
+  },
+  {
+    "id": "keep-internal-period", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["U.S.A"], "response": "U.S.A.",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Only the last period is removed."
+  },
+  {
+    "id": "missing-internal-periods", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["U.S.A"], "response": "USA",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "The two internal periods remain significant."
+  },
+  {
+    "id": "parentheses-not-edge-punctuation", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["museum"], "response": "(museum)",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Parentheses remain and two differences exceed the short-word threshold."
+  },
+  {
+    "id": "keep-decimal", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["£7.50"], "response": "£7.50",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A period inside a price is retained."
+  },
+  {
+    "id": "listed-price-without-symbol", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["£7.50","7.50"], "response": "7.50",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A price without its currency symbol can be listed explicitly."
+  },
+  {
+    "id": "unlisted-price-words", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["£7.50"], "response": "7.50 pounds",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A price written in a different way is outside the accepted set."
+  },
+  {
+    "id": "smart-double-quotes", "rule": "R-GRD-11",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["museum"], "response": "“museum”",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Smart double quotes remain around the short answer."
+  },
+  {
+    "id": "two-spaced-words", "rule": "R-GRD-12",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["garden gloves"], "response": "garden gloves",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Two whitespace-separated words fit a two-word limit."
+  },
+  {
+    "id": "hyphen-one-token", "rule": "R-GRD-12",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["part-time"], "response": "part-time",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A hyphenated compound consumes one word."
+  },
+  {
+    "id": "double-hyphen-one-token", "rule": "R-GRD-12",
+    "question_type": "summary_completion", "word_limit": {"max_words":1},
+    "accepted_answers": ["state-of-the-art"], "response": "state-of-the-art",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Multiple internal hyphens still form one token."
+  },
+  {
+    "id": "numeral-one-token", "rule": "R-GRD-12",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["2035"], "response": "2035",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A string of digits counts as one word even outside the number conversion range."
+  },
+  {
+    "id": "time-one-token", "rule": "R-GRD-12",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["9:30"], "response": "9:30",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A written time without spaces counts as one word."
+  },
+  {
+    "id": "decimal-one-token", "rule": "R-GRD-12",
+    "question_type": "table_completion", "word_limit": {"max_words":1},
+    "accepted_answers": ["7.50"], "response": "7.50",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A decimal occupies one token."
+  },
+  {
+    "id": "apostrophe-one-token", "rule": "R-GRD-12",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["children's"], "response": "children's",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "An apostrophe inside a word does not split it."
+  },
+  {
+    "id": "date-two-tokens", "rule": "R-GRD-12",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["14 March"], "response": "14 March",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A digit token followed by a month occupies two words."
+  },
+  {
+    "id": "nbsp-counts-as-separator", "rule": "R-GRD-12",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["old town"], "response": "old town",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "A non-breaking space separates two words for the limit."
+  },
+  {
+    "id": "hyphen-does-not-merge-words", "rule": "R-GRD-12",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["north-east entrance"], "response": "north-east entrance",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The compound plus a separate word occupies two words."
+  },
+  {
+    "id": "word-limit-exact", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["garden gloves"], "response": "garden gloves",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A response exactly at the limit is compared."
+  },
+  {
+    "id": "one-over-limit", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["garden gloves"], "response": "some garden gloves",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "One extra word prevents a mark."
+  },
+  {
+    "id": "one-word-date-no-allowance", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["14 March"], "response": "14 March",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "The numeral counts like any word without the allowance."
+  },
+  {
+    "id": "one-word-date-with-allowance", "rule": "R-GRD-13",
+    "question_type": "form_completion", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["14 March"], "response": "14 March",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The standalone digit token can use the extra slot."
+  },
+  {
+    "id": "number-at-end", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["platform 12"], "response": "platform 12",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The extra digit token can follow the word."
+  },
+  {
+    "id": "fullwidth-number-allowance", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["room 7"], "response": "room ７",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The word limit sees the normalized digit token."
+  },
+  {
+    "id": "two-over-with-allowance", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["room 7 8"], "response": "room 7 8",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "The allowance adds only one digit slot."
+  },
+  {
+    "id": "two-digits-including-one-word-slot", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["14 15"], "response": "14 15",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "One digit token uses the ordinary word slot and one uses the allowance."
+  },
+  {
+    "id": "ordinary-words-no-extra-slot", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["the museum"], "response": "the museum",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "The allowance adds no slot to an all-word answer."
+  },
+  {
+    "id": "spelled-number-no-extra-slot", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["fourteen March"], "response": "fourteen March",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "A spelled number counts as a word under the current allowance."
+  },
+  {
+    "id": "ordinal-no-extra-slot", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["14th March"], "response": "14th March",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "An ordinal token counts as a word under the current allowance."
+  },
+  {
+    "id": "decimal-no-extra-slot", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["7.50 pounds"], "response": "7.50 pounds",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "A decimal token consumes a word slot."
+  },
+  {
+    "id": "price-no-extra-slot", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["£7.50 entry"], "response": "£7.50 entry",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "A currency amount does not use the digit-only allowance."
+  },
+  {
+    "id": "time-no-extra-slot", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["9:30 opening"], "response": "9:30 opening",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "A time token counts towards the ordinary limit."
+  },
+  {
+    "id": "allowance-does-not-create-equivalence", "rule": "R-GRD-13",
+    "question_type": "short_answer", "word_limit": {"max_words":1,"allow_number":true},
+    "accepted_answers": ["room 14"], "response": "room 25",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Passing the limit does not make a different short answer correct."
+  },
+  {
+    "id": "listed-but-over-limit", "rule": "R-GRD-14",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["the museum"], "response": "the museum",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "An exact listed answer still fails the word limit."
+  },
+  {
+    "id": "hyphen-space-over-limit", "rule": "R-GRD-14",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["part-time"], "response": "part time",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "The word-limit check precedes a hyphenation diagnostic."
+  },
+  {
+    "id": "alternate-over-limit", "rule": "R-GRD-14",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["museum","the museum"], "response": "the museum",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "An explicit alternative must also fit the limit."
+  },
+  {
+    "id": "alternate-within-limit", "rule": "R-GRD-14",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["museum","the museum"], "response": "the museum",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The same listed alternative earns a mark at the two-word limit."
+  },
+  {
+    "id": "spaced-number-over-limit", "rule": "R-GRD-14",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["21"], "response": "twenty one",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "Availability as a numeric variant comes after the limit."
+  },
+  {
+    "id": "hyphenated-number-within-limit", "rule": "R-GRD-14",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["21"], "response": "twenty-one",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The hyphenated variant fits one word."
+  },
+  {
+    "id": "two-word-price-exact-over-limit", "rule": "R-GRD-14",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["7.50 pounds"], "response": "7.50 pounds",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "An exact price phrase still uses two words."
+  },
+  {
+    "id": "over-limit-before-near-miss", "rule": "R-GRD-14",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["sports hall"], "response": "the sports hall",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "An over-limit phrase cannot get a spelling diagnostic."
+  },
+  {
+    "id": "listed-march-alternate", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["14 March","March 14","14th March"], "response": "march 14",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "An explicitly accepted date order earns a mark."
+  },
+  {
+    "id": "unlisted-date-format", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["14 March","March 14"], "response": "14/03",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A differently formatted date must be explicitly listed."
+  },
+  {
+    "id": "unlisted-synonym", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["glossary"], "response": "word list",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "An unlisted synonym earns zero."
+  },
+  {
+    "id": "listed-synonym", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["glossary","word list"], "response": "word list",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "An author can list a synonymous phrase."
+  },
+  {
+    "id": "no-stemming", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["registration"], "response": "register",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A related word is outside the accepted set."
+  },
+  {
+    "id": "no-partial-match", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["main entrance"], "response": "entrance",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A substring is outside the accepted set."
+  },
+  {
+    "id": "keep-accents", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["résumé"], "response": "resume",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "The two accent differences exceed the one-edit threshold for six-character words."
+  },
+  {
+    "id": "no-word-reordering", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["north bank"], "response": "bank north",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Word-order changes require listing another form."
+  },
+  {
+    "id": "exact-format-short-answer", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["9:15"], "response": "9.15",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Alternative time punctuation is outside the accepted set."
+  },
+  {
+    "id": "listed-time-variant", "rule": "R-GRD-20",
+    "question_type": "flow_chart_completion", "word_limit": {"max_words":3},
+    "accepted_answers": ["9:15","9.15"], "response": "9.15",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Explicit time alternatives are accepted."
+  },
+  {
+    "id": "listed-with-case-in-answers", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["bus stop","COACH STATION"], "response": "coach station",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Alternative answers are normalized before matching."
+  },
+  {
+    "id": "different-qualifier", "rule": "R-GRD-20",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["north entrance"], "response": "main entrance",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "The qualifier is part of the answer."
+  },
+  {
+    "id": "zero-digit-to-word", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["0"], "response": "zero",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The lower boundary converts to its English form."
+  },
+  {
+    "id": "zero-word-to-digit", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["zero"], "response": "0",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The lower boundary converts back to digits."
+  },
+  {
+    "id": "single-digit-seven", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["7"], "response": "seven",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "One-digit whole numbers convert automatically."
+  },
+  {
+    "id": "teen-word-to-digit", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["seventeen"], "response": "17",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "English teen forms convert to digits."
+  },
+  {
+    "id": "twenty-round-tens", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["twenty"], "response": "20",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A round tens word matches digits."
+  },
+  {
+    "id": "forty-round-tens", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["40"], "response": "forty",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Forty uses the standard irregular spelling."
+  },
+  {
+    "id": "forty-misspelling", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["40"], "response": "fourty",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "An inserted u is a near miss of forty, with zero marks."
+  },
+  {
+    "id": "twenty-one-hyphen", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["21"], "response": "twenty-one",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A compound number accepts standard hyphenation."
+  },
+  {
+    "id": "twenty-one-space", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["21"], "response": "twenty one",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A compound number accepts the spaced form after the limit."
+  },
+  {
+    "id": "hyphenated-number-key", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["twenty-one"], "response": "21",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The hyphenated written key converts to digits."
+  },
+  {
+    "id": "spaced-number-key", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["twenty one"], "response": "21",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The spaced written key converts to digits."
+  },
+  {
+    "id": "seventy-eight-uppercase", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["78"], "response": "SEVENTY-EIGHT",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Written-number matching follows case normalization."
+  },
+  {
+    "id": "ninety-nine", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["99"], "response": "ninety-nine",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The highest compound tens value converts."
+  },
+  {
+    "id": "hundred-digit-to-words", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["100"], "response": "one hundred",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The upper boundary accepts the standard written form."
+  },
+  {
+    "id": "hundred-words-to-digit", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["one hundred"], "response": "100",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The upper boundary also converts to digits."
+  },
+  {
+    "id": "a-hundred-unlisted", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["100"], "response": "a hundred",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A casual written number form needs author approval."
+  },
+  {
+    "id": "over-hundred-no-conversion", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":4},
+    "accepted_answers": ["101"], "response": "one hundred and one",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Whole numbers above 100 need explicit variants."
+  },
+  {
+    "id": "over-hundred-explicit", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":4},
+    "accepted_answers": ["150","one hundred and fifty"], "response": "one hundred and fifty",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A listed larger number phrase can earn a mark."
+  },
+  {
+    "id": "negative-no-conversion", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["-7"], "response": "minus seven",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A negative number has no automatic written variant."
+  },
+  {
+    "id": "decimal-no-conversion", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["2.5"], "response": "two point five",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Decimal numbers are outside the automatic range."
+  },
+  {
+    "id": "ordinal-no-conversion", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["21st"], "response": "twenty-first",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Ordinals are outside the automatic range."
+  },
+  {
+    "id": "price-no-conversion", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["£20"], "response": "twenty pounds",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A currency amount requires explicit alternate forms."
+  },
+  {
+    "id": "time-no-conversion", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["9:30"], "response": "nine thirty",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A time requires explicit alternate forms."
+  },
+  {
+    "id": "embedded-number-no-conversion", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["room 7"], "response": "room seven",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Numbers inside a phrase require explicit alternate forms."
+  },
+  {
+    "id": "embedded-number-explicit", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["room 7","room seven"], "response": "room seven",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A written number in a phrase can be listed."
+  },
+  {
+    "id": "date-number-no-conversion", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["14 March"], "response": "fourteen March",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Numbers embedded in dates require explicit alternate forms."
+  },
+  {
+    "id": "room-leading-zero", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["7"], "response": "07",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Leading zeroes are outside the canonical numeric keys."
+  },
+  {
+    "id": "fullwidth-digits", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["21"], "response": "２１",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "NFKC converts fullwidth digits before numeric matching."
+  },
+  {
+    "id": "unicode-hyphen-number", "rule": "R-GRD-21",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["21"], "response": "twenty‑one",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "The non-breaking hyphen stays distinct after NFKC."
+  },
+  {
+    "id": "colour-us-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["colour"], "response": "color",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The listed US spelling matches the UK key."
+  },
+  {
+    "id": "color-uk-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["color"], "response": "colour",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The listed UK spelling matches the US key."
+  },
+  {
+    "id": "centre-in-sentence", "rule": "R-GRD-22",
+    "question_type": "sentence_completion", "word_limit": {"max_words":2},
+    "accepted_answers": ["visitor centre"], "response": "visitor center",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A listed spelling can vary inside a phrase."
+  },
+  {
+    "id": "theatre-uk-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["theater"], "response": "theatre",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The listed alternate maps from US to UK."
+  },
+  {
+    "id": "programme-us-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["programme"], "response": "program",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The list includes program and programme."
+  },
+  {
+    "id": "colourful-us-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["colourful"], "response": "colorful",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "An explicitly listed inflection is accepted."
+  },
+  {
+    "id": "travelled-us-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["travelled"], "response": "traveled",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The listed single and doubled l spellings are equivalent."
+  },
+  {
+    "id": "counselor-uk-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["counselor"], "response": "counsellor",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The reverse doubled-l pair is accepted."
+  },
+  {
+    "id": "behaviour-us-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["behaviour"], "response": "behavior",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The listed spelling pair is bidirectional."
+  },
+  {
+    "id": "organisation-us-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["organisation"], "response": "organization",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The listed -isation spelling variant is accepted."
+  },
+  {
+    "id": "specialize-uk-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["specialize"], "response": "specialise",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The listed reverse -ize spelling variant is accepted."
+  },
+  {
+    "id": "aluminium-us-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["aluminium"], "response": "aluminum",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The listed metal name variant is accepted."
+  },
+  {
+    "id": "kilometre-us-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["kilometre"], "response": "kilometer",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Unambiguous unit compounds retain the US variant."
+  },
+  {
+    "id": "litre-us-response", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["litre"], "response": "liter",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The listed unit alternate is accepted."
+  },
+  {
+    "id": "mixed-dialect-phrases", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["grey theatre catalogue"], "response": "gray theater catalog",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Several listed token variants can match the same phrase."
+  },
+  {
+    "id": "partly-mixed-dialect", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["gray theatre catalogue"], "response": "grey theater catalogue",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Phrases accept mixed combinations of listed spellings."
+  },
+  {
+    "id": "us-maneuvered", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["manoeuvred"], "response": "maneuvered",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The correct US past tense earns a mark."
+  },
+  {
+    "id": "uk-manoeuvred", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["maneuvered"], "response": "manoeuvred",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The UK form also earns a mark against the US form."
+  },
+  {
+    "id": "maneuverd-is-a-typo", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["manoeuvred"], "response": "maneuverd",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "A missing e is a spelling error, not a listed variant."
+  },
+  {
+    "id": "plural-noun-versus-verb", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["analyses"], "response": "analyzes",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "The US verb is not an automatic alternative to the plural noun."
+  },
+  {
+    "id": "parking-meter-device", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["parking meter"], "response": "parking metre",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "The unit spelling is not accepted as a device name."
+  },
+  {
+    "id": "metre-unit-explicit", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["metre","meter"], "response": "meter",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A content author can explicitly allow the ambiguous unit spelling."
+  },
+  {
+    "id": "unlisted-vocabulary", "rule": "R-GRD-22",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["lift"], "response": "elevator",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Regional synonyms are not accepted by the spelling table."
+  },
+  {
+    "id": "hyphen-as-listed", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["part-time"], "response": "part-time",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A hyphenated answer matches its exact listed form."
+  },
+  {
+    "id": "spaces-as-listed", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["part time"], "response": "part time",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "An exact spaced form is accepted when it fits."
+  },
+  {
+    "id": "both-hyphen-forms-explicit", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["part-time","part time"], "response": "part time",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Both forms can be explicitly accepted."
+  },
+  {
+    "id": "space-instead-of-hyphen", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["part-time"], "response": "part time",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "One changed character earns a diagnostic and zero marks."
+  },
+  {
+    "id": "no-hyphen-unlisted", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["part-time"], "response": "parttime",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "Deleting an internal hyphen does not earn a mark."
+  },
+  {
+    "id": "hyphen-instead-of-space", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["part time"], "response": "part-time",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "Inserting a hyphen instead of a space also earns zero."
+  },
+  {
+    "id": "hyphen-vs-nonbreaking", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["check-in"], "response": "check‑in",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "Unicode non-breaking hyphen remains distinct from ASCII hyphen."
+  },
+  {
+    "id": "nonbreaking-hyphen-listed", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["check-in","check‑in"], "response": "check‑in",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The Unicode version can be explicitly listed."
+  },
+  {
+    "id": "compound-with-two-spaces", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["state-of-the-art"], "response": "state of-the art",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "Two changed boundaries stay within the long-word near-miss threshold."
+  },
+  {
+    "id": "compound-with-three-spaces", "rule": "R-GRD-23",
+    "question_type": "short_answer", "word_limit": {"max_words":4},
+    "accepted_answers": ["state-of-the-art"], "response": "state of the art",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Three changed boundaries exceed the diagnostic threshold."
+  },
+  {
+    "id": "missing-s", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["gloves"], "response": "glove",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "A missing s earns zero."
+  },
+  {
+    "id": "extra-s", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["colour"], "response": "colours",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "An extra s earns zero."
+  },
+  {
+    "id": "extra-es", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["box"], "response": "boxes",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "An es ending earns a plural diagnostic."
+  },
+  {
+    "id": "missing-es", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["boxes"], "response": "box",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "A missing es earns the same diagnostic."
+  },
+  {
+    "id": "listed-singular-and-plural", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Thursday","Thursdays"], "response": "thursdays",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The explicitly listed plural earns a mark."
+  },
+  {
+    "id": "listed-plural-and-singular", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["rooms","room"], "response": "ROOM",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The explicitly listed singular also earns a mark."
+  },
+  {
+    "id": "plural-shorter-than-near-miss", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["bus"], "response": "buses",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "Plural matching precedes the minimum near-miss length."
+  },
+  {
+    "id": "different-word-with-s", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["north"], "response": "souths",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A terminal s is insufficient when the bases also differ."
+  },
+  {
+    "id": "irregular-plural", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["child"], "response": "children",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "An irregular plural has no implicit equivalence."
+  },
+  {
+    "id": "irregular-plural-explicit", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["child","children"], "response": "children",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "An irregular plural can be listed explicitly."
+  },
+  {
+    "id": "plural-in-phrase", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["city bus"], "response": "city buses",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "Only one token acquires a plural ending."
+  },
+  {
+    "id": "two-plural-changes", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["box ticket"], "response": "boxes tickets",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Two changed tokens are outside the single plural diagnostic."
+  },
+  {
+    "id": "spelling-variant-with-extra-s", "rule": "R-GRD-24",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["color"], "response": "colours",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "A regional spelling variant does not make an unlisted plural correct."
+  },
+  {
+    "id": "pemberton-substitution", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["Pemberton"], "response": "Pemberten",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "One substitution receives only diagnostic credit."
+  },
+  {
+    "id": "nine-letters-two-edits", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["abcdefghi"], "response": "abxdefgxi",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "Two substitutions at the nine-character threshold."
+  },
+  {
+    "id": "eight-letters-two-edits", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["abcdefgh"], "response": "abxdefxh",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Two substitutions at length eight exceed the threshold."
+  },
+  {
+    "id": "glossary-two-edits", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["glossary"], "response": "glosery",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "The Rule Book shorter word has two differences."
+  },
+  {
+    "id": "accommodation-two-edits", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["accommodation"], "response": "accomodaton",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "The Rule Book long spelling example is within two edits."
+  },
+  {
+    "id": "four-letter-one-edit", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["park"], "response": "pork",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Four-character answers are below the threshold."
+  },
+  {
+    "id": "five-letter-one-edit", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["parks"], "response": "parts",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "One substitution is enough for a five-character near miss."
+  },
+  {
+    "id": "four-versus-five", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["park"], "response": "parks",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "An s ending wins before the short-length diagnostic check."
+  },
+  {
+    "id": "shorter-length-at-five", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["train"], "response": "tran",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "The shorter form has only four characters."
+  },
+  {
+    "id": "transposition-adjacent", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["colour"], "response": "coluor",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "An adjacent swap counts as one edit."
+  },
+  {
+    "id": "transposition-plus-insertion", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["abcdefgabc"], "response": "abcdefgca",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "A transposition with an insertion is within the unrestricted distance of two."
+  },
+  {
+    "id": "long-three-edits", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["abcdefghij"], "response": "xbcyefghiz",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Three substitutions exceed the long-word threshold."
+  },
+  {
+    "id": "six-letter-one-deletion", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["museum"], "response": "musem",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "One deletion keeps both forms at least five characters."
+  },
+  {
+    "id": "double-insertion-at-eight", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["notebook"], "response": "nootebooook",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Extra letters exceed the threshold for the shorter word."
+  },
+  {
+    "id": "shorter-length-at-nine", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["abcdefghi"], "response": "abcxefgi",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A deletion and substitution have a shorter length of eight."
+  },
+  {
+    "id": "distance-is-not-a-mark", "rule": "R-GRD-25",
+    "question_type": "short_answer", "word_limit": {"max_words":3},
+    "accepted_answers": ["entrance"], "response": "entrnace",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "A near-miss transposition never earns a mark."
+  },
+  {
+    "id": "apostrophe-missing", "rule": "R-GRD-26",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["children's"], "response": "childrens",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "A missing internal apostrophe is a spelling difference."
+  },
+  {
+    "id": "apostrophe-extra-short", "rule": "R-GRD-26",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["its"], "response": "it's",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "An extra apostrophe in a short word is outside the threshold."
+  },
+  {
+    "id": "apostrophe-exact", "rule": "R-GRD-26",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["St Ann's"], "response": "st ann's",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "An identical apostrophe is preserved during normalization."
+  },
+  {
+    "id": "curly-apostrophe-unlisted", "rule": "R-GRD-26",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["St Ann's"], "response": "St Ann’s",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "A curly apostrophe produces a near miss when only the straight form is listed."
+  },
+  {
+    "id": "curly-apostrophe-explicit", "rule": "R-GRD-26",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["St Ann's","St Ann’s"], "response": "St Ann’s",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The curly form earns a mark when explicitly accepted."
+  },
+  {
+    "id": "apostrophe-removed-long", "rule": "R-GRD-26",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["Kings' Road"], "response": "Kings Road",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "The missing apostrophe is significant even at a word boundary."
+  },
+  {
+    "id": "alternate-curly-key", "rule": "R-GRD-26",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["children’s"], "response": "children's",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "A straight apostrophe against a curly key also differs."
+  },
+  {
+    "id": "apostrophe-extra-long", "rule": "R-GRD-26",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["visitors"], "response": "visitor's",
+    "expected_reason": "spelling_near_miss", "expected_correct": false,
+    "note": "An extra internal apostrophe yields feedback only."
+  },
+  {
+    "id": "apostrophe-outer", "rule": "R-GRD-26",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["market"], "response": "'market'",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Straight single quotes are outside the removable punctuation set."
+  },
+  {
+    "id": "blank-before-match", "rule": "R-GRD-27",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["bus stop"], "response": " . ? ! ",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "Blank runs before accepted-answer matching."
+  },
+  {
+    "id": "limit-before-plural", "rule": "R-GRD-27",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["garden gloves"], "response": "garden glove",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "Word limit wins over plural feedback."
+  },
+  {
+    "id": "plural-before-near-miss", "rule": "R-GRD-27",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["gloves"], "response": "glove",
+    "expected_reason": "plural_mismatch", "expected_correct": false,
+    "note": "Plural wins over a one-letter deletion."
+  },
+  {
+    "id": "listed-plural-before-plural", "rule": "R-GRD-27",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["glove","gloves"], "response": "gloves",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Accepted set wins over the plural relation."
+  },
+  {
+    "id": "listed-hyphen-before-near-miss", "rule": "R-GRD-27",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["part-time","part time"], "response": "part time",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Accepted set wins over a near miss of another key."
+  },
+  {
+    "id": "invalid-form-becomes-wrong", "rule": "R-GRD-27",
+    "question_type": "short_answer", "word_limit": {"max_words":2},
+    "accepted_answers": ["child"], "response": "children",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A response outside all prior checks is wrong."
+  },
+  {
+    "id": "word-limit-before-number", "rule": "R-GRD-27",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["100"], "response": "one hundred",
+    "expected_reason": "exceeds_word_limit", "expected_correct": false,
+    "note": "Word limit wins before automatic number expansion."
+  },
+  {
+    "id": "exact-casefold-before-distance", "rule": "R-GRD-27",
+    "question_type": "short_answer", "word_limit": {"max_words":1},
+    "accepted_answers": ["Museum"], "response": "MUSEUM",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Normalized equality wins before distance is examined."
+  },
+  {
+    "id": "single-lowercase", "rule": "R-GRD-30",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["B"], "response": "b",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The option key is uppercased."
+  },
+  {
+    "id": "single-wrong-valid-option", "rule": "R-GRD-30",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["B"], "response": "A",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A valid distractor is wrong."
+  },
+  {
+    "id": "single-unknown-option", "rule": "R-GRD-30",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["C"], "response": "F",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "An option absent from the group is invalid.",
+    "options": ["A","B","C","D","E"]
+  },
+  {
+    "id": "single-option-text", "rule": "R-GRD-30",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["B"], "response": "Option B",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "The option text is outside the configured keys."
+  },
+  {
+    "id": "single-two-letters", "rule": "R-GRD-30",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["B"], "response": "BD",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "A single-choice slot takes one configured key."
+  },
+  {
+    "id": "single-whitespace-with-letter", "rule": "R-GRD-30",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["B"], "response": " b ",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "Choice grading uppercases keys and leaves nonblank surrounding spaces significant."
+  },
+  {
+    "id": "single-non-latin-option", "rule": "R-GRD-30",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["B"], "response": "Β",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "Greek Beta is outside the configured Latin option keys."
+  },
+  {
+    "id": "map-option-correct", "rule": "R-GRD-30",
+    "question_type": "map_labelling", "word_limit": null,
+    "accepted_answers": ["C"], "response": "c",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Map labelling grades an option key."
+  },
+  {
+    "id": "map-option-absent", "rule": "R-GRD-30",
+    "question_type": "map_labelling", "word_limit": null,
+    "accepted_answers": ["C"], "response": "E",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "An unlisted map label is invalid."
+  },
+  {
+    "id": "plan-option-wrong", "rule": "R-GRD-30",
+    "question_type": "plan_labelling", "word_limit": null,
+    "accepted_answers": ["D"], "response": "a",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A valid plan distractor earns zero."
+  },
+  {
+    "id": "plan-option-correct", "rule": "R-GRD-30",
+    "question_type": "plan_labelling", "word_limit": null,
+    "accepted_answers": ["D"], "response": "d",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Lowercase keys work for plan labels."
+  },
+  {
+    "id": "diagram-option-correct", "rule": "R-GRD-30",
+    "question_type": "diagram_labelling", "word_limit": null,
+    "accepted_answers": ["A"], "response": "a",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Lowercase keys work for diagram labels."
+  },
+  {
+    "id": "diagram-option-absent", "rule": "R-GRD-30",
+    "question_type": "diagram_labelling", "word_limit": null,
+    "accepted_answers": ["A"], "response": "Z",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "An unknown diagram label is invalid."
+  },
+  {
+    "id": "diagram-label-blank", "rule": "R-GRD-30",
+    "question_type": "diagram_labelling", "word_limit": null,
+    "accepted_answers": ["A"], "response": "",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "An unfilled diagram label is blank."
+  },
+  {
+    "id": "multi-key-order", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["B","D"], "response": ["B","D"],
+    "expected_reason": ["correct","correct"], "expected_correct": [true,true],
+    "note": "Both distinct correct letters earn one mark each."
+  },
+  {
+    "id": "multi-key-order-swapped", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["B","D"], "response": ["D","B"],
+    "expected_reason": ["correct","correct"], "expected_correct": [true,true],
+    "note": "Swapping slots preserves the two marks."
+  },
+  {
+    "id": "multi-one-valid-distractor", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["B","D"], "response": ["B","C"],
+    "expected_reason": ["correct","wrong"], "expected_correct": [true,false],
+    "note": "One correct option and one distractor earn one mark."
+  },
+  {
+    "id": "multi-duplicate-letter", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["A","D"], "response": ["A","A"],
+    "expected_reason": ["correct","wrong"], "expected_correct": [true,false],
+    "note": "Two copies of a correct A earn one mark."
+  },
+  {
+    "id": "multi-duplicate-mixed-case", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["B","D"], "response": ["d","D"],
+    "expected_reason": ["correct","wrong"], "expected_correct": [true,false],
+    "note": "Case normalization occurs before deduplication."
+  },
+  {
+    "id": "multi-wrong-repeat", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["A","D"], "response": ["C","C"],
+    "expected_reason": ["wrong","wrong"], "expected_correct": [false,false],
+    "note": "Repeating a distractor earns zero."
+  },
+  {
+    "id": "multi-blank-and-correct", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["B","D"], "response": [null,"B"],
+    "expected_reason": ["blank","correct"], "expected_correct": [false,true],
+    "note": "An unanswered slot does not block a correct selection in another slot."
+  },
+  {
+    "id": "multi-invalid-and-correct", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["B","D"], "response": ["Z","B"],
+    "expected_reason": ["invalid_option","correct"], "expected_correct": [false,true],
+    "note": "An invalid selection does not block a correct one."
+  },
+  {
+    "id": "multi-empty-and-invalid", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["B","D"], "response": ["","?"],
+    "expected_reason": ["blank","invalid_option"], "expected_correct": [false,false],
+    "note": "Empty and invalid slots have different diagnostics."
+  },
+  {
+    "id": "multi-three-slots", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["A","C","D"], "response": ["D","a","D"],
+    "expected_reason": ["correct","correct","wrong"], "expected_correct": [true,true,false],
+    "note": "In three slots two distinct correct choices earn two marks."
+  },
+  {
+    "id": "multi-three-distinct", "rule": "R-GRD-31",
+    "question_type": "mcq_multi", "word_limit": null,
+    "accepted_answers": ["A","C","D"], "response": ["D","A","C"],
+    "expected_reason": ["correct","correct","correct"], "expected_correct": [true,true,true],
+    "note": "All three distinct selected letters can earn a mark."
+  },
+  {
+    "id": "matching-two-different", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["C","A"], "response": ["C","A"],
+    "expected_reason": ["correct","correct"], "expected_correct": [true,true],
+    "note": "Two correctly matched distinct options earn two marks.",
+    "question_numbers": [17,18]
+  },
+  {
+    "id": "matching-duplicate-c", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["C","A"], "response": ["C","C"],
+    "expected_reason": ["correct","wrong"], "expected_correct": [true,false],
+    "note": "The repeated C earns credit only in the first slot.",
+    "question_numbers": [17,18]
+  },
+  {
+    "id": "matching-first-wrong-consumes", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["C","A"], "response": ["A","A"],
+    "expected_reason": ["wrong","wrong"], "expected_correct": [false,false],
+    "note": "The earlier wrong selection consumes A before the later correct one.",
+    "question_numbers": [17,18]
+  },
+  {
+    "id": "matching-reuse-allows-later", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["C","A"], "response": ["A","A"],
+    "expected_reason": ["wrong","correct"], "expected_correct": [false,true],
+    "note": "With reuse enabled the later correct selection is independent.",
+    "question_numbers": [17,18],
+    "allow_reuse": true
+  },
+  {
+    "id": "matching-number-over-input-order", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["A","A"], "response": ["A","a"],
+    "expected_reason": ["wrong","correct"], "expected_correct": [false,true],
+    "note": "The lowest question number wins even at the second input position.",
+    "question_numbers": [18,17]
+  },
+  {
+    "id": "matching-both-correct-reuse-enabled", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["A","A"], "response": ["A","A"],
+    "expected_reason": ["correct","correct"], "expected_correct": [true,true],
+    "note": "With reuse enabled both correct uses earn a mark.",
+    "allow_reuse": true
+  },
+  {
+    "id": "matching-both-correct-restricted", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["A","A"], "response": ["A","A"],
+    "expected_reason": ["correct","wrong"], "expected_correct": [true,false],
+    "note": "With reuse restricted only the first correct use earns a mark."
+  },
+  {
+    "id": "matching-blank-before-valid", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["A","A"], "response": [null,"A"],
+    "expected_reason": ["blank","correct"], "expected_correct": [false,true],
+    "note": "A blank slot consumes no option."
+  },
+  {
+    "id": "matching-invalid-before-valid", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["A","A"], "response": ["Z","A"],
+    "expected_reason": ["invalid_option","correct"], "expected_correct": [false,true],
+    "note": "An invalid slot consumes no option."
+  },
+  {
+    "id": "matching-reservation-is-per-key", "rule": "R-GRD-32",
+    "question_type": "matching", "word_limit": null,
+    "accepted_answers": ["C","A","C"], "response": ["C","A","c"],
+    "expected_reason": ["correct","correct","wrong"], "expected_correct": [true,true,false],
+    "note": "Consuming C leaves A available."
+  },
+  {
+    "id": "full-attempt-estimated-seven", "rule": "R-GRD-40",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","B","B","B","B","B","B","B","B","B"],
+    "expected_reason": ["correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","wrong","wrong","wrong","wrong","wrong","wrong","wrong","wrong","wrong"], "expected_correct": [true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,false,false,false,false,false,false,false,false],
+    "note": "Thirty-one marks from 40 questions fall in the estimated Band 7 range.",
+    "score": {
+      "sections": [1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4],
+      "raw_score": 31,
+      "band_estimate": 7,
+      "label": "Estimated",
+      "section_scores": {"1":10,"2":10,"3":10,"4":1},
+      "type_counts": {"mcq_single":[40,31]}
+    }
+  },
+  {
+    "id": "full-attempt-below-band-four", "rule": "R-GRD-40",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","A","A","A","A","A","A","A","A",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+    "expected_reason": ["correct","correct","correct","correct","correct","correct","correct","correct","correct","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank"], "expected_correct": [true,true,true,true,true,true,true,true,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false],
+    "note": "Nine marks on a full attempt use the below-Band-4 label.",
+    "score": {
+      "sections": [1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4],
+      "raw_score": 9,
+      "band_estimate": null,
+      "label": "Below Band 4 (no estimate)",
+      "section_scores": {"1":9,"2":0,"3":0,"4":0},
+      "type_counts": {"mcq_single":[40,9]}
+    }
+  },
+  {
+    "id": "partial-section-seven-of-ten", "rule": "R-GRD-40",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","A","A","A","A","A","A","B",null,null],
+    "expected_reason": ["correct","correct","correct","correct","correct","correct","correct","wrong","blank","blank"], "expected_correct": [true,true,true,true,true,true,true,false,false,false],
+    "note": "The Rule Book 7/10 example has no estimated band.",
+    "score": {
+      "sections": [2,2,2,2,2,2,2,2,2,2],
+      "raw_score": 7,
+      "band_estimate": null,
+      "label": "Partial attempt: raw score only",
+      "section_scores": {"2":7},
+      "type_counts": {"mcq_single":[10,7]}
+    }
+  },
+  {
+    "id": "full-attempt-first-eligible-band", "rule": "R-GRD-40",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","A","A","A","A","A","A","A","A","A","A",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+    "expected_reason": ["correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank","blank"], "expected_correct": [true,true,true,true,true,true,true,true,true,true,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false],
+    "note": "Eleven marks is the first score with estimated Band 4.",
+    "score": {
+      "sections": [1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4],
+      "raw_score": 11,
+      "band_estimate": 4,
+      "label": "Estimated",
+      "section_scores": {"1":10,"2":1,"3":0,"4":0},
+      "type_counts": {"mcq_single":[40,11]}
+    }
+  },
+  {
+    "id": "full-attempt-thirty-nine", "rule": "R-GRD-40",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A","A",null],
+    "expected_reason": ["correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","correct","blank"], "expected_correct": [true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false],
+    "note": "Thirty-nine marks falls in estimated Band 9.",
+    "score": {
+      "sections": [1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4],
+      "raw_score": 39,
+      "band_estimate": 9,
+      "label": "Estimated",
+      "section_scores": {"1":10,"2":10,"3":10,"4":9},
+      "type_counts": {"mcq_single":[40,39]}
+    }
+  },
+  {
+    "id": "eight-marks-in-section-one", "rule": "R-GRD-41",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","A","A","A","A","A","A","A","B",null,"B"],
+    "expected_reason": ["correct","correct","correct","correct","correct","correct","correct","correct","wrong","blank","wrong"], "expected_correct": [true,true,true,true,true,true,true,true,false,false,false],
+    "note": "Section 1 retains eight marks while Section 2 has zero.",
+    "score": {
+      "sections": [1,1,1,1,1,1,1,1,1,1,2],
+      "raw_score": 8,
+      "band_estimate": null,
+      "label": "Partial attempt: raw score only",
+      "section_scores": {"1":8,"2":0},
+      "type_counts": {"mcq_single":[11,8]}
+    }
+  },
+  {
+    "id": "mcq-single-three-of-five", "rule": "R-GRD-41",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","A","B","B","A"],
+    "expected_reason": ["correct","correct","wrong","wrong","correct"], "expected_correct": [true,true,false,false,true],
+    "note": "Three correct MCQ single responses out of five represent 60 percent accuracy.",
+    "score": {
+      "sections": [1,1,1,1,1],
+      "raw_score": 3,
+      "band_estimate": null,
+      "label": "Partial attempt: raw score only",
+      "section_scores": {"1":3},
+      "type_counts": {"mcq_single":[5,3]}
+    }
+  },
+  {
+    "id": "distinct-types-in-same-section", "rule": "R-GRD-41",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","B","A",null],
+    "expected_reason": ["correct","wrong","correct","blank"], "expected_correct": [true,false,true,false],
+    "note": "Marks and totals are grouped independently by question type.",
+    "score": {
+      "sections": [2,2,2,2],
+      "question_types": ["mcq_single","mcq_single","map_labelling","map_labelling"],
+      "raw_score": 2,
+      "band_estimate": null,
+      "label": "Partial attempt: raw score only",
+      "section_scores": {"2":2},
+      "type_counts": {"mcq_single":[2,1],"map_labelling":[2,1]}
+    }
+  },
+  {
+    "id": "type-across-two-sections", "rule": "R-GRD-41",
+    "question_type": "mcq_single", "word_limit": null,
+    "accepted_answers": ["A"], "response": ["A","B","A","A","B"],
+    "expected_reason": ["correct","wrong","correct","correct","wrong"], "expected_correct": [true,false,true,true,false],
+    "note": "The same type is aggregated across sections while each section gets its own raw score.",
+    "score": {
+      "sections": [1,1,3,3,3],
+      "question_types": ["mcq_single","diagram_labelling","mcq_single","diagram_labelling","mcq_single"],
+      "raw_score": 3,
+      "band_estimate": null,
+      "label": "Partial attempt: raw score only",
+      "section_scores": {"1":1,"3":2},
+      "type_counts": {"mcq_single":[3,2],"diagram_labelling":[2,1]}
+    }
+  }
+]
