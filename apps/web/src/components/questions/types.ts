@@ -4,7 +4,7 @@ export type QuestionGroup = components["schemas"]["GroupPublic"];
 export type Question = components["schemas"]["QuestionPublic"];
 export type QuestionType = components["schemas"]["QuestionType"];
 
-export type TextAnswer = { text: string };
+export type TextAnswer = components["schemas"]["TextAnswer"];
 
 export type QuestionRendererProps = {
   group: QuestionGroup;
@@ -30,8 +30,10 @@ export type CompletionQuestionType = (typeof completionQuestionTypes)[number];
 
 export function wordLimitInstruction(wordLimit: QuestionGroup["word_limit"]) {
   if (!wordLimit) return null;
-  const words = wordLimit.max_words === 1 ? "ONE WORD" : wordLimit.max_words === 2 ? "TWO WORDS" : `${wordLimit.max_words} WORDS`;
-  return `NO MORE THAN ${words}${wordLimit.allow_number ? " AND/OR A NUMBER" : ""}`;
+  const numberWords = ["ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN"];
+  const count = numberWords[wordLimit.max_words] ?? String(wordLimit.max_words);
+  if (wordLimit.max_words === 1) return `ONE WORD ${wordLimit.allow_number ? "AND/OR A NUMBER" : "ONLY"}`;
+  return `NO MORE THAN ${count} WORDS${wordLimit.allow_number ? " AND/OR A NUMBER" : ""}`;
 }
 
 export function textAnswer(text: string): TextAnswer {

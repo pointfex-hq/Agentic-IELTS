@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { CompletionInput } from "../../completion/text-input";
 import { QuestionRenderer, questionRendererRegistry } from "../../registry";
 import { textAnswer, trimmedTextAnswer, wordLimitInstruction, type QuestionGroup, type QuestionRendererProps } from "../../types";
 
@@ -47,8 +48,19 @@ describe("completion renderer registry", () => {
   });
 
   it("shows the contract-derived word-limit instruction", () => {
-    expect(wordLimitInstruction({ max_words: 1, allow_number: true })).toBe("NO MORE THAN ONE WORD AND/OR A NUMBER");
+    expect(wordLimitInstruction({ max_words: 1, allow_number: false })).toBe("ONE WORD ONLY");
+    expect(wordLimitInstruction({ max_words: 1, allow_number: true })).toBe("ONE WORD AND/OR A NUMBER");
     expect(wordLimitInstruction({ max_words: 2, allow_number: false })).toBe("NO MORE THAN TWO WORDS");
+    expect(wordLimitInstruction({ max_words: 3, allow_number: true })).toBe("NO MORE THAN THREE WORDS AND/OR A NUMBER");
+  });
+
+  it("emits text answers while typing and trims them on blur", () => {
+    const props = propsFor(loadFixture("valid_flow_chart_completion.json"));
+    const input = CompletionInput(props).props.children[2] as React.ReactElement<{ onChange: (event: { target: { value: string } }) => void; onBlur: (event: { target: { value: string } }) => void }>;
+    input.props.onChange({ target: { value: "  pulp  " } });
+    input.props.onBlur({ target: { value: "  pulp  " } });
+    expect(props.onChange).toHaveBeenNthCalledWith(1, { text: "  pulp  " });
+    expect(props.onChange).toHaveBeenNthCalledWith(2, { text: "pulp" });
   });
 
   it("keeps an unknown template placeholder visible without crashing", () => {
@@ -61,5 +73,23 @@ describe("completion renderer registry", () => {
     const group = loadFixture("valid_note_completion.json");
     const unsupported = { ...group.questions[0], type: "mcq_single" as const };
     expect(renderToStaticMarkup(<QuestionRenderer {...{ ...propsFor(group), question: unsupported }} />)).toContain("Unsupported question type: mcq_single");
+  });
+
+  it("keeps title and inline input when a table template has surrounding text", () => {
+    const group = loadFixture("valid_table_completion.json");
+    const tableWithoutFirstQuestion = group.template?.replace(`{{Q:${group.questions[0].id}}}`, "pilates");
+    const modified = { ...group, template: `**Sports centre timetable**\n${tableWithoutFirstQuestion}\nMore details: {{Q:${group.questions[0].id}}}` };
+    const markup = renderToStaticMarkup(<QuestionRenderer {...propsFor(modified)} />);
+    expect(markup).toContain("Sports centre timetable");
+    expect(markup).toContain("<table");
+    expect(markup).toContain("More details:");
+    expect(markup).toContain(`answer-${group.questions[0].id}`);
+  });
+
+  it("renders flow-chart boxes and arrows", () => {
+    const markup = renderToStaticMarkup(<QuestionRenderer {...propsFor(loadFixture("valid_flow_chart_completion.json"))} />);
+    expect(markup).toContain('aria-label="Flow chart"');
+    expect(markup).toContain("↓");
+    expect(markup).toContain("Collection and sorting");
   });
 });
