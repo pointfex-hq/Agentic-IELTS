@@ -11,4 +11,6 @@ export const handlers = [
   http.get(`${proxy}/me/progress`, () => HttpResponse.json(progressFixture)),
   http.post(`${proxy}/auth/login`, () => HttpResponse.json({})),
   http.post(`${proxy}/auth/register`, () => HttpResponse.json(userFixture)),
+  // No stored session in mock mode: /login shows its form.
+  http.post(`${proxy}/auth/refresh`, () => HttpResponse.json({ error: { code: "not_authenticated", message: "Sign in to continue." } }, { status: 401 })),
 ];
