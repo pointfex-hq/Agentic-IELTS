@@ -32,13 +32,13 @@ function isCompletionType(type: QuestionType): type is CompletionQuestionType {
 }
 
 export function QuestionRenderer(props: QuestionRendererProps | ChoiceRendererProps) {
-  const type = props.question.type;
-  if (props.group.type === type) {
-    if (isCompletionType(type)) {
-      if (!("answers" in props)) return createElement(questionRendererRegistry[type], props);
-    } else if ("answers" in props && Object.hasOwn(questionRendererRegistry, type)) {
+  const type = "question" in props ? props.question.type : props.group.type;
+  if ("question" in props) {
+    if (props.group.type === type && isCompletionType(type)) {
       return createElement(questionRendererRegistry[type], props);
     }
+  } else if (!isCompletionType(type) && Object.hasOwn(questionRendererRegistry, type)) {
+    return createElement(questionRendererRegistry[type], props);
   }
   return createElement("p", { role: "alert", className: "rounded border border-line p-3 text-ink" }, "Unsupported question type: " + type);
 }

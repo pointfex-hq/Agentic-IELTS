@@ -11,7 +11,7 @@ export function ChoiceSelectionGroup(props: ChoiceRendererProps) {
   if (markUsed) {
     for (const { id } of group.questions) {
       const key = slotChoice(props, id);
-      if (key === undefined) continue;
+      if (key === "") continue;
       const questions = usedBy.get(key) ?? new Set<string>();
       questions.add(id);
       usedBy.set(key, questions);
@@ -44,15 +44,10 @@ export function ChoiceSelectionGroup(props: ChoiceRendererProps) {
               </label>
               <select
                 id={id}
-                value={slotChoice(props, question.id) ?? ""}
+                value={slotChoice(props, question.id)}
                 disabled={disabled}
                 className="min-h-11 min-w-0 w-full rounded-md border border-line bg-surface px-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-65"
-                onChange={(event) => {
-                  if (disabled) return;
-                  const key = event.currentTarget.value;
-                  if (key === "") props.onChange(undefined, question.id);
-                  else selectChoice(props, question.id, key);
-                }}
+                onChange={(event) => selectChoice(props, question.id, event.currentTarget.value)}
               >
                 <option value="">Choose a letter</option>
                 {options.map(({ key, text }) => {

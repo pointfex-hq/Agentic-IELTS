@@ -1,5 +1,7 @@
 "use client";
 
+import type { Question } from "../types";
+
 import { selectChoice, selectedChoices, selectionLimit, slotChoice, toggleChoice } from "./selection";
 import type { ChoiceOption, ChoiceRendererProps } from "./types";
 
@@ -31,35 +33,40 @@ function OptionInput({
   );
 }
 
-function stem(props: ChoiceRendererProps) {
-  const value = props.question.prompt.stem;
+function stem(question: Question | undefined) {
+  const value = question?.prompt.stem;
   return typeof value === "string" && value.trim() ? value : "Choose an answer";
 }
 
 export function SingleChoice(props: ChoiceRendererProps) {
-  const { group, question, disabled } = props;
+  const { group, disabled } = props;
+  const instructionId = "instructions-" + group.id;
   return (
-    <fieldset disabled={disabled} className="min-w-0 space-y-3">
-      <legend className="font-semibold text-ink">
-        {question.number === null ? null : "Question " + question.number + ": "}{stem(props)}
-      </legend>
-      <p className="text-sm text-muted">{group.instructions}</p>
-      <div className="space-y-2">
-        {(group.options ?? []).map((option) => (
-          <OptionInput
-            key={option.key}
-            option={option}
-            type="radio"
-            name={"choice-" + question.id}
-            checked={slotChoice(props, question.id) === option.key}
-            disabled={disabled}
-            onChange={(checked) => {
-              if (checked) selectChoice(props, question.id, option.key);
-            }}
-          />
-        ))}
-      </div>
-    </fieldset>
+    <div className="space-y-4">
+      <p id={instructionId} className="text-sm text-muted">{group.instructions}</p>
+      {group.questions.map((question) => (
+        <fieldset key={question.id} disabled={disabled} aria-describedby={instructionId} className="min-w-0 space-y-3">
+          <legend className="font-semibold text-ink">
+            {question.number === null ? null : "Question " + question.number + ": "}{stem(question)}
+          </legend>
+          <div className="space-y-2">
+            {(group.options ?? []).map((option) => (
+              <OptionInput
+                key={option.key}
+                option={option}
+                type="radio"
+                name={"choice-" + question.id}
+                checked={slotChoice(props, question.id) === option.key}
+                disabled={disabled}
+                onChange={(checked) => {
+                  if (checked) selectChoice(props, question.id, option.key);
+                }}
+              />
+            ))}
+          </div>
+        </fieldset>
+      ))}
+    </div>
   );
 }
 
@@ -70,7 +77,7 @@ export function MultiChoice(props: ChoiceRendererProps) {
   const instructionId = "instructions-" + group.id;
   return (
     <fieldset disabled={disabled} aria-describedby={instructionId} className="min-w-0 space-y-3">
-      <legend className="font-semibold text-ink">{stem(props)}</legend>
+      <legend className="font-semibold text-ink">{stem(group.questions[0])}</legend>
       <div id={instructionId} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted">
         <p>{group.instructions}</p>
         <p role="status" className="tabular-nums">{selected.size} / {limit} selected</p>
