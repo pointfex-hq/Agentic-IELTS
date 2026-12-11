@@ -4,19 +4,15 @@ These fixtures record expected marks and reason codes for the conventions in
 [the grading Rule Book](../../../../docs/rulebook/grading.md) and
 [MASTER_CONTEXT §8](../../../../docs/MASTER_CONTEXT.md#8-grading-and-scoring-specification).
 The runner creates the shared question models and calls the production grader.
-Scoring cases also pass the resulting marks to the production score summary.
+The API score tests reuse the same fixtures and send the resulting grades to
+the production score summary.
 
-From the repository root, run `uv run pytest libs/core/tests/golden -q`.
-The normal `make test` and CI pytest runs discover the suite.
+From the repository root, run `uv run pytest libs/core/tests/golden -q` for
+the core suite or `uv run pytest apps/api/tests/test_golden_scoring.py -q` for
+the API score checks. The normal `make test` and CI pytest runs discover both.
 
-On Windows with the local `build/windows-tools` setup, use the same libpq settings
-as the full check if Windows Application Control blocks the psycopg binary wheel.
-
-```powershell
-$env:Path = "$(Resolve-Path '.\build\windows-tools\postgres\pgsql\bin');$env:Path"
-$env:PSYCOPG_IMPL = 'python'
-.\.venv\Scripts\python.exe -m pytest libs/core/tests/golden -q
-```
+The core suite runs independently of the API. On Windows, the full
+`build/windows-tools/ielts-dev.ps1 check` configures libpq for the API suite.
 
 ## Add a case
 

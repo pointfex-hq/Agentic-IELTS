@@ -8,11 +8,9 @@ from uuid import UUID
 import pytest
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
-# Pytest adds apps/api to sys.path. The core mypy target does not.
-from app.services.scoring import ScoredSlot, summarize  # type: ignore[import-not-found]
 from listening_core.grading import grade_attempt
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
-from listening_core.schemas.grading import GradeResult, ReasonCode
+from listening_core.schemas.grading import ReasonCode
 from listening_core.schemas.question_bank import (
     LABELLING_TYPES,
     Evidence,
@@ -65,7 +63,7 @@ class Case(BaseModel):
 
 
 # JSON is valid YAML 1.2. This format keeps the fixture dependency-free.
-_CASES = TypeAdapter(list[Case]).validate_json(
+GOLDEN_CASES = TypeAdapter(list[Case]).validate_json(
     Path(__file__).with_name("grading_cases.yaml").read_bytes()
 )
 
@@ -109,9 +107,9 @@ def _make_group(case: Case, kind: QuestionType, numbers: list[int]) -> QuestionG
     )
 
 
-def _build_attempt(
-    case: Case, responses: list[Response]
-) -> tuple[list[QuestionGroup], dict[UUID, Answer]]:
+def build_attempt(case: Case) -> tuple[list[QuestionGroup], dict[UUID, Answer]]:
+    """Build shared attempt input from a golden case."""
+    responses = _values(case.response)
     if case.score is None:
         numbers = case.question_numbers or list(range(1, len(responses) + 1))
         groups = [_make_group(case, case.question_type, numbers)]
@@ -131,22 +129,9 @@ def _build_attempt(
     return groups, answers
 
 
-def _assert_score(
-    expected: ScoreExpectation, groups: list[QuestionGroup], grades: list[GradeResult]
-) -> None:
-    questions = (question for group in groups for question in group.questions)
-    scores = summarize(
-        [
-            ScoredSlot(grade.question_id, section, question.type, grade.is_correct)
-            for question, section, grade in zip(questions, expected.sections, grades, strict=True)
-        ]
-    )
-    assert scores == expected.model_dump(exclude={"sections", "question_types"})
-
-
-@pytest.mark.parametrize("case", _CASES, ids=lambda case: case.label)
+@pytest.mark.parametrize("case", GOLDEN_CASES, ids=lambda case: case.label)
 def test_golden_grading(case: Case) -> None:
-    groups, answers = _build_attempt(case, _values(case.response))
+    groups, answers = build_attempt(case)
     grades = grade_attempt(groups, answers)
     expected_ids = [question.id for group in groups for question in group.questions]
     assert [grade.question_id for grade in grades] == expected_ids, case.note
@@ -155,20 +140,25 @@ def test_golden_grading(case: Case) -> None:
 
     if case.rule == "R-GRD-03":
         assert grade_attempt(groups, answers) == grades, case.note
-    if case.score is not None:
-        _assert_score(case.score, groups, grades)
 
 
 def test_golden_cases_cover_every_grading_rule() -> None:
     rules = set(re.findall(r"(?m)^- \*\*(R-GRD-\d+)\*\*", _RULEBOOK.read_text(encoding="utf-8")))
     assert rules, "No grading rule definitions found in the Rule Book."
 
-    counts = Counter(case.rule for case in _CASES)
-    ids = Counter(case.id for case in _CASES)
+    counts = Counter(case.rule for case in GOLDEN_CASES)
+    ids = Counter(case.id for case in GOLDEN_CASES)
     duplicates = sorted(case_id for case_id, count in ids.items() if count > 1)
     assert not duplicates, f"Duplicate golden case IDs: {duplicates}"
-    assert len(_CASES) >= 200
+    assert len(GOLDEN_CASES) >= 200
     unknown = sorted(counts.keys() - rules)
     assert not unknown, f"Unknown grading rules: {unknown}"
     insufficient = {rule: counts[rule] for rule in sorted(rules) if counts[rule] < 3}
     assert not insufficient, f"Each Rule Book rule needs at least three cases: {insufficient}"
+
+    missing_scores = [
+        case.id
+        for case in GOLDEN_CASES
+        if case.rule in {"R-GRD-40", "R-GRD-41"} and case.score is None
+    ]
+    assert not missing_scores, f"Score rules need expected summaries: {missing_scores}"
