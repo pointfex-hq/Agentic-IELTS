@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 const context = (path: string[]) => ({ params: Promise.resolve({ path }) }) as RouteContext<"/api/proxy/[...path]">;
 
@@ -44,5 +44,21 @@ describe("API proxy", () => {
     vi.stubGlobal("fetch", fetchMock);
     await POST(new NextRequest("http://web.test/api/proxy/api/v1/auth/refresh", { method: "POST", headers: { cookie: "refresh_token=refresh; agentic_ielts_access=old" } }), context(["api", "v1", "auth", "refresh"]));
     expect(new Headers(fetchMock.mock.calls[0][1].headers).get("cookie")).toBe("refresh_token=refresh");
+  });
+
+  it("forwards range requests for audio and passes the partial response back", async () => {
+    const partial = new Response("ID3", { status: 206, headers: { "content-range": "bytes 0-2/100", "accept-ranges": "bytes", "content-type": "audio/mpeg" } });
+    const fetchMock = vi.fn().mockResolvedValue(partial);
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await GET(
+      new NextRequest("http://web.test/api/proxy/api/v1/audio/files/tests/a.mp3?expires=1&sig=abc", { headers: { range: "bytes=0-2", "if-range": "\"v1\"" } }),
+      context(["api", "v1", "audio", "files", "tests", "a.mp3"]),
+    );
+    const [target, init] = fetchMock.mock.calls[0];
+    expect(String(target)).toBe("http://localhost:8000/api/v1/audio/files/tests/a.mp3?expires=1&sig=abc");
+    expect(new Headers(init.headers).get("range")).toBe("bytes=0-2");
+    expect(new Headers(init.headers).get("if-range")).toBe("\"v1\"");
+    expect(response.status).toBe(206);
+    expect(response.headers.get("content-range")).toBe("bytes 0-2/100");
   });
 });

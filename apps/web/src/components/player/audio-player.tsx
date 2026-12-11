@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { browserUrl } from "@/lib/api/client";
+
 export type AudioMode = "exam" | "practice";
 export type SignedAudio = { url: string; expires_at: string };
 export type AudioPlayerProps = {
@@ -125,7 +127,7 @@ export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, start
       if (forceRefetch || !signedRef.current) {
         setStatus("Loading audio");
         signedRef.current = await fetchUrl();
-        audio.src = signedRef.current.url;
+        audio.src = browserUrl(signedRef.current.url);
       }
       await playSignedAudio(audio, resumeAt);
     } catch (error) {
