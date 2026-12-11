@@ -4,7 +4,7 @@ COPY apps/web/package.json apps/web/pnpm-lock.yaml apps/web/pnpm-workspace.yaml 
 RUN npm install -g pnpm@11.20.0 && pnpm install --frozen-lockfile
 COPY apps/web/src src
 COPY apps/web/public public
-COPY apps/web/next.config.ts apps/web/tsconfig.json ./
+COPY apps/web/next.config.ts apps/web/tsconfig.json apps/web/tailwind.config.ts ./
 RUN pnpm build && pnpm prune --prod
 
 FROM node:22-bookworm-slim
