@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { wordLimitInstruction, type QuestionRendererProps } from "../types";
-import { CompletionInput, QuestionBadge } from "./text-input";
+import { questionRangeLabel, type QuestionRendererProps } from "../types";
+import { GroupInstructions } from "./group-instructions";
+import { CompletionInput } from "./text-input";
 
 const placeholder = /{{Q:([^}]+)}}/g;
 
@@ -22,16 +23,19 @@ function inlineContent(text: string, props: QuestionRendererProps): ReactNode[] 
     const placeholderQuestion = questionForId(props.group, match[1]);
     if (!placeholderQuestion) {
       parts.push(<span key={`missing-${match.index}`} className="rounded bg-red-100 px-1 text-red-800" role="alert">Missing question</span>);
-    } else if (placeholderQuestion.id === props.question.id) {
-      parts.push(<CompletionInput key={placeholderQuestion.id} {...props} />);
     } else {
-      const label = typeof placeholderQuestion.prompt.label === "string" ? placeholderQuestion.prompt.label : "answer";
-      parts.push(<span key={placeholderQuestion.id} className="inline-flex items-center gap-1"><QuestionBadge number={placeholderQuestion.number} /><span className="text-muted">{label}</span></span>);
+      parts.push(<CompletionInput key={placeholderQuestion.id} question={placeholderQuestion} answers={props.answers} onChange={props.onChange} disabled={props.disabled} />);
     }
     cursor = placeholder.lastIndex;
   }
   if (cursor < text.length) parts.push(...safeMarkdownText(text.slice(cursor), `text-${cursor}`));
   return parts;
+}
+
+/** Questions the template has no placeholder for, so they still get an input. */
+function unplacedQuestions(template: string, group: QuestionRendererProps["group"]) {
+  const placed = new Set([...template.matchAll(placeholder)].map((match) => match[1]));
+  return group.questions.filter((question) => !placed.has(question.id));
 }
 
 function TemplateBody({ template, props, flowChart }: { template: string; props: QuestionRendererProps; flowChart?: boolean }) {
@@ -76,10 +80,11 @@ function TemplateBody({ template, props, flowChart }: { template: string; props:
 }
 
 export function TemplateCompletion(props: QuestionRendererProps) {
-  const instruction = wordLimitInstruction(props.group.word_limit);
   const template = props.group.template;
-  return <section className="space-y-3" aria-label={`${props.question.type} question ${props.question.number ?? ""}`}>
-    {instruction && <p className="font-semibold text-ink">{instruction}</p>}
-    {template ? <TemplateBody template={template} props={props} flowChart={props.question.type === "flow_chart_completion"} /> : <p role="alert" className="rounded border border-line p-3 text-muted">This completion question has no template.</p>}
+  const unplaced = template ? unplacedQuestions(template, props.group) : props.group.questions;
+  return <section className="space-y-3" aria-label={questionRangeLabel(props.group)}>
+    <GroupInstructions group={props.group} />
+    {template ? <TemplateBody template={template} props={props} flowChart={props.group.type === "flow_chart_completion"} /> : <p role="alert" className="rounded border border-line p-3 text-muted">This completion question has no template.</p>}
+    {unplaced.map((question) => <p key={question.id}><CompletionInput question={question} answers={props.answers} onChange={props.onChange} disabled={props.disabled} /></p>)}
   </section>;
 }
