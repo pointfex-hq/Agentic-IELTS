@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 export type AudioMode = "exam" | "practice";
 export type SignedAudio = { url: string; expires_at: string };
 export type AudioPlayerProps = {
+  /** Reject with an Error whose message contains the API error code (for example `audio_already_played` or `expired`). */
   fetchUrl: () => Promise<SignedAudio>;
   mode: AudioMode;
   onStarted: () => void;
@@ -38,6 +39,33 @@ export function isInteractiveTarget(target: EventTarget | null) {
   const element = target as HTMLElement | null;
   if (!element) return false;
   return element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(element.tagName) || Boolean(element.closest?.("[contenteditable=true], input, textarea, select, button"));
+}
+
+export function shouldRefetchAfterMediaError(mode: AudioMode, alreadyRetried: boolean) {
+  return mode === "practice" && !alreadyRetried;
+}
+
+export function shouldResumeExamAudio(mode: AudioMode, started: boolean, ended: boolean) {
+  return mode === "exam" && started && !ended;
+}
+
+export async function resumeExamPlayback(audio: Pick<HTMLAudioElement, "play">, mode: AudioMode, started: boolean, ended: boolean) {
+  if (!shouldResumeExamAudio(mode, started, ended)) return false;
+  await audio.play();
+  return true;
+}
+
+export function handlePracticeShortcut(key: string, target: EventTarget | null, audio: Pick<HTMLAudioElement, "currentTime" | "duration">) {
+  if (isInteractiveTarget(target)) return "ignored" as const;
+  if (key === "ArrowLeft") {
+    seekBy(audio, -10);
+    return "seeked" as const;
+  }
+  if (key === "ArrowRight") {
+    seekBy(audio, 10);
+    return "seeked" as const;
+  }
+  return key === " " ? "toggle" as const : "ignored" as const;
 }
 
 export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, startAt = 0, loop }: AudioPlayerProps) {
@@ -101,7 +129,9 @@ export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, start
       }
       await playSignedAudio(audio, resumeAt);
     } catch (error) {
-      const message = isAlreadyPlayedError(error) && mode === "exam"
+      const alreadyPlayed = isAlreadyPlayedError(error) && mode === "exam";
+      if (mode === "exam" && !alreadyPlayed) setStarted(false);
+      const message = alreadyPlayed
         ? alreadyPlayedMessage
         : isExpiredAudioError(error)
           ? "The audio link expired. Please try again."
@@ -114,7 +144,7 @@ export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, start
   };
 
   const retryExpiredUrl = async () => {
-    if (mode !== "practice" || retriedRef.current) {
+    if (!shouldRefetchAfterMediaError(mode, retriedRef.current)) {
       fail("We could not play this audio. Please try again later.");
       return;
     }
@@ -125,20 +155,18 @@ export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, start
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (mode !== "practice" || isInteractiveTarget(event.target)) return;
+      if (mode !== "practice") return;
       const audio = audioRef.current;
       if (!audio) return;
-      if (event.key === " ") {
+      const action = handlePracticeShortcut(event.key, event.target, audio);
+      if (action === "ignored") return;
+      if (action === "toggle") {
         event.preventDefault();
         if (playing) audio.pause();
         else if (audio.src) void playSignedAudio(audio, audio.currentTime);
         else void startPlayback(startAt);
-      } else if (event.key === "ArrowLeft") {
+      } else if (action === "seeked") {
         event.preventDefault();
-        seekBy(audio, -10);
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        seekBy(audio, 10);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -172,7 +200,10 @@ export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, start
       onPlay={() => { setPlaying(true); setStatus("Playing"); }}
       onPause={(event) => {
         setPlaying(false);
-        if (mode === "exam" && startedRef.current && !endedRef.current && !event.currentTarget.ended) void playSignedAudio(event.currentTarget, event.currentTarget.currentTime);
+        void resumeExamPlayback(event.currentTarget, mode, startedRef.current, endedRef.current || event.currentTarget.ended).catch(() => {
+          setCanResume(true);
+          fail("Audio could not start. Please use Resume audio to try again.");
+        });
       }}
       onWaiting={() => setStatus("Audio is buffering")}
       onStalled={() => setStatus("Audio is buffering")}
