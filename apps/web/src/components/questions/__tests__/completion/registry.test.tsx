@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { CompletionInput } from "../../completion/text-input";
 import { QuestionRenderer, questionRendererRegistry } from "../../registry";
-import { textAnswer, trimmedTextAnswer, wordLimitInstruction, type QuestionGroup, type QuestionRendererProps } from "../../types";
+import { completionQuestionTypes, textAnswer, trimmedTextAnswer, wordLimitInstruction, type QuestionGroup, type QuestionRendererProps } from "../../types";
 
 const fixtures = [
   "valid_form_completion.json",
@@ -42,7 +42,9 @@ describe("completion renderer registry", () => {
   });
 
   it("maps every text-answer type and builds text-only answer payloads", () => {
-    expect(Object.keys(questionRendererRegistry)).toHaveLength(7);
+    expect(Object.keys(questionRendererRegistry).filter((type) =>
+      completionQuestionTypes.some((completionType) => completionType === type),
+    )).toEqual([...completionQuestionTypes]);
     expect(textAnswer("pulp")).toEqual({ text: "pulp" });
     expect(trimmedTextAnswer("  pulp  ")).toEqual({ text: "pulp" });
   });
@@ -69,10 +71,10 @@ describe("completion renderer registry", () => {
     expect(renderToStaticMarkup(<QuestionRenderer {...propsFor(modified)} />)).toContain("Missing question");
   });
 
-  it("renders a visible error for types outside the completion registry", () => {
+  it("renders a visible error for an unregistered type", () => {
     const group = loadFixture("valid_note_completion.json");
-    const unsupported = { ...group.questions[0], type: "mcq_single" as const };
-    expect(renderToStaticMarkup(<QuestionRenderer {...{ ...propsFor(group), question: unsupported }} />)).toContain("Unsupported question type: mcq_single");
+    const unsupported = { ...group.questions[0], type: "unknown" as QuestionGroup["type"] };
+    expect(renderToStaticMarkup(<QuestionRenderer {...{ ...propsFor(group), question: unsupported }} />)).toContain("Unsupported question type: unknown");
   });
 
   it("keeps title and inline input when a table template has surrounding text", () => {
