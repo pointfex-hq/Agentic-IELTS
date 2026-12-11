@@ -130,7 +130,7 @@ export function SessionScreen({ attempt }: { attempt: AttemptState }) {
     setSubmitting(false);
   };
 
-  return <main className="space-y-6" aria-labelledby="session-heading">
+  return <section className="space-y-6" aria-labelledby="session-heading">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="text-sm text-muted">{exam ? "Exam mode" : "Practice mode"}</p><h1 id="session-heading" className="text-display text-ink">Section {current.section_no}</h1></div>
       <p className="rounded-lg bg-brand-soft px-3 py-2 font-semibold tabular-nums">Time: {timerText}</p>
@@ -160,5 +160,5 @@ export function SessionScreen({ attempt }: { attempt: AttemptState }) {
       {flaggedIds.length > 0 && <p className="mt-1 text-muted">Flagged for review: {questionList(flaggedIds, numbers)}.</p>}
       <div className="mt-4 flex gap-2"><button type="button" onClick={() => void submit()} disabled={submitting} className="rounded bg-brand px-4 py-2 font-semibold text-white disabled:opacity-60">{submitting ? "Submitting…" : "Confirm submit"}</button><button type="button" onClick={() => setReviewing(false)} className="rounded border border-line px-4 py-2">Back to answers</button></div>
     </section>}
-  </main>;
+  </section>;
 }
