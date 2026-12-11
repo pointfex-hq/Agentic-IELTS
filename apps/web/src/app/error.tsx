@@ -1,0 +1,3 @@
+"use client";
+import { useEffect } from "react";
+export default function ErrorPage({ error, reset }: { error: Error; reset: () => void }) { useEffect(() => { console.error(error); }, [error]); return <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 px-6"><h1 className="text-2xl font-bold text-ink">Something went wrong</h1><p className="text-muted">Please try again. If the problem continues, return to the test lobby.</p><button className="w-fit rounded-md bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-strong" onClick={reset}>Try again</button></main>; }

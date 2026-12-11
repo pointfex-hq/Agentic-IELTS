@@ -28,7 +28,8 @@ def test_payload_must_fit_the_question_type(kind: QuestionType) -> None:
                 normalize_response(kind, {"A"}, bad)
     else:
         assert normalize_response(kind, {"A", "B"}, ChoiceAnswer(choice="A")) == {"choice": "A"}
-        for bad in (ChoiceAnswer(choice="Z"), TextAnswer(text="A")):
+        assert normalize_response(kind, {"A", "B"}, ChoiceAnswer(choice="")) == {"choice": ""}
+        for bad in (ChoiceAnswer(choice="Z"), ChoiceAnswer(choice=" "), TextAnswer(text="A")):
             with pytest.raises(ValueError):
                 normalize_response(kind, {"A", "B"}, bad)
 
@@ -85,6 +86,9 @@ def test_save_and_resume(practice: Session) -> None:
     cleared = practice.one(text, {"text": ""})
     assert cleared.status_code == 200
     assert practice.saved()[str(text)] == {"text": ""}
+    cleared = practice.one(choice, {"choice": ""})
+    assert cleared.status_code == 200
+    assert practice.saved()[str(choice)] == {"choice": ""}
 
 
 def test_identical_retry_keeps_saved_at(practice: Session, clock: Clock) -> None:

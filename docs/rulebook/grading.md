@@ -29,13 +29,14 @@ In the examples, "Key" is `correct_answer`, "Accepted" is `accepted_answers`, an
 | Same attempt graded twice | identical reason codes and marks |
 | Response "Pemberten", key "Pemberton" | `spelling_near_miss`, 0, never upgraded to 1 by any model |
 
-- **R-GRD-04** A blank answer scores 0. A text response is blank if it is empty after normalisation (R-GRD-10).
+- **R-GRD-04** A blank answer scores 0. A text response is blank if it is empty after normalisation (R-GRD-10). A choice response is blank if it is missing or empty; `{"choice": ""}` is how a learner clears a choice (MASTER_CONTEXT §6).
 
 | Response | Result |
 |---|---|
 | `""` | `blank`, 0 |
 | `"   "` | `blank`, 0 |
 | `"."` (only punctuation, stripped by R-GRD-11) | `blank`, 0 |
+| choice `""` (cleared) | `blank`, 0 |
 
 ## 2. Normalisation (text answers)
 

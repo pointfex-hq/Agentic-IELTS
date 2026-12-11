@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from types import ModuleType
 from typing import Any, cast
 from unittest.mock import Mock
 from uuid import UUID, uuid4
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.deps import Cursor
 from app.routers.results import feedback_queue, grader
+from app.services import scoring
 from app.services.scoring import GradedSlot, ScoredSlot, band_for, summarize
 from listening_core.schemas.question_bank import QuestionType
 
@@ -94,3 +96,23 @@ def test_submit_and_read_stored_result(
     db.execute("SELECT raw_score FROM attempts WHERE id=%s", (attempt,))
     assert db.fetchone() == {"raw_score": result["raw_score"]}
     assert client.get(path + "/result", headers=as_user(make_user())).status_code == 403
+
+
+def test_submit_returns_not_implemented_without_grade_attempt(
+    client: TestClient,
+    make_user: Callable[[], UUID],
+    make_test: Callable[..., SeededTest],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # L-25 provides the grading package while L-26 still owns its grade_attempt export.
+    monkeypatch.setattr(scoring, "import_module", ModuleType)
+    seeded = make_test(sections=1)
+    headers = as_user(make_user())
+    attempt = client.post(
+        "/api/v1/attempts", headers=headers, json={"test_id": str(seeded.id), "mode": "practice"}
+    )
+    attempt.raise_for_status()
+
+    response = client.post(f"/api/v1/attempts/{attempt.json()['id']}/submit", headers=headers)
+    assert response.status_code == 501
+    assert response.json()["error"]["code"] == "not_implemented"
