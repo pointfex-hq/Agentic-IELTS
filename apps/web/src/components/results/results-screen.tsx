@@ -24,7 +24,7 @@ const reasonLabels = {
   invalid_option: "Invalid option",
 } satisfies Record<ReasonCode, string>;
 
-const questionTypeLabels = {
+export const questionTypeLabels = {
   form_completion: "Form completion",
   note_completion: "Note completion",
   table_completion: "Table completion",
