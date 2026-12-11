@@ -91,6 +91,9 @@ def grade_rows(rows: list[dict[str, Any]]) -> list[GradedSlot]:
         if exc.name != "listening_core.grading":
             raise
         raise UnimplementedRouteError from exc
+    grade_attempt = getattr(module, "grade_attempt", None)
+    if grade_attempt is None:
+        raise UnimplementedRouteError
     groups: dict[UUID, dict[str, Any]] = {}
     answers = {}
     for row in rows:
@@ -103,9 +106,7 @@ def grade_rows(rows: list[dict[str, Any]]) -> list[GradedSlot]:
                 if "text" in value
                 else ChoiceAnswer.model_validate(value)
             )
-    grades = module.grade_attempt(
-        [QuestionGroup.model_validate(g) for g in groups.values()], answers
-    )
+    grades = grade_attempt([QuestionGroup.model_validate(g) for g in groups.values()], answers)
     return [
         GradedSlot(question_id=g.question_id, is_correct=g.is_correct, reason_code=g.reason_code)
         for g in grades
