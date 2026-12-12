@@ -55,6 +55,7 @@ _ARTICLES = frozenset({"a", "an", "the"})
 _FRONT_MATTER = re.compile(r"\A---\s*\n(?P<header>.*?)\n---\s*\n(?P<body>.*)\Z", re.DOTALL)
 _HEADER_FIELD = re.compile(r"(?m)^(name|version):\s*(\S+)\s*$")
 _USER_MARKER = "<!-- user-prompt -->"
+_TIMESTAMP = re.compile(r"\[\d+:\d{2}\]")
 
 
 class KeyExtractionError(RuntimeError):
@@ -190,7 +191,7 @@ def extract_group_keys(
 ) -> KeyedGroup:
     """Add keys, accepted answers, evidence, difficulty and distractor notes to one group."""
     prompt = render_keys_prompt(draft, transcript)
-    keys = _ask(llm, prompt, draft.questions, model=model)
+    keys = _ask(llm, prompt, draft.questions, transcript, model=model)
     notes: dict[UUID, list[str]] = {question.id: [] for question in draft.questions}
     answers = _final_answers(draft, keys, notes)
 
@@ -239,9 +240,11 @@ def _ask(
     llm: StructuredLLM,
     prompt: KeysPrompt,
     questions: Sequence[DraftQuestionIn],
+    transcript: Transcript,
     *,
     model: str,
 ) -> dict[int, QuestionKey]:
+    """Ask for one key per question; quotes are cleaned against the full transcript."""
     answer = llm.generate_structured(
         GroupKeys,
         prompt.system,
@@ -254,7 +257,21 @@ def _ask(
     expected = sorted(question.number for question in questions)
     if got != expected:
         raise KeyExtractionError(f"Expected keys for questions {expected}, got {got}.")
-    return {key.number: key for key in answer.questions}
+    return {
+        key.number: key.model_copy(update={"quote": clean_quote(key.quote, transcript)})
+        for key in answer.questions
+    }
+
+
+def clean_quote(quote: str, transcript: Transcript) -> str:
+    """Remove the ``[mm:ss]`` markers and ``Speaker:`` labels that ``full_text`` shows the
+    LLM, in case it copied them into a quote; they are not spoken words."""
+    text = _TIMESTAMP.sub(" ", quote)
+    speakers = sorted({s.speaker for s in transcript.segments if s.speaker}, key=len, reverse=True)
+    if speakers:
+        names = "|".join(re.escape(speaker) for speaker in speakers)
+        text = re.sub(rf"(?:^|(?<=\s))(?:{names}):\s*", " ", text)
+    return " ".join(text.split())
 
 
 def _reask_quotes(
@@ -278,7 +295,7 @@ def _reask_quotes(
     prompt = render_keys_prompt(
         draft, quote_window(transcript, quotes), questions=missing, feedback=feedback
     )
-    return _ask(llm, prompt, missing, model=model)
+    return _ask(llm, prompt, missing, transcript, model=model)
 
 
 def quote_window(

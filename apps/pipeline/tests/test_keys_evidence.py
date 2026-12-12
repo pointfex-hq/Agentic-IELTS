@@ -300,6 +300,38 @@ def test_a_quote_still_missing_after_the_re_ask_is_flagged() -> None:
     assert len(fake.calls) == 2
 
 
+def test_a_quote_with_the_prompt_timestamp_and_speaker_is_still_found() -> None:
+    labelled = {
+        **GOOD_KEYS,
+        3: _key(3, "Willow", "[00:36] Clerk: Then it's the Willow cottage, not the Beech one"),
+    }
+    fake = _llm(labelled)
+
+    keyed = _keyed(_form_draft(), fake)
+
+    cottage = _question(keyed, Q[2])
+    assert (cottage.evidence.start_s, cottage.evidence.end_s) == (36.0, 41.0)
+    assert cottage.evidence.quote == "Then it's the Willow cottage, not the Beech one"
+    assert len(fake.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("quote", "cleaned"),
+    [
+        ("[00:18] Caller: It's Okafor.", "It's Okafor."),
+        (
+            "larger garden. [00:36] Clerk: Then it's the Willow",
+            "larger garden. Then it's the Willow",
+        ),
+        ("Clerk: Could I take your surname?", "Could I take your surname?"),
+        ("Ask the Clerk at the desk", "Ask the Clerk at the desk"),
+        ("Sorry, no, the eleventh", "Sorry, no, the eleventh"),
+    ],
+)
+def test_clean_quote_removes_only_prompt_markers(quote: str, cleaned: str) -> None:
+    assert ke.clean_quote(quote, TRANSCRIPT) == cleaned
+
+
 # ---------------------------------------------------------------- final keys
 
 
