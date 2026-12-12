@@ -1,6 +1,464 @@
 {
   "components": {
     "schemas": {
+      "AdminGroup": {
+        "properties": {
+          "allow_reuse": {
+            "title": "Allow Reuse",
+            "type": "boolean"
+          },
+          "image_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Key"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "n_correct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Correct"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Option"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          },
+          "word_limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WordLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "instructions",
+          "word_limit",
+          "options",
+          "n_correct",
+          "allow_reuse",
+          "image_key",
+          "template"
+        ],
+        "title": "AdminGroup",
+        "type": "object"
+      },
+      "AdminPublication": {
+        "examples": [
+          {
+            "approved": 40,
+            "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+            "questions": 40,
+            "status": "published"
+          }
+        ],
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "questions",
+          "approved"
+        ],
+        "title": "AdminPublication",
+        "type": "object"
+      },
+      "AdminQuestionDetail": {
+        "description": "Full private view: everything a reviewer needs to fix and decide a question.",
+        "properties": {
+          "accepted_answers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accepted Answers",
+            "type": "array"
+          },
+          "audio_start_s": {
+            "description": "Audio position to start playback at (evidence - 3 s).",
+            "title": "Audio Start S",
+            "type": "number"
+          },
+          "audio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short-lived signed URL for the section audio.",
+            "title": "Audio Url"
+          },
+          "correct_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Correct Answer"
+          },
+          "difficulty": {
+            "title": "Difficulty",
+            "type": "integer"
+          },
+          "distractor_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distractor Note"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/Evidence"
+          },
+          "group": {
+            "$ref": "#/components/schemas/AdminGroup"
+          },
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "prompt": {
+            "additionalProperties": true,
+            "title": "Prompt",
+            "type": "object"
+          },
+          "reject_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reject Reason"
+          },
+          "section_no": {
+            "title": "Section No",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "validated",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "test_id": {
+            "format": "uuid",
+            "title": "Test Id",
+            "type": "string"
+          },
+          "test_status": {
+            "title": "Test Status",
+            "type": "string"
+          },
+          "test_title": {
+            "title": "Test Title",
+            "type": "string"
+          },
+          "transcript": {
+            "description": "Transcript window around the evidence (\u00b120 s, MASTER_CONTEXT \u00a75).",
+            "items": {
+              "$ref": "#/components/schemas/TranscriptLine"
+            },
+            "title": "Transcript",
+            "type": "array"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Validator report from L-16 (``passed``, ``reasons``).",
+            "title": "Validation"
+          }
+        },
+        "required": [
+          "id",
+          "test_id",
+          "test_title",
+          "test_status",
+          "section_no",
+          "group_id",
+          "number",
+          "type",
+          "prompt",
+          "correct_answer",
+          "accepted_answers",
+          "evidence",
+          "distractor_note",
+          "difficulty",
+          "status",
+          "reject_reason",
+          "group",
+          "transcript",
+          "audio_start_s"
+        ],
+        "title": "AdminQuestionDetail",
+        "type": "object"
+      },
+      "AdminQuestionPatch": {
+        "additionalProperties": false,
+        "description": "Editable fields of a question. ``options`` edits the shared group.",
+        "properties": {
+          "accepted_answers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Answers"
+          },
+          "correct_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Answer"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Option"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          }
+        },
+        "title": "AdminQuestionPatch",
+        "type": "object"
+      },
+      "AdminQuestionSummary": {
+        "description": "One queue row. Enough to pick a question; the full view is a separate call.",
+        "examples": [
+          {
+            "group_id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+            "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+            "number": 1,
+            "prompt": {
+              "label": "Surname"
+            },
+            "section_no": 1,
+            "status": "validated",
+            "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+            "test_title": "Harbour city transport",
+            "type": "form_completion"
+          }
+        ],
+        "properties": {
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "prompt": {
+            "additionalProperties": true,
+            "title": "Prompt",
+            "type": "object"
+          },
+          "section_no": {
+            "title": "Section No",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "validated",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "test_id": {
+            "format": "uuid",
+            "title": "Test Id",
+            "type": "string"
+          },
+          "test_title": {
+            "title": "Test Title",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          }
+        },
+        "required": [
+          "id",
+          "test_id",
+          "test_title",
+          "section_no",
+          "group_id",
+          "number",
+          "type",
+          "status",
+          "prompt"
+        ],
+        "title": "AdminQuestionSummary",
+        "type": "object"
+      },
+      "AdminRejectReason": {
+        "enum": [
+          "solver_mismatch",
+          "ambiguous",
+          "evidence_not_found",
+          "answer_violates_word_limit",
+          "copies_transcript",
+          "duplicate_answer_in_group",
+          "option_balance"
+        ],
+        "title": "AdminRejectReason",
+        "type": "string"
+      },
+      "AdminRejectRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/AdminRejectReason"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "AdminRejectRequest",
+        "type": "object"
+      },
       "AnswerItem": {
         "properties": {
           "question_id": {
@@ -807,101 +1265,6 @@
         "title": "ProgressSummary",
         "type": "object"
       },
-      "Question": {
-        "additionalProperties": false,
-        "properties": {
-          "accepted_answers": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Accepted Answers",
-            "type": "array"
-          },
-          "correct_answer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            ],
-            "title": "Correct Answer"
-          },
-          "difficulty": {
-            "default": 3,
-            "maximum": 5.0,
-            "minimum": 1.0,
-            "title": "Difficulty",
-            "type": "integer"
-          },
-          "distractor_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Distractor Note"
-          },
-          "evidence": {
-            "$ref": "#/components/schemas/Evidence"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "number": {
-            "anyOf": [
-              {
-                "maximum": 40.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Number"
-          },
-          "prompt": {
-            "additionalProperties": true,
-            "title": "Prompt",
-            "type": "object"
-          },
-          "status": {
-            "default": "draft",
-            "enum": [
-              "draft",
-              "validated",
-              "approved",
-              "rejected"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "type": {
-            "$ref": "#/components/schemas/QuestionType"
-          }
-        },
-        "required": [
-          "id",
-          "number",
-          "type",
-          "prompt",
-          "correct_answer",
-          "evidence"
-        ],
-        "title": "Question",
-        "type": "object"
-      },
       "QuestionPublic": {
         "additionalProperties": false,
         "description": "Question as served before submit. Never contains answers or evidence (\u00a76, \u00a713).",
@@ -1093,19 +1456,6 @@
           "display_name"
         ],
         "title": "Registration",
-        "type": "object"
-      },
-      "Reject": {
-        "properties": {
-          "reject_reason": {
-            "title": "Reject Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "reject_reason"
-        ],
-        "title": "Reject",
         "type": "object"
       },
       "Result": {
@@ -1553,6 +1903,34 @@
         "title": "Token",
         "type": "object"
       },
+      "TranscriptLine": {
+        "properties": {
+          "end_s": {
+            "title": "End S",
+            "type": "number"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          },
+          "start_s": {
+            "title": "Start S",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_s",
+          "end_s",
+          "speaker",
+          "text"
+        ],
+        "title": "TranscriptLine",
+        "type": "object"
+      },
       "TypeAccuracy": {
         "properties": {
           "attempted": {
@@ -1726,14 +2104,66 @@
     },
     "/api/v1/admin/questions": {
       "get": {
+        "description": "Review queue, optionally filtered by status and test.",
         "operationId": "questions_api_v1_admin_questions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "test_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Test Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Admin-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Question"
+                    "$ref": "#/components/schemas/AdminQuestionSummary"
                   },
                   "title": "Response Questions Api V1 Admin Questions Get",
                   "type": "array"
@@ -1777,14 +2207,123 @@
         "tags": [
           "admin"
         ]
+      }
+    },
+    "/api/v1/admin/questions/{id}": {
+      "get": {
+        "description": "Full private view: key, evidence, validator report, transcript window, audio.",
+        "operationId": "question_api_v1_admin_questions__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Admin-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminQuestionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Question",
+        "tags": [
+          "admin"
+        ]
       },
       "patch": {
-        "operationId": "update_question_api_v1_admin_questions_patch",
+        "description": "Edit a question and re-validate its group schema.",
+        "operationId": "update_question_api_v1_admin_questions__id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Admin-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Question"
+                "$ref": "#/components/schemas/AdminQuestionPatch"
               }
             }
           },
@@ -1795,7 +2334,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Question"
+                  "$ref": "#/components/schemas/AdminQuestionDetail"
                 }
               }
             },
@@ -1840,6 +2379,7 @@
     },
     "/api/v1/admin/questions/{id}/approve": {
       "post": {
+        "description": "Approve after schema, evidence and validator checks (L-18 requirement 2).",
         "operationId": "approve_api_v1_admin_questions__id__approve_post",
         "parameters": [
           {
@@ -1851,6 +2391,22 @@
               "title": "Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Admin-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
           }
         ],
         "responses": {
@@ -1858,7 +2414,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Question"
+                  "$ref": "#/components/schemas/AdminQuestionDetail"
                 }
               }
             },
@@ -1903,6 +2459,7 @@
     },
     "/api/v1/admin/questions/{id}/reject": {
       "post": {
+        "description": "Reject with one of the fixed reviewer reasons.",
         "operationId": "reject_api_v1_admin_questions__id__reject_post",
         "parameters": [
           {
@@ -1914,13 +2471,29 @@
               "title": "Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Admin-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Reject"
+                "$ref": "#/components/schemas/AdminRejectRequest"
               }
             }
           },
@@ -1931,7 +2504,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Question"
+                  "$ref": "#/components/schemas/AdminQuestionDetail"
                 }
               }
             },
@@ -1969,6 +2542,86 @@
           }
         },
         "summary": "Reject",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/tests/{id}/publish": {
+      "post": {
+        "description": "Publish a test when all 40 questions are approved.",
+        "operationId": "publish_api_v1_admin_tests__id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Admin-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPublication"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Publish",
         "tags": [
           "admin"
         ]
