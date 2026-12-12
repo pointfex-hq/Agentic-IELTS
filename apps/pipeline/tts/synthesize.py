@@ -17,13 +17,9 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from models import Script, Speaker
 
 from .base import TTSProvider, TTSProviderError, VoiceInfo
-
-try:
-    from models import Script, Speaker
-except ModuleNotFoundError:  # pragma: no cover - supports package-style imports
-    from apps.pipeline.models import Script, Speaker
 
 
 @dataclass(frozen=True)

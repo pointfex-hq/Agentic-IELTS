@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from models import Script
 from tts.base import ElevenLabsTTSProvider, GoogleCloudTTSProvider, TTSProvider
-from tts.synthesize import AudioArtifact, synthesize_script
+from tts.synthesize import DEFAULT_CACHE_ROOT, AudioArtifact, synthesize_script
 
 from listening_core.audio_store import AudioStore, audio_key, audio_store_from_env
 
@@ -36,17 +36,17 @@ def _provider_from_env(env: Mapping[str, str] | None = None) -> TTSProvider:
     source = os.environ if env is None else env
     configured_provider = source.get("TTS_PROVIDER", "").strip()
     if configured_provider == ElevenLabsTTSProvider.name:
-        provider = ElevenLabsTTSProvider.from_env(source)
-        if provider is None:
+        elevenlabs = ElevenLabsTTSProvider.from_env(source)
+        if elevenlabs is None:
             raise RuntimeError("ELEVENLABS_API_KEY is required for TTS_PROVIDER=elevenlabs")
-        return provider
+        return elevenlabs
     if configured_provider == GoogleCloudTTSProvider.name:
-        provider = GoogleCloudTTSProvider.from_env(source)
-        if provider is None:
+        google_cloud = GoogleCloudTTSProvider.from_env(source)
+        if google_cloud is None:
             raise RuntimeError(
                 "GOOGLE_CLOUD_ACCESS_TOKEN is required for TTS_PROVIDER=google_cloud_text_to_speech"
             )
-        return provider
+        return google_cloud
     if configured_provider:
         supported = (
             ElevenLabsTTSProvider.name,
@@ -88,21 +88,15 @@ def synthesize_audio[StateT: SynthesisState](
 
     selected_provider = provider or _provider_from_env()
     selected_store = store or audio_store_from_env()
-    kwargs: dict[str, object] = {
-        "seed": seed,
-        "pause_min_s": pause_min_s,
-        "pause_max_s": pause_max_s,
-        "voice_config": voice_config,
-    }
-    if cache_dir is not None:
-        kwargs["cache_dir"] = cache_dir
-    if output_dir is not None:
-        kwargs["output_dir"] = output_dir
-
     artifact: AudioArtifact = synthesize_script(
         script,
         selected_provider,
-        **kwargs,
+        seed=seed,
+        pause_min_s=pause_min_s,
+        pause_max_s=pause_max_s,
+        voice_config=voice_config,
+        cache_dir=DEFAULT_CACHE_ROOT if cache_dir is None else cache_dir,
+        output_dir=output_dir,
     )
     audio_id = state.audio_id or uuid4()
     selected_store.put(

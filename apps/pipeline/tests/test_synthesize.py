@@ -6,9 +6,10 @@ import io
 import shutil
 import subprocess
 import wave
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from importlib import import_module
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Self, cast
 from uuid import UUID
 
 import httpx
@@ -16,7 +17,7 @@ import pytest
 from models import PlantedFact, Script, Speaker, Turn
 from pydantic import BaseModel
 from pytest import MonkeyPatch
-from tts.base import TTSProviderError, VoiceInfo
+from tts.base import TTSProvider, TTSProviderError, VoiceInfo
 from tts.synthesize import (
     AudioArtifact,
     TimedTurn,
@@ -34,10 +35,17 @@ from tts.synthesize import (
     synthesize_script,
 )
 
-try:
-    from nodes.synthesize_audio import _provider_from_env, synthesize_audio
-except ModuleNotFoundError:
-    from apps.pipeline.nodes.synthesize_audio import _provider_from_env, synthesize_audio
+from listening_core.schemas.question_bank import QuestionType
+
+_synthesis_node = import_module("nodes.synthesize_audio")
+_provider_from_env = cast(
+    Callable[[Mapping[str, str] | None], TTSProvider],
+    _synthesis_node._provider_from_env,
+)
+_synthesize_audio = cast(
+    Callable[..., object],
+    _synthesis_node.synthesize_audio,
+)
 
 HAS_FFMPEG = shutil.which("ffmpeg") is not None
 
@@ -151,7 +159,7 @@ def _script() -> Script:
             PlantedFact(
                 id="hotel",
                 text="Hello.",
-                question_type_hint="short_answer",
+                question_type_hint=QuestionType.SHORT_ANSWER,
             )
         ],
     )
@@ -485,7 +493,7 @@ def test_voice_assignment_reserves_voices_for_constrained_speakers() -> None:
 
 def test_cache_hash_includes_provider_options() -> None:
     script = _script()
-    voice_config = {"accents": {}}
+    voice_config: Mapping[str, object] = {"accents": {}}
     selected_voices = {"a": "voice-a", "b": "voice-b"}
     common = (script, "fake", voice_config, selected_voices)
     first = _script_hash(*common, {"model_id": "model-a"}, 1, 0.4, 0.9)
@@ -520,14 +528,17 @@ def test_synthesize_audio_node_stores_file_and_sets_audio_id(
     store = FakeStore()
     state = _State(script=_script())
 
-    result = synthesize_audio(
-        state,
-        provider=provider,
-        store=store,
-        pause_min_s=0.4,
-        pause_max_s=0.4,
-        cache_dir=tmp_path / "cache",
-        output_dir=tmp_path / "output",
+    result = cast(
+        _State,
+        _synthesize_audio(
+            state,
+            provider=provider,
+            store=store,
+            pause_min_s=0.4,
+            pause_max_s=0.4,
+            cache_dir=tmp_path / "cache",
+            output_dir=tmp_path / "output",
+        ),
     )
 
     assert result.audio_id is not None
