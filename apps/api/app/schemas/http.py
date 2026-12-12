@@ -341,10 +341,6 @@ class Recommendation(BaseModel):
     tip: str | None
 
 
-class Reject(BaseModel):
-    reject_reason: str
-
-
 class ItemError(BaseModel):
     question_id: UUID
     code: ErrorCode

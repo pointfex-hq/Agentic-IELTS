@@ -115,6 +115,47 @@ def seed_mcq(db: Cursor, *, status: str = "validated") -> tuple[UUID, UUID]:
     return test_id, UUID(str(question["id"]))
 
 
+def seed_matching_group(
+    db: Cursor,
+    *,
+    count: int = 4,
+    status: str = "approved",
+    validation: dict[str, Any] | None = PASSED,
+) -> tuple[UUID, list[UUID]]:
+    """One matching group with ``count`` approved questions and shared options."""
+    db.execute(
+        "INSERT INTO tests (title, status, blueprint) VALUES (%s, 'draft', '{}') RETURNING id",
+        (f"Review matching {uuid4().hex[:8]}",),
+    )
+    row = db.fetchone()
+    assert row is not None
+    test_id = UUID(str(row["id"]))
+    section = _seed_section(
+        db, test_id, 1, with_transcript=True, group_type="matching", option_keys="ABCDE"
+    )
+    ids: list[UUID] = []
+    for number in range(1, count + 1):
+        db.execute(
+            """INSERT INTO questions (test_id, group_id, number, prompt, correct_answer,
+            accepted_answers, evidence, difficulty, status, validation, prompt_versions)
+            VALUES (%s, %s, %s, %s, %s, '[]', %s, 3, %s, %s, '{}') RETURNING id""",
+            (
+                test_id,
+                section["group_id"],
+                number,
+                json.dumps({"item": f"Item {number}"}),
+                json.dumps("ABCDE"[number - 1]),
+                json.dumps({"start_s": 10.0, "end_s": 12.0, "quote": QUOTE}),
+                status,
+                None if validation is None else json.dumps(validation),
+            ),
+        )
+        question = db.fetchone()
+        assert question is not None
+        ids.append(UUID(str(question["id"])))
+    return test_id, ids
+
+
 def _seed_section(
     db: Cursor,
     test_id: UUID,
@@ -122,6 +163,7 @@ def _seed_section(
     *,
     with_transcript: bool,
     group_type: str = "form_completion",
+    option_keys: str = "ABC",
 ) -> dict[str, UUID]:
     db.execute(
         """INSERT INTO audios (storage_key, duration_s, source, speakers, qa_status)
@@ -160,7 +202,7 @@ def _seed_section(
     options = (
         None
         if group_type == "form_completion"
-        else json.dumps([{"key": key, "text": f"Option {key}"} for key in "ABC"])
+        else json.dumps([{"key": key, "text": f"Option {key}"} for key in option_keys])
     )
     db.execute(
         """INSERT INTO question_groups (section_id, position, type, instructions,
@@ -344,6 +386,56 @@ def test_patch_rejects_options_for_text_group(client: TestClient, db: Cursor) ->
         json={"options": [{"key": "A", "text": "Nope"}]},
     )
     assert response.status_code == 422
+
+
+def test_patch_options_resets_other_approvals_in_the_group(client: TestClient, db: Cursor) -> None:
+    _test_id, questions = seed_matching_group(db, count=4)
+    edited = questions[-1]
+
+    response = client.patch(
+        f"/api/v1/admin/questions/{edited}",
+        headers=admin_headers(),
+        json={
+            "options": [
+                {"key": "A", "text": "Amended A"},
+                {"key": "B", "text": "Amended B"},
+                {"key": "C", "text": "Option C"},
+                {"key": "D", "text": "Option D"},
+                {"key": "E", "text": "Option E"},
+            ]
+        },
+    )
+    assert response.status_code == 200
+
+    db.execute(
+        """SELECT id, status, validation, reject_reason FROM questions
+        WHERE group_id = (SELECT group_id FROM questions WHERE id = %s) ORDER BY number""",
+        (edited,),
+    )
+    rows = db.fetchall()
+    assert [row["status"] for row in rows] == ["validated"] * 4
+    assert all(row["validation"] is None for row in rows)
+    assert all(row["reject_reason"] is None for row in rows)
+
+
+def test_patch_without_options_keeps_other_approvals(client: TestClient, db: Cursor) -> None:
+    _test_id, questions = seed_matching_group(db, count=4)
+    edited = questions[-1]
+
+    response = client.patch(
+        f"/api/v1/admin/questions/{edited}",
+        headers=admin_headers(),
+        json={"prompt": {"item": "Reworded item"}},
+    )
+    assert response.status_code == 200
+
+    db.execute(
+        """SELECT status FROM questions
+        WHERE group_id = (SELECT group_id FROM questions WHERE id = %s) ORDER BY number""",
+        (edited,),
+    )
+    statuses = [row["status"] for row in db.fetchall()]
+    assert statuses == ["approved", "approved", "approved", "validated"]
 
 
 # ------------------------------------------------------------------ approve

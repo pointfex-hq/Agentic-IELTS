@@ -298,6 +298,7 @@ def patch_question(
     except ValidationError as exc:
         raise ApiError(422, ErrorCode.INVALID_REQUEST) from exc
     options = updates.get("options", row["options"])
+    options_changed = "options" in updates and not _same_options(row["options"], options)
     _validated_group(db, row, question, options)
 
     db.execute(
@@ -317,6 +318,16 @@ def patch_question(
             "UPDATE question_groups SET options = %s, updated_at = now() WHERE id = %s",
             (json.dumps(options) if options is not None else None, row["group_id"]),
         )
+        if options_changed:
+            # The group's options are shared, so every sibling was approved against text
+            # that nobody has re-checked. Send them back for review too.
+            db.execute(
+                """UPDATE questions
+                SET status = 'validated', validation = NULL, reject_reason = NULL,
+                    updated_at = now()
+                WHERE group_id = %s AND id <> %s""",
+                (row["group_id"], question_id),
+            )
     return question_detail(db, question_id, sign_audio)
 
 
@@ -482,6 +493,11 @@ def _load_transcript(db: Cursor, audio_id: UUID) -> Transcript | None:
 
 def _report(value: Any) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
+
+
+def _same_options(before: Any, after: Any) -> bool:
+    """Compare JSONB options by value, so an unchanged form submit does not reset siblings."""
+    return json.dumps(before, sort_keys=True) == json.dumps(after, sort_keys=True)
 
 
 def _validation_failed(report: Any) -> bool:

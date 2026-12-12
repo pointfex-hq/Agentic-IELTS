@@ -4,6 +4,9 @@ Reviewers see the queue, the private key/evidence/validator report and a transcr
 can play the audio three seconds before the evidence, edit a question, approve or reject it,
 and publish a test once all 40 questions are approved. The tool talks to the admin API only;
 it never opens a database connection.
+
+Run with ``REVIEW_API_URL`` and ``ADMIN_API_KEY`` set. The API also needs
+``AUDIO_URL_SECRET``: the detail endpoints sign a short-lived audio URL for the player.
 """
 
 from __future__ import annotations
