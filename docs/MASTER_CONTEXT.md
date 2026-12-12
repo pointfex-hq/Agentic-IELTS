@@ -258,7 +258,7 @@ Errors always use `{"error":{"code":"snake_case_code","message":"human text"}}` 
 | `GET /attempts/{id}/result` | raw, accuracy_percent (0–100), band estimate, section/type scores, per-question graded rows with correct answer + evidence (only after submit) |
 | `GET /attempts/{id}/feedback` | explanations; `status: pending|ready` for polling |
 | `GET /me/progress`, `GET /me/recommendations` | progress + next practice |
-| `GET/PATCH /admin/questions`, `POST /admin/questions/{id}/approve|reject`, `POST /admin/audio` | review tool + uploads |
+| `GET /admin/questions?status&test_id`, `GET/PATCH /admin/questions/{id}`, `POST /admin/questions/{id}/approve|reject` `{reason}`, `POST /admin/tests/{id}/publish`, `POST /admin/audio` | review tool + uploads; a test publishes only when all 40 questions are approved |
 | `GET /health`, `GET /ready` | ops |
 
 `docs/api/openapi.json` is generated (`make openapi`) and committed. CI fails if it is stale. The web client is generated from it (`make gen-api`).
