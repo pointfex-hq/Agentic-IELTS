@@ -302,6 +302,42 @@ def test_validate_grades_mcq_multi_slots_as_a_set() -> None:
     assert codes(groups, 5) == [] and codes(groups, 6) == ["solver_mismatch"]
 
 
+@pytest.mark.parametrize(
+    ("raw", "key"),
+    [
+        ("B", "B"),
+        (" b ", "B"),
+        ("B.", "B"),
+        ("(B)", "B"),
+        ("B) It has a bigger garden.", "B"),
+        ("(b) It has a bigger garden.", "B"),
+        ("B: bigger garden", "B"),
+        ("A bigger garden", "A bigger garden"),
+        ("A, C", "A, C"),
+        ("AB", "AB"),
+        ("", ""),
+    ],
+)
+def test_choice_key_reads_only_a_labelled_letter(raw: str, key: str) -> None:
+    assert vs.choice_key(raw) == key
+
+
+def test_validate_accepts_a_letter_written_with_its_option_text() -> None:
+    groups, result, _ = run(
+        [keyed(mcq_group(4, "B"))], {4: answer(4, "B) It has a bigger garden.")}
+    )
+    assert result.passed is True
+    assert report(groups, 4)["solver_answer"] == "B) It has a bigger garden."
+
+    groups, result, _ = run([keyed(mcq_group(4, "A"))], {4: answer(4, "A bigger garden")})
+    assert codes(groups, 4) == ["solver_mismatch"]
+
+
+def test_validate_refuses_an_empty_section() -> None:
+    with pytest.raises(ValueError, match="at least one question"):
+        vs.validate_section(solver({}), [], TRANSCRIPT, model="m")
+
+
 # ---------------------------------------------------------------- ambiguity
 
 

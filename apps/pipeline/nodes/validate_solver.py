@@ -58,6 +58,8 @@ _MAX_TOKENS = 3000
 _FRONT_MATTER = re.compile(r"\A---\s*\n(?P<header>.*?)\n---\s*\n(?P<body>.*)\Z", re.DOTALL)
 _HEADER_FIELD = re.compile(r"(?m)^(name|version):\s*(\S+)\s*$")
 _USER_MARKER = "<!-- user-prompt -->"
+# "B", "b.", "(B)" or "B) It has a bigger garden." -- a letter, then punctuation or the end.
+_LABELLED_KEY = re.compile(r"\(?([A-Za-z])\)?(?:[.):]\s.*|[.):]?)", re.DOTALL)
 
 
 class SolverOutputError(RuntimeError):
@@ -223,6 +225,8 @@ def validate_section[KeyedT: KeyedGroupLike](
 ) -> tuple[list[KeyedT], SectionValidation]:
     """Validate every question of one section and return the updated groups and result."""
     groups = [keyed.group for keyed in keyed_groups]
+    if not any(group.questions for group in groups):
+        raise ValueError("validate_solver needs at least one question")
     _require_numbers(groups)
     solvable = [g for g in groups if g.type not in LABELLING_TYPES]
     answers = solve(llm, solvable, transcript, model=model)
@@ -267,7 +271,7 @@ def _solver_findings(group: QuestionGroup, answers: Mapping[int, SolverAnswer]) 
         if is_text_answer(group.type):
             responses[question.id] = TextAnswer(text=text[:TEXT_ANSWER_MAX_CHARS])
         else:
-            responses[question.id] = ChoiceAnswer(choice=text)
+            responses[question.id] = ChoiceAnswer(choice=choice_key(text))
     grades = grade_attempt([group], responses)
     findings = []
     for question, grade in zip(group.questions, grades, strict=True):
@@ -279,6 +283,17 @@ def _solver_findings(group: QuestionGroup, answers: Mapping[int, SolverAnswer]) 
             if finding is not None:
                 findings.append(finding)
     return findings
+
+
+def choice_key(answer: str) -> str:
+    """The option key of a choice answer: ``"B) It has a garden."`` gives ``"B"``.
+
+    Anything else is returned unchanged for the grader to reject, so ``"A bigger garden"``
+    never counts as option A.
+    """
+    text = answer.strip()
+    match = _LABELLED_KEY.fullmatch(text)
+    return match.group(1).upper() if match else text
 
 
 def _apply[KeyedT: KeyedGroupLike](
