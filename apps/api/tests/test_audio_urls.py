@@ -369,9 +369,17 @@ def test_admin_upload_requires_key(
     store = LocalAudioStore(tmp_path)
     client.app.dependency_overrides[get_audio_store] = lambda: store  # type: ignore[attr-defined]
     monkeypatch.setenv("ADMIN_API_KEY", "admin-key")
-    headers: dict[str, str | bytes] = {"Content-Type": "application/octet-stream"}
-    if provided is not None:
-        headers["X-Admin-Key"] = provided
+    headers: dict[str, str] | dict[bytes, bytes]
+    if isinstance(provided, bytes):
+        headers = {
+            b"Content-Type": b"application/octet-stream",
+            b"X-Admin-Key": provided,
+        }
+    else:
+        string_headers = {"Content-Type": "application/octet-stream"}
+        if provided is not None:
+            string_headers["X-Admin-Key"] = provided
+        headers = string_headers
 
     response = client.post("/api/v1/admin/audio", content=MP3, headers=headers)
     assert response.status_code == 403

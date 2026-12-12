@@ -8,7 +8,7 @@ import psycopg
 import pytest
 from fastapi import Depends
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 
 from app.deps import Cursor, get_db, require_admin, require_attempt_owner
 from app.main import create_app

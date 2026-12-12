@@ -5,6 +5,7 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 import httpx
+import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -45,7 +46,7 @@ def test_learner_responses(
     test = make_test()
     headers = as_user(make_user())
 
-    def check(response: httpx.Response, status: int = 200) -> Any:
+    def check(response: httpx2.Response, status: int = 200) -> Any:
         assert response.status_code == status, response.text
         assert_no_private_data(response.json(), test.private_values)
         return response.json()
@@ -100,14 +101,11 @@ def test_auth_limits_behind_tls_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
         app = create_app()
         with TestClient(app, client=(peer, 1234)) as client:
 
-            def login(addr: str) -> httpx.Response:
-                return cast(
-                    httpx.Response,
-                    client.post(
-                        "/api/v1/auth/login",
-                        json={"email": "demo@example.test", "password": "fixture"},
-                        headers={"X-Forwarded-For": addr, "X-Forwarded-Proto": "https"},
-                    ),
+            def login(addr: str) -> httpx2.Response:
+                return client.post(
+                    "/api/v1/auth/login",
+                    json={"email": "demo@example.test", "password": "fixture"},
+                    headers={"X-Forwarded-For": addr, "X-Forwarded-Proto": "https"},
                 )
 
             for _ in range(10):
