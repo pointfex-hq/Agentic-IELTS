@@ -95,7 +95,7 @@ export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, start
 
   const playSignedAudio = async (audio: HTMLAudioElement, resumeAt: number) => {
     try {
-      audio.currentTime = resumeAt;
+      audio.currentTime = mode === "practice" && audio.ended ? startAt : resumeAt;
       audio.playbackRate = speed;
       await audio.play();
       retriedRef.current = false;
