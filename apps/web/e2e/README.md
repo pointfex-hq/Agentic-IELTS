@@ -1,0 +1,38 @@
+# Listening browser tests
+
+Use a disposable local PostgreSQL database and the local audio store. Set
+`DATABASE_URL` to that database and set `JWT_SECRET` and `AUDIO_URL_SECRET` for
+the API process. Leave `LLM_PROVIDER` and `LLM_API_KEY` empty. The seed inserts
+the same published test on each run. It contains one text question and five
+seconds of silent audio per section.
+
+With the repository prerequisites installed, prepare the fixture:
+
+```sh
+make db-up db-migrate seed-e2e
+```
+
+On Windows with the existing PostgreSQL and Python setup, apply the migrations
+and run `scripts/seed_e2e.py` with the checkout's Python. They must use the same
+`DATABASE_URL` as the API.
+
+Run `make dev-api` in one terminal. In another, run:
+
+```sh
+pnpm -C apps/web exec playwright install --only-shell chromium
+pnpm -C apps/web build
+pnpm -C apps/web exec playwright test
+```
+
+Playwright starts the production web server on port 3000. To use a web server
+you already started, set `E2E_BASE_URL` to its origin. The web server uses
+`API_BASE_URL` if the API listens on a different port.
+
+The tests register disposable learners through the browser and start attempts
+from the test catalog. The exam test plays each section and submits through the
+session UI. The practice test checks real playback. The offline test disconnects
+the browser and checks that an edit is saved after reconnecting.
+
+Failed cases retain a trace and screenshot under `var/playwright`. To inspect
+a trace, run `pnpm -C apps/web exec playwright show-trace <path-to-trace.zip>`
+with the trace path relative to `apps/web` or an absolute path.

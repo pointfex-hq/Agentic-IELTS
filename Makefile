@@ -4,7 +4,7 @@ PY_PROJECTS := libs/core apps/api apps/pipeline apps/review
 WEB := apps/web
 
 .DEFAULT_GOAL := help
-.PHONY: help setup db-up db-down db-migrate dev-api dev-web lint lint-py lint-web test test-py test-web openapi schema gen-api
+.PHONY: help setup db-up db-down db-migrate dev-api dev-web lint lint-py lint-web test test-py test-web openapi schema gen-api seed-e2e
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -56,3 +56,6 @@ schema: ## Regenerate JSON Schema in docs/schemas/
 
 gen-api: ## Regenerate the typed web API client from OpenAPI
 	pnpm -C $(WEB) gen:api
+
+seed-e2e: ## Seed the local Playwright Listening fixture
+	uv run python scripts/seed_e2e.py
