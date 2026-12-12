@@ -1,0 +1,8 @@
+{
+  "topics": [
+    {"topic": "Community centre membership enquiry", "accent_profile": "british"},
+    {"topic": "Coastal wildlife visitor orientation", "accent_profile": "australian"},
+    {"topic": "University research project discussion", "accent_profile": "north_american"},
+    {"topic": "Urban climate lecture", "accent_profile": "new_zealand"}
+  ]
+}
