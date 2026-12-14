@@ -5,14 +5,18 @@ After ``POST /attempts/{id}/submit`` commits, the submit route calls
 hands the job to ``FeedbackJobs``, a small thread pool of its own, so slow LLM calls never
 hold the threads that serve requests. ``FeedbackWorker.process`` then:
 
-1. marks every wrong or blank answer of the attempt ``pending`` in ``feedback`` (one commit);
+1. claims the attempt's wrong and blank answers: their ``feedback`` rows become ``pending``
+   with ``updated_at`` = now, a lease (one commit);
 2. explains each answer (LLM, or the fallback template) with no transaction open;
-3. stores each explanation as ``ready`` in its own commit, so polling shows progress.
+3. stores each explanation as ``ready`` in its own commit, so polling shows progress, and
+   renews the lease on the answers it has still to do.
 
-An answer whose stored data cannot be read is stored as ``failed``. Running the job again is
-safe: answers that are already ``ready`` are skipped. If a job dies (server restart, database
-error), its answers stay ``pending``; ``read_feedback`` reports them as stale after
-``STALE_AFTER`` and the route runs the job again.
+A ``pending`` row whose lease is older than ``STALE_AFTER`` belongs to a job that died
+(server restart, database error). Only such rows, ``failed`` rows and new rows can be
+claimed, so two jobs, even in different API processes, never explain the same answer at the
+same time. ``read_feedback`` reports expired leases, and the route then runs the job again.
+An answer whose stored data cannot be read is stored as ``failed``; ``ready`` rows are never
+redone.
 """
 
 import logging
@@ -21,7 +25,7 @@ from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from threading import Lock
 from typing import Any, Protocol
@@ -53,8 +57,8 @@ logger = logging.getLogger("app.feedback")
 Transaction = Callable[[], AbstractContextManager[Cursor]]
 
 FEEDBACK_THREADS = 2  # concurrent feedback jobs per API process
-# A job that has not touched an answer for this long is presumed dead and is run again.
-# Comfortably longer than a normal job (up to 40 answers with a 30 s LLM timeout each).
+# Lease on a pending answer. A live job renews it after every answer, and one answer takes
+# at most about 3 minutes (two provider calls, each 30 s timeout + one retry after <= 30 s).
 STALE_AFTER = timedelta(minutes=10)
 _FINISHED = ("ready", "failed")
 
@@ -79,6 +83,10 @@ def database_transaction() -> Iterator[Cursor]:
         yield cursor
 
 
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
 def default_lang(env: Mapping[str, str] | None = None) -> Lang:
     """``FEEDBACK_DEFAULT_LANG`` (§13): ``en`` (default) or ``bn``."""
     value = (os.environ if env is None else env).get("FEEDBACK_DEFAULT_LANG", "").strip().lower()
@@ -96,30 +104,49 @@ class FeedbackWorker:
         *,
         lang: Lang = "en",
         transaction: Transaction = database_transaction,
+        now: Callable[[], datetime] = _utc_now,
     ) -> None:
         self.explainer = explainer
         self.lang = lang
         self.transaction = transaction
+        self.now = now
 
     def process(self, attempt_id: UUID) -> int:
-        """Explain every wrong or blank answer of a submitted attempt. Returns how many."""
+        """Explain the wrong or blank answers of a submitted attempt that no live job owns.
+
+        Returns how many answers this job claimed.
+        """
         with self.transaction() as db:
             db.execute(_WRONG_ANSWERS, (attempt_id,))
             rows = [row for row in db.fetchall() if row["feedback_status"] != "ready"]
             if not rows:
                 return 0
+            now = self.now()
             db.execute(
-                """INSERT INTO feedback(answer_id,lang,status)
-                SELECT unnest(%s::uuid[]),%s,'pending' ON CONFLICT (answer_id) DO UPDATE
-                SET status='pending',updated_at=now() WHERE feedback.status<>'ready'""",
-                ([row["answer_id"] for row in rows], self.lang),
+                """INSERT INTO feedback(answer_id,lang,status,updated_at)
+                SELECT unnest(%(ids)s::uuid[]),%(lang)s,'pending',%(now)s
+                ON CONFLICT (answer_id) DO UPDATE SET status='pending',updated_at=%(now)s
+                WHERE feedback.status='failed'
+                OR (feedback.status='pending' AND feedback.updated_at<%(expired)s)
+                RETURNING answer_id""",
+                {
+                    "ids": [row["answer_id"] for row in rows],
+                    "lang": self.lang,
+                    "now": now,
+                    "expired": now - STALE_AFTER,
+                },
             )
+            claimed = {row["answer_id"] for row in db.fetchall()}
+            rows = [row for row in rows if row["answer_id"] in claimed]
             transcripts = _load_transcripts(db, {row["audio_id"] for row in rows})
-        for row in rows:
-            self._explain_one(row, transcripts.get(row["audio_id"]))
+        for index, row in enumerate(rows):
+            later = [other["answer_id"] for other in rows[index + 1 :]]
+            self._explain_one(row, transcripts.get(row["audio_id"]), later)
         return len(rows)
 
-    def _explain_one(self, row: Mapping[str, Any], transcript: Transcript | None) -> None:
+    def _explain_one(
+        self, row: Mapping[str, Any], transcript: Transcript | None, later: list[UUID]
+    ) -> None:
         result: ExplainResult | None
         try:
             result = self.explainer.explain(build_context(row, transcript), self.lang)
@@ -128,30 +155,42 @@ class FeedbackWorker:
                 "feedback failed answer=%s error=%s", row["answer_id"], type(exc).__name__
             )
             result = None
-        self._save(row["answer_id"], result)
+        self._save(row["answer_id"], result, later)
 
-    def _save(self, answer_id: UUID, result: ExplainResult | None) -> None:
-        """Store one answer as ready, or failed when ``result`` is None."""
+    def _save(self, answer_id: UUID, result: ExplainResult | None, later: list[UUID]) -> None:
+        """Store one answer as ready (failed when ``result`` is None) and renew the lease on
+        the answers this job has still to do. A row another job already finished, after this
+        job's lease expired, is left as it is."""
+        now = self.now()
         try:
             with self.transaction() as db:
                 if result is None:
                     db.execute(
-                        "UPDATE feedback SET status='failed',updated_at=now() WHERE answer_id=%s",
-                        (answer_id,),
+                        """UPDATE feedback SET status='failed',updated_at=%s
+                        WHERE answer_id=%s AND status<>'ready'""",
+                        (now, answer_id),
                     )
-                    return
-                db.execute(
-                    """UPDATE feedback SET explanation=%s::jsonb,lang=%s,model=%s,
-                    prompt_version=%s,status='ready',updated_at=now() WHERE answer_id=%s""",
-                    (
-                        result.explanation.model_dump_json(),
-                        result.lang,
-                        result.model,
-                        result.prompt_version,
-                        answer_id,
-                    ),
-                )
-        except Exception as exc:  # the row stays pending; a later poll runs the job again
+                else:
+                    db.execute(
+                        """UPDATE feedback SET explanation=%s::jsonb,lang=%s,model=%s,
+                        prompt_version=%s,status='ready',updated_at=%s
+                        WHERE answer_id=%s AND status<>'ready'""",
+                        (
+                            result.explanation.model_dump_json(),
+                            result.lang,
+                            result.model,
+                            result.prompt_version,
+                            now,
+                            answer_id,
+                        ),
+                    )
+                if later:
+                    db.execute(
+                        """UPDATE feedback SET updated_at=%s
+                        WHERE answer_id=ANY(%s) AND status='pending'""",
+                        (now, later),
+                    )
+        except Exception as exc:  # the row stays pending; its lease expires and a poll reruns
             logger.warning("feedback not saved answer=%s error=%s", answer_id, type(exc).__name__)
 
 
@@ -221,10 +260,13 @@ def _load_transcripts(db: Cursor, audio_ids: set[UUID]) -> dict[UUID, Transcript
 # --------------------------------------------------------------------------- queue
 
 
-@cache
 def default_worker() -> FeedbackWorker:
-    """Worker from env (``LLM_*``, ``FEEDBACK_DEFAULT_LANG``). Without a usable LLM
-    configuration every answer gets the fallback template."""
+    """A worker for one job, from env (``LLM_*``, ``FEEDBACK_DEFAULT_LANG``). Without a usable
+    LLM configuration every answer gets the fallback template.
+
+    Built per job, not kept for the life of the process: ``LLMClient`` keeps a usage record
+    for every call it makes. Budget and cache state live in the database, so nothing is lost.
+    """
     settings = load_llm_settings()
     llm: StructuredLLM | None = None
     if settings.provider and settings.model_explainer:
@@ -322,7 +364,7 @@ class BackgroundFeedbackQueue:
 @dataclass(frozen=True)
 class FeedbackRead:
     feedback: Feedback
-    stale: bool  # some answer has waited longer than STALE_AFTER: run the job again
+    stale: bool  # an unfinished answer has no live job (lease expired): run the job again
 
 
 def read_feedback(db: Cursor, user_id: UUID, attempt_id: UUID, now: datetime) -> FeedbackRead:

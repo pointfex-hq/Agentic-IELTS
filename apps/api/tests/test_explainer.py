@@ -28,15 +28,19 @@ from app.services.feedback.explainer import (
     TEMPERATURE,
     ExplainContext,
     Explainer,
+    ExplainResult,
+    Lang,
     cache_key,
     check_explanation,
     fallback_explanation,
+    find_claims,
     load_prompt,
     marking_note,
     render_prompt,
     rulebook_rule,
 )
 from app.services.feedback.worker import (
+    STALE_AFTER,
     BackgroundFeedbackQueue,
     FeedbackJobs,
     FeedbackWorker,
@@ -124,11 +128,15 @@ GOOD = Explanation(
 )
 
 
-def _explanation(why: str, where: str = "At 00:41 the caller spells her surname.") -> Explanation:
+def _explanation(
+    why: str,
+    where: str = "At 00:41 the caller spells her surname.",
+    tip: str = "Listen for corrections.",
+) -> Explanation:
     return Explanation(
         why_wrong=why,
         where_in_audio=where,
-        tip="Listen for corrections.",
+        tip=tip,
         error_tag=ErrorTag.OTHER,
     )
 
@@ -361,7 +369,7 @@ def test_explainer_llm_chooses_only_llm_tags(
             ),
             None,
         ),
-        (_explanation("The correct answer is in the second turn."), "contradicts_answer_key"),
+        (_explanation("The correct answer is in the second turn."), "missing_correct_answer"),
         (_explanation("You picked the old surname."), "missing_correct_answer"),
         (
             _explanation(
@@ -429,6 +437,78 @@ def test_check_explanation_rejects_an_over_long_answer_called_correct() -> None:
 )
 def test_check_explanation_reads_bangla_claims(why: str, problem: str | None) -> None:
     assert check_explanation(_explanation(why), TEXT) == problem
+
+
+GOOD_CLAIM = 'The correct answer is "Greenwood".'
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        # Not claims: the phrase without a verb, a negation, a reported belief, a non-answer.
+        "সঠিক উত্তর লিখতে বানান খেয়াল করুন।",
+        "বেঠিক উত্তর এড়াতে মন দিয়ে শুনুন।",
+        "The correct answer is given at 00:41.",
+        'The correct answer is not "Greenfield".',
+        "The correct answer isn't Greenfield.",
+        'You may have thought the correct answer was "Greenfield".',
+        "Many learners think that the correct answer is Greenfield.",
+        '"Greenfield" সঠিক উত্তর নয়।',
+        '"Greenfield" সঠিক উত্তর ন\u09df।',  # the same with the precomposed য়
+        '"Greenfield" সঠিক উত্তর ভেবে অনেকে ভুল করেন।',
+        'আপনি হয়তো ভেবেছিলেন সঠিক উত্তর হলো "Greenfield"।',
+        "সঠিক উত্তর হলো দ্বিতীয় বার যে নামটি বলা হয় সেটি।",
+        "প্রথমে প্রশ্ন পড়ুন, তারপর সঠিক উত্তর লিখুন।",  # "write the correct answer": no verb
+        'বেঠিক উত্তর হলো "Greenfield"।',  # "the wrong answer is": ঠিক inside বেঠিক
+        'সঠিক উত্তর "Greenfield" নয়।',  # Bangla negates after the value
+        "সঠিক উত্তর হলো Greenfield নয়।",
+        '"Greenfield" নয়, "Greenwood" সঠিক উত্তর।',
+        # Claims that agree with the key.
+        'সঠিক উত্তর হলো "Greenwood"।',
+        '"Greenwood" সঠিক উত্তর।',
+        "Correct answer: greenwood",
+    ],
+)
+def test_check_explanation_ignores_what_is_not_a_wrong_claim(extra: str) -> None:
+    assert check_explanation(_explanation(f"{GOOD_CLAIM} {extra}"), TEXT) is None
+    assert check_explanation(_explanation(GOOD_CLAIM, tip=extra), TEXT) is None
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "The correct answer is Greenfield.",
+        "The right answer was Greenfield, which she says first.",
+        'সঠিক উত্তর হলো "Greenfield"।',
+        "সঠিক উত্তর হলো Greenfield।",
+        'সঠিক উত্তরটি "Greenfield"।',  # no verb, but a quoted answer
+        "সঠিক উত্তর: Greenfield",
+        '"Greenfield" হলো সঠিক উত্তর।',
+        '"Greenfield"-ই সঠিক উত্তর।',
+        '"Greenfield" সঠিক উত্তর।',
+        'The correct answer is "the second name she gives".',  # quoted: always a claim
+    ],
+)
+def test_check_explanation_rejects_a_second_wrong_claim(extra: str) -> None:
+    assert check_explanation(_explanation(f"{GOOD_CLAIM} {extra}"), TEXT) == (
+        "contradicts_answer_key"
+    )
+
+
+def test_find_claims_reads_unquoted_answers_only_when_they_look_like_answers() -> None:
+    city = replace(TEXT, correct_answers=("City Library",), accepted_answers=("City Library",))
+
+    assert find_claims("The correct answer is Greenwood.", TEXT) == ["Greenwood"]
+    assert find_claims("The correct answer is given at 00:41.", TEXT) == []
+    assert find_claims("The correct answer is the old name.", city) == ["the old name"]
+    assert find_claims("The correct answer is Greenfield, the old name you wrote.", TEXT) == [
+        "Greenfield"
+    ]
+    assert find_claims("The correct answer is in the garden room.", CHOICE) == [
+        "in the garden room"
+    ]
+    assert find_claims("The correct answer is in the second part.", CHOICE) == []
+    assert find_claims("The correct answer is A or maybe C.", CHOICE) == ["A or maybe C"]
 
 
 def test_check_explanation_mcq_multi_accepts_the_group_set() -> None:
@@ -549,6 +629,41 @@ def test_cache_key_uses_question_normalized_response_version_and_lang() -> None:
     assert key != cache_key(replace(TEXT, question_id=uuid4()), "en")
     assert key != cache_key(replace(TEXT, response="Greenfeld"), "en")
     assert PROMPT_VERSION in key and "greenfield" in key
+
+
+def _without_learner_answer(user: str) -> str:
+    return re.sub(r"(?m)^Learner's answer: .*$", "", user)
+
+
+def test_cache_key_covers_every_learner_input() -> None:
+    """Two answers that share a cache key must get the same prompt, apart from the spelling
+    of the learner's own answer (the key uses the normalized answer, §11)."""
+    keys_bcd = replace(MULTI, correct_answers=("B", "C", "D"))
+    variants = [
+        TEXT,
+        replace(TEXT, response="  GREENFIELD. "),
+        replace(TEXT, reason_code=ReasonCode.SPELLING_NEAR_MISS),
+        replace(TEXT, stored_tags=("distractor_trap",)),
+        replace(TEXT, stored_tags=("missed_signpost",)),
+        replace(TEXT, stored_tags=("not_a_tag",)),
+        keys_bcd,
+        replace(keys_bcd, group_choices=("B", "C")),  # missed D
+        replace(keys_bcd, group_choices=("B", "D")),  # missed C
+        replace(keys_bcd, group_choices=("B", "C", "D")),
+        replace(MULTI, response="A", group_choices=("A", "B")),
+        replace(MULTI, response="A", group_choices=("A", "C")),
+        MATCHING,
+        replace(MATCHING, group_choices=("B", "C")),
+    ]
+    prompts: dict[str, str] = {}
+    for context in variants:
+        user = _without_learner_answer(render_prompt(context, "en").user)
+        key = cache_key(context, "en")
+        assert prompts.setdefault(key, user) == user, context
+    assert len(set(prompts.values())) == len(prompts)  # no needless cache splits either
+    assert cache_key(replace(MULTI, group_choices=("B", "C")), "en") != cache_key(
+        replace(MULTI, group_choices=("B", "D")), "en"
+    )
 
 
 def test_default_lang_reads_feedback_default_lang() -> None:
@@ -806,9 +921,19 @@ def test_feedback_route_is_only_for_the_owners_submitted_attempts(
     assert client.get(f"/api/v1/attempts/{attempt}/feedback").status_code == 401
 
 
+T0 = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
+
+
+def _clock(*times: datetime) -> Callable[[], datetime]:
+    """A clock that returns ``times`` in order, then keeps returning the last one."""
+    queue = list(times)
+    return lambda: queue.pop(0) if len(queue) > 1 else queue[0]
+
+
 def test_worker_keeps_going_when_saving_one_answer_fails(
     conn: psycopg.Connection[dict[str, Any]],
     db: Cursor,
+    tx: Transaction,
     scenario: tuple[UUID, UUID, list[dict[str, Any]]],
 ) -> None:
     _, attempt, _ = scenario
@@ -823,12 +948,92 @@ def test_worker_keeps_going_when_saving_one_answer_fails(
         with conn.transaction(), conn.cursor() as cursor:
             yield cursor
 
-    worker = FeedbackWorker(Explainer(None, model=MODEL), transaction=flaky)
+    worker = FeedbackWorker(Explainer(None, model=MODEL), transaction=flaky, now=lambda: T0)
     assert worker.process(attempt) == 2
-
     assert [row["status"] for row in _rows(db, attempt)] == ["pending", "ready"]
-    assert worker.process(attempt) == 1  # a rerun finishes the answer left pending
+
+    def rerun(at: datetime) -> int:
+        return FeedbackWorker(Explainer(None, model=MODEL), transaction=tx, now=lambda: at).process(
+            attempt
+        )
+
+    assert rerun(T0 + STALE_AFTER / 2) == 0  # the lease has not expired: maybe a live job
+    assert rerun(T0 + STALE_AFTER + timedelta(seconds=1)) == 1  # it has: take the answer over
     assert [row["status"] for row in _rows(db, attempt)] == ["ready", "ready"]
+
+
+def test_worker_renews_its_lease_so_no_second_job_takes_over(
+    db: Cursor, tx: Transaction, scenario: tuple[UUID, UUID, list[dict[str, Any]]]
+) -> None:
+    """A slow job outlives STALE_AFTER, but every saved answer renews the lease on the rest."""
+    _, attempt, _ = scenario
+    rival_claims: list[int] = []
+
+    def slow_tutor(call: FakeCall) -> Explanation:
+        if len(rival_claims) == 0 and "Learner's answer: (blank)" in call.user:
+            # The second answer, 15 minutes after the job claimed both. Another process
+            # polls and runs the job again; the first answer was saved at T0 + 9 min.
+            rival = FeedbackWorker(
+                Explainer(None, model=MODEL), transaction=tx, now=lambda: T0 + timedelta(minutes=15)
+            )
+            rival_claims.append(rival.process(attempt))
+        return _tutor(call)
+
+    fake = FakeLLMClient({"Explanation": slow_tutor})
+    clock = _clock(T0, T0 + timedelta(minutes=9), T0 + timedelta(minutes=18))
+    worker = FeedbackWorker(Explainer(fake, model=MODEL), transaction=tx, now=clock)
+
+    assert worker.process(attempt) == 2
+    assert rival_claims == [0]
+    assert [(row["status"], row["model"]) for row in _rows(db, attempt)] == [("ready", MODEL)] * 2
+
+
+def test_a_late_job_never_overwrites_an_answer_another_job_finished(
+    db: Cursor, tx: Transaction, scenario: tuple[UUID, UUID, list[dict[str, Any]]]
+) -> None:
+    """Job A stalls past its lease; job B takes over and finishes both answers. When A wakes
+    up it must not replace B's explanations: not with ``failed``, not with its own reply."""
+    _, attempt, _ = scenario
+    late = T0 + STALE_AFTER + timedelta(minutes=1)
+
+    class Stalls(Explainer):
+        stalled = False
+
+        def explain(self, context: ExplainContext, lang: Lang = "en") -> ExplainResult:
+            if not self.stalled:
+                self.stalled = True
+                job_b = FeedbackWorker(
+                    Explainer(None, model=MODEL), transaction=tx, now=lambda: late
+                )
+                assert job_b.process(attempt) == 2  # both of A's leases have expired
+                raise RuntimeError("A's first answer fails after the takeover")
+            return super().explain(context, lang)
+
+    job_a = FeedbackWorker(
+        Stalls(FakeLLMClient({"Explanation": _tutor}), model=MODEL), transaction=tx, now=lambda: T0
+    )
+    job_a.process(attempt)
+
+    rows = _rows(db, attempt)
+    assert [(row["status"], row["model"]) for row in rows] == [("ready", None)] * 2  # B's rows
+
+
+def test_workers_never_claim_the_same_answer_twice(
+    db: Cursor, tx: Transaction, scenario: tuple[UUID, UUID, list[dict[str, Any]]]
+) -> None:
+    _, attempt, _ = scenario
+    with tx() as cursor:  # a job in another process has just claimed both answers
+        cursor.execute(
+            """INSERT INTO feedback(answer_id,lang,status,updated_at)
+            SELECT a.id,'en','pending',%s FROM answers a
+            WHERE a.attempt_id=%s AND a.is_correct IS FALSE""",
+            (T0, attempt),
+        )
+    fake = FakeLLMClient({"Explanation": _tutor})
+    worker = FeedbackWorker(Explainer(fake, model=MODEL), transaction=tx, now=lambda: T0)
+
+    assert worker.process(attempt) == 0
+    assert fake.calls == []
 
 
 def test_feedback_route_reruns_a_job_that_died(
@@ -846,7 +1051,7 @@ def test_feedback_route_reruns_a_job_that_died(
     assert client.get(path, headers=as_user(user)).json()["status"] == "pending"
     queue.enqueue.assert_not_called()  # just submitted: the job may still be running
 
-    clock.now = datetime.now(UTC) + timedelta(minutes=11)  # no job ever touched the answers
+    clock.now = datetime.now(UTC) + STALE_AFTER + timedelta(minutes=1)  # no job ever ran
     assert client.get(path, headers=as_user(user)).json()["status"] == "pending"
     queue.enqueue.assert_called_once_with(attempt)
 
@@ -907,14 +1112,6 @@ def test_feedback_jobs_run_off_the_request_threads_one_per_attempt() -> None:
         jobs.submit(attempt, lambda: None)
 
 
-@pytest.fixture
-def fresh_default_worker() -> Iterator[None]:
-    worker_module.default_worker.cache_clear()
-    yield
-    worker_module.default_worker.cache_clear()
-
-
-@pytest.mark.usefixtures("fresh_default_worker")
 def test_default_worker_without_llm_settings_uses_the_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -928,7 +1125,20 @@ def test_default_worker_without_llm_settings_uses_the_fallback(
     assert isinstance(worker.explainer.cache, ResultCache)  # checked replies go to llm_cache
 
 
-@pytest.mark.usefixtures("fresh_default_worker")
+def test_default_worker_builds_a_new_llm_client_for_every_job(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LLMClient keeps a usage record per call, so one client must not live for the process."""
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.setenv("LLM_MODEL_EXPLAINER", MODEL)
+    monkeypatch.setattr(worker_module, "create_llm_client", lambda settings: FakeLLMClient({}))
+
+    first, second = worker_module.default_worker(), worker_module.default_worker()
+
+    assert isinstance(first.explainer.llm, FakeLLMClient)
+    assert first.explainer.llm is not second.explainer.llm
+
+
 def test_default_worker_survives_a_broken_llm_setup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_PROVIDER", "groq")
     monkeypatch.setenv("LLM_MODEL_EXPLAINER", MODEL)

@@ -182,19 +182,42 @@ _CLAIM_VALUE = (
     rf"(?P<claim>{_QUOTED_CLAIM}"
     r"|(?:[^\s.,;!?\n।\"\u201c]|[.,](?=\d))(?:[^.,;!?\n।]|[.,](?=\d)){0,119})"
 )
-_BN_CORRECT_ANSWER = r"(?:সঠিক|ঠিক)\s*উত্তর(?:টি|টা|গুলো)?"
+# A claim needs a verb or a colon: "the correct answer is X", "সঠিক উত্তর হলো X". The bare
+# phrase ("to write the correct answer, ...", "সঠিক উত্তর লিখতে ...") is not a claim, and
+# neither is a negated one ("is not X", "\"X\" সঠিক উত্তর নয়").
+_BN = "\u0980-\u09ff"  # Bengali block: letters, vowel signs and digits
+_BN_CORRECT_ANSWER = rf"(?<![{_BN}])(?:সঠিক|ঠিক)\s*উত্তর(?:টি|টা|গুলো|গুলি)?"
+_BN_COPULA = r"(?:হলো|হল|হচ্ছে|ছিল|হবে)"
+_BN_NOT = rf"(?:ন(?:\u09df|\u09af\u09bc)|না)(?![{_BN}])"  # নয় (either encoding) or না
 _CLAIMS = (
     # "The correct answer is X", "Correct answer: X", "the right answers are B and D".
     re.compile(
-        r"\b(?:correct|right)\s+answers?"
-        r"(?:\s*:|\s+(?:is|was|are|were|would\s+be|should\s+be|should\s+have\s+been)\b:?)\s*"
-        + _CLAIM_VALUE,
+        r"(?<!\w)(?:correct|right)\s+answers?"
+        r"(?:\s*:|\s+(?:is|was|are|were|would\s+be|should\s+be|should\s+have\s+been)\b:?)"
+        r"(?!\s*(?:not|never)\b)\s*" + _CLAIM_VALUE,
         re.IGNORECASE,
     ),
-    # Bangla, answer after: "সঠিক উত্তর হলো X", "সঠিক উত্তর: X".
-    re.compile(_BN_CORRECT_ANSWER + r"\s*(?:হলো|হল|হচ্ছে|ছিল)?\s*:?\s*" + _CLAIM_VALUE),
-    # Bangla, quoted answer first: "\"X\" হলো সঠিক উত্তর".
-    re.compile(rf"(?P<claim>{_QUOTED_CLAIM})\s*(?:ই|হলো|হল|হচ্ছে|ছিল)?\s*" + _BN_CORRECT_ANSWER),
+    # Bangla, answer after: "সঠিক উত্তর হলো X", "সঠিক উত্তর: X", "সঠিক উত্তর \"X\"" (no verb
+    # is needed in Bangla, but then only a quoted answer counts).
+    re.compile(
+        _BN_CORRECT_ANSWER + rf"\s*(?:{_BN_COPULA}\s*:?|:|(?=[\"\u201c]))\s*" + _CLAIM_VALUE
+    ),
+    # Bangla, quoted answer first: "\"X\" হলো সঠিক উত্তর", "\"X\" সঠিক উত্তর".
+    re.compile(
+        rf"(?P<claim>{_QUOTED_CLAIM})\s*(?:-?ই|{_BN_COPULA})?\s*"
+        + _BN_CORRECT_ANSWER
+        + rf"(?!\s*(?:{_BN_NOT}|ভেবে|মনে\s*কর))"
+    ),
+)
+# Bangla negates after the value: "সঠিক উত্তর \"X\" নয়" (the correct answer is not X).
+_BN_NEGATED_AFTER = re.compile(rf"\s*{_BN_NOT}")
+_BN_ENDS_NEGATED = re.compile(rf"(?:^|\s){_BN_NOT}\s*$")
+# "You may have thought the correct answer was X" reports the learner's belief: not a claim.
+_REPORTED_BELIEF = re.compile(
+    r"(?:\b(?:think|thinks|thinking|thought|believe[ds]?|believing|assume[ds]?|assuming"
+    r"|guess(?:ed|es)?|expect(?:s|ed)?|feel|feels|felt|seem(?:s|ed)?)(?:\s+(?:that|the))*"
+    rf"|(?:ভেবে|মনে\s*কর)[{_BN}]*)\s*$",
+    re.IGNORECASE,
 )
 _QUOTE = re.compile(r"\"(?P<a>[^\"\n]+)\"|\u201c(?P<b>[^\u201d\n]+)\u201d")
 _QUOTE_MARKS = "\"'\u2018\u2019\u201c\u201d "
@@ -387,9 +410,13 @@ def marking_note(context: ExplainContext) -> str | None:
 def cache_key(context: ExplainContext, lang: Lang) -> str:
     """Cache input (§11): question, normalized response, prompt version and language.
 
-    The reason code is added because the prompt depends on it, and for matching and
-    mcq_multi the same letter can be marked differently depending on the other slots.
+    Everything else in the prompt that can differ between two learners with the same
+    normalized answer is added too, so a cached reply is never shown to a learner it was not
+    written for: the reason code, the marking note (it names the correct letters this learner
+    missed in the group) and the required error tag (stored tags can differ per answer).
+    ``test_cache_key_covers_every_learner_input`` keeps this list complete.
     """
+    known_tag = context.known_tag
     return json.dumps(
         [
             "feedback",
@@ -398,6 +425,8 @@ def cache_key(context: ExplainContext, lang: Lang) -> str:
             context.normalized_response,
             lang,
             context.reason_code.value,
+            marking_note(context),
+            known_tag.value if known_tag else None,
         ],
         ensure_ascii=False,
     )
@@ -497,7 +526,7 @@ def check_explanation(explanation: Explanation, context: ExplainContext) -> str 
     text = "\n".join(parts)  # a claim or quote never runs on into the next field
     if len(text) > MAX_EXPLANATION_CHARS:
         return "too_long"
-    claims = [match.group("claim") for pattern in _CLAIMS for match in pattern.finditer(text)]
+    claims = find_claims(text, context)
     if not claims:
         return "missing_correct_answer"
     if not all(_claim_matches_key(claim, context) for claim in claims):
@@ -505,6 +534,42 @@ def check_explanation(explanation: Explanation, context: ExplainContext) -> str 
     if not _quotes_allowed(text, context):
         return "quote_not_in_transcript"
     return None
+
+
+def find_claims(text: str, context: ExplainContext) -> list[str]:
+    """The answers ``text`` states to be correct.
+
+    A quoted value is always a claim. An unquoted one is a claim only when it looks like an
+    answer to this question: the learner's own answer, an option letter or option text, or
+    (text questions) at most one word longer than the longest accepted answer. So "the
+    correct answer is given at 00:41" is not read as the claimed answer "given at 00:41".
+    """
+    claims: list[str] = []
+    for pattern in _CLAIMS:
+        for match in pattern.finditer(text):
+            if _REPORTED_BELIEF.search(text, 0, match.start()):
+                continue
+            claim = match.group("claim").strip()
+            if _BN_NEGATED_AFTER.match(text, match.end()) or _BN_ENDS_NEGATED.search(claim):
+                continue
+            if claim[:1] in '"\u201c' or _looks_like_answer(claim, context):
+                claims.append(claim)
+    return claims
+
+
+def _looks_like_answer(value: str, context: ExplainContext) -> bool:
+    claimed = normalize(value)
+    if not claimed:
+        return False
+    if context.normalized_response and claimed == normalize(context.normalized_response):
+        return True
+    if not context.is_text:
+        keys = {option.key.upper() for option in context.options}
+        named = set(_OPTION_KEY.findall(value)) & keys
+        return bool(named) or _contains_any(claimed, _option_texts(context, keys))
+    answers = (*context.correct_answers, *context.accepted_answers)
+    longest = max((len(normalize(answer).split()) for answer in answers), default=1)
+    return len(claimed.split()) <= longest + 1
 
 
 def _contains_any(text: str, phrases: Iterable[str]) -> bool:
