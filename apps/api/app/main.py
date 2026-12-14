@@ -24,6 +24,7 @@ from app.routers import (
     audio,
     audio_files,
     auth,
+    feedback,
     progress,
     results,
     tests,
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
         audio,
         audio_files,
         results,
+        feedback,
         progress,
         admin,
     ):

@@ -1,0 +1,261 @@
+"""Feedback job and feedback reads (MASTER_CONTEXT §5, §7, §11; L-29).
+
+After ``POST /attempts/{id}/submit`` commits, the submit route schedules
+``BackgroundFeedbackQueue.enqueue`` with FastAPI ``BackgroundTasks``, which runs after the
+response is sent. ``FeedbackWorker.process`` then:
+
+1. marks every wrong or blank answer of the attempt ``pending`` in ``feedback`` (one commit);
+2. explains each answer (LLM, or the fallback template) with no transaction open;
+3. stores each explanation as ``ready`` in its own commit, so polling shows progress.
+
+An answer whose stored data cannot be read is stored as ``failed``. Running the job again is
+safe: answers that are already ``ready`` are skipped. ``GET /attempts/{id}/feedback`` reads
+the rows with ``read_feedback``.
+"""
+
+import logging
+import os
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import AbstractContextManager, contextmanager
+from functools import cache
+from typing import Any
+from uuid import UUID
+
+import psycopg
+from psycopg.rows import dict_row
+
+from app.deps import Cursor
+from app.errors import ApiError, ErrorCode
+from app.schemas.http import Feedback, FeedbackItem
+from app.services.feedback.explainer import ExplainContext, Explainer, Lang
+from app.services.sessions import owned_attempt
+from listening_core.config import load_llm_settings
+from listening_core.llm.client import StructuredLLM, create_llm_client
+from listening_core.schemas.grading import ReasonCode
+from listening_core.schemas.question_bank import (
+    Evidence,
+    Option,
+    QuestionType,
+    WordLimit,
+    is_text_answer,
+)
+from listening_core.schemas.transcript import Transcript
+
+logger = logging.getLogger("app.feedback")
+
+Transaction = Callable[[], AbstractContextManager[Cursor]]
+
+_WRONG_ANSWERS = """SELECT a.id AS answer_id,a.question_id,a.response,a.reason_code,a.error_tags,
+q.prompt,q.correct_answer,q.accepted_answers,q.evidence,q.distractor_note,
+g.type,g.instructions,g.word_limit,g.options,s.audio_id,f.status AS feedback_status,
+(SELECT jsonb_agg(o.correct_answer ORDER BY o.number) FROM questions o WHERE o.group_id=g.id)
+AS group_keys
+FROM attempts t JOIN answers a ON a.attempt_id=t.id JOIN questions q ON q.id=a.question_id
+JOIN question_groups g ON g.id=q.group_id JOIN sections s ON s.id=g.section_id
+LEFT JOIN feedback f ON f.answer_id=a.id
+WHERE t.id=%s AND t.status='submitted' AND a.is_correct IS FALSE ORDER BY q.number"""
+
+
+@contextmanager
+def database_transaction() -> Iterator[Cursor]:
+    """One transaction on its own connection, committed when the block ends without error."""
+    url = os.environ["DATABASE_URL"]
+    with psycopg.connect(url, row_factory=dict_row) as connection, connection.cursor() as cursor:
+        yield cursor
+
+
+def default_lang(env: Mapping[str, str] | None = None) -> Lang:
+    """``FEEDBACK_DEFAULT_LANG`` (§13): ``en`` (default) or ``bn``."""
+    value = (os.environ if env is None else env).get("FEEDBACK_DEFAULT_LANG", "").strip().lower()
+    if value == "bn":
+        return "bn"
+    if value not in ("", "en"):
+        logger.warning("FEEDBACK_DEFAULT_LANG=%r is not en or bn; using en", value)
+    return "en"
+
+
+class FeedbackWorker:
+    def __init__(
+        self,
+        explainer: Explainer,
+        *,
+        lang: Lang = "en",
+        transaction: Transaction = database_transaction,
+    ) -> None:
+        self.explainer = explainer
+        self.lang = lang
+        self.transaction = transaction
+
+    def process(self, attempt_id: UUID) -> int:
+        """Explain every wrong or blank answer of a submitted attempt. Returns how many."""
+        with self.transaction() as db:
+            db.execute(_WRONG_ANSWERS, (attempt_id,))
+            rows = [row for row in db.fetchall() if row["feedback_status"] != "ready"]
+            if not rows:
+                return 0
+            db.execute(
+                """INSERT INTO feedback(answer_id,lang,status)
+                SELECT unnest(%s::uuid[]),%s,'pending' ON CONFLICT (answer_id) DO UPDATE
+                SET status='pending',updated_at=now() WHERE feedback.status<>'ready'""",
+                ([row["answer_id"] for row in rows], self.lang),
+            )
+            transcripts = _load_transcripts(db, {row["audio_id"] for row in rows})
+        for row in rows:
+            self._explain_one(row, transcripts.get(row["audio_id"]))
+        return len(rows)
+
+    def _explain_one(self, row: Mapping[str, Any], transcript: Transcript | None) -> None:
+        try:
+            result = self.explainer.explain(build_context(row, transcript), self.lang)
+        except Exception as exc:  # bad stored data must not stop the other answers
+            logger.warning(
+                "feedback failed answer=%s error=%s", row["answer_id"], type(exc).__name__
+            )
+            with self.transaction() as db:
+                db.execute(
+                    "UPDATE feedback SET status='failed',updated_at=now() WHERE answer_id=%s",
+                    (row["answer_id"],),
+                )
+            return
+        with self.transaction() as db:
+            db.execute(
+                """UPDATE feedback SET explanation=%s::jsonb,lang=%s,model=%s,prompt_version=%s,
+                status='ready',updated_at=now() WHERE answer_id=%s""",
+                (
+                    result.explanation.model_dump_json(),
+                    result.lang,
+                    result.model,
+                    result.prompt_version,
+                    row["answer_id"],
+                ),
+            )
+
+
+def build_context(row: Mapping[str, Any], transcript: Transcript | None) -> ExplainContext:
+    """Turn one ``_WRONG_ANSWERS`` row into the explainer's input."""
+    question_type = QuestionType(row["type"])
+    if is_text_answer(question_type):
+        correct: tuple[str, ...] = (str(row["correct_answer"]),)
+    elif question_type == QuestionType.MCQ_MULTI:
+        keys = (key for value in row["group_keys"] or () for key in _keys(value))
+        correct = tuple(dict.fromkeys(keys))
+    else:
+        correct = _keys(row["correct_answer"])
+    return ExplainContext(
+        question_id=row["question_id"],
+        question_type=question_type,
+        prompt=row["prompt"] or {},
+        instructions=row["instructions"],
+        word_limit=None
+        if row["word_limit"] is None
+        else WordLimit.model_validate(row["word_limit"]),
+        options=tuple(Option.model_validate(option) for option in row["options"] or ()),
+        response=_response_value(row["response"]),
+        correct_answers=correct,
+        accepted_answers=tuple(str(answer) for answer in row["accepted_answers"] or ()),
+        evidence=Evidence.model_validate(row["evidence"]),
+        distractor_note=row["distractor_note"],
+        reason_code=_reason(row["reason_code"]),
+        stored_tags=tuple(row["error_tags"] or ()),
+        transcript=transcript,
+    )
+
+
+def _keys(value: Any) -> tuple[str, ...]:
+    return tuple(str(key) for key in value) if isinstance(value, list) else (str(value),)
+
+
+def _response_value(response: Any) -> str | None:
+    if isinstance(response, dict):
+        value = response.get("text", response.get("choice"))
+        return value if isinstance(value, str) else None
+    return None
+
+
+def _reason(code: str | None) -> ReasonCode:
+    """The stored reason code; anything unknown (or ``correct`` on a wrong row) is ``wrong``."""
+    if code is None or code not in ReasonCode or code == ReasonCode.CORRECT:
+        return ReasonCode.WRONG
+    return ReasonCode(code)
+
+
+def _load_transcripts(db: Cursor, audio_ids: set[UUID]) -> dict[UUID, Transcript]:
+    db.execute(
+        "SELECT audio_id,source,segments FROM transcripts WHERE audio_id=ANY(%s)",
+        (list(audio_ids),),
+    )
+    transcripts: dict[UUID, Transcript] = {}
+    for row in db.fetchall():
+        try:
+            transcripts[row["audio_id"]] = Transcript.model_validate(row)
+        except ValueError:
+            logger.warning("transcript unreadable audio=%s; using the fallback", row["audio_id"])
+    return transcripts
+
+
+# --------------------------------------------------------------------------- queue
+
+
+@cache
+def default_worker() -> FeedbackWorker:
+    """Worker from env (``LLM_*``, ``FEEDBACK_DEFAULT_LANG``). Without a usable LLM
+    configuration every answer gets the fallback template."""
+    settings = load_llm_settings()
+    llm: StructuredLLM | None = None
+    if settings.provider and settings.model_explainer:
+        try:
+            llm = create_llm_client(settings)
+        except ValueError as exc:
+            logger.warning("feedback LLM disabled: %s", exc)
+    return FeedbackWorker(Explainer(llm, model=settings.model_explainer), lang=default_lang())
+
+
+class BackgroundFeedbackQueue:
+    """``FeedbackQueue`` for FastAPI ``BackgroundTasks``.
+
+    The submit route calls ``background.add_task(queue.enqueue, attempt_id)``, so ``enqueue``
+    runs in-process after the response is sent. A real job queue can replace this class
+    later without changing the submit route.
+    """
+
+    def __init__(self, worker: Callable[[], FeedbackWorker] = default_worker) -> None:
+        self._worker = worker
+
+    def enqueue(self, attempt_id: UUID) -> None:
+        try:
+            self._worker().process(attempt_id)
+        except Exception as exc:  # never crash the server; unprocessed rows stay pending
+            logger.warning(
+                "feedback job failed attempt=%s error=%s", attempt_id, type(exc).__name__
+            )
+
+
+# --------------------------------------------------------------------------- read
+
+
+def read_feedback(db: Cursor, user_id: UUID, attempt_id: UUID) -> Feedback:
+    """Explanations for the wrong and blank answers of the user's submitted attempt.
+
+    ``status`` is ``pending`` while any of them has no finished row (``ready`` or ``failed``).
+    """
+    attempt = owned_attempt(db, user_id, attempt_id)
+    if attempt["status"] != "submitted":
+        raise ApiError(409, ErrorCode.ATTEMPT_NOT_SUBMITTED)
+    db.execute(
+        """SELECT a.question_id,f.status,f.explanation FROM answers a
+        JOIN questions q ON q.id=a.question_id LEFT JOIN feedback f ON f.answer_id=a.id
+        WHERE a.attempt_id=%s AND a.is_correct IS FALSE ORDER BY q.number""",
+        (attempt_id,),
+    )
+    rows = db.fetchall()
+    finished = all(row["status"] in ("ready", "failed") for row in rows)
+    return Feedback(
+        status="ready" if finished else "pending",
+        items=[
+            FeedbackItem(
+                question_id=row["question_id"],
+                explanation=row["explanation"] if row["status"] == "ready" else None,
+            )
+            for row in rows
+        ],
+    )
