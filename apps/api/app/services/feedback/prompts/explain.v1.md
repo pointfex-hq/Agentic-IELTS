@@ -22,10 +22,12 @@ Fill in the Explanation fields like this:
   whatever language you write in:
   The correct answer is "<correct answer>".
   Use the words correct, right, valid and "the answer" only about the correct answer. Never
-  say the learner's answer or a wrong option is, seems or sounds correct.
+  say the learner's answer or a wrong option is, seems or sounds correct, is accepted or
+  gets a mark.
 - where_in_audio: 1 short sentence. Give the time of the evidence (mm:ss) and quote the
   words that give the answer, copied word for word from the transcript window, in double
-  quotes. Put only words from the transcript window or the instructions in double quotes.
+  quotes, in one piece. Put only words from the transcript window or the instructions in
+  double quotes.
 - tip: 1 short, practical tip the learner can use next time.
 - error_tag: if a required error tag is given below, use exactly that value. Otherwise
   choose the most likely cause from the values listed there.

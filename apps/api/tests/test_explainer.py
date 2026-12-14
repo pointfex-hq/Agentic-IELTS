@@ -704,7 +704,83 @@ CITY = replace(
     correct_answers=("City Library",),
     accepted_answers=("City Library",),
 )
+FIVE = replace(
+    CHOICE,
+    question_type=QuestionType.MATCHING,
+    options=(
+        *CHOICE.options,
+        Option(key="D", text="the terrace"),
+        Option(key="E", text="the bar"),
+    ),
+    response="E",
+)
+
+
 ADVERSARIAL_WRONG = [
+    (CHOICE, _B + "You picked option a because it is mentioned first, and it is correct."),
+    (TEXT, _G + 'Greenfield সঠিক, "Greenwood" নয়।'),  # নয় after the comma is about Greenwood
+    # Probed before pushing the sixth fixes: more verbs, quantifiers, praise, the answer key.
+    (TEXT, _G + "Greenfield would be marked as correct."),
+    (TEXT, _G + "Greenfield is equally right."),
+    (TEXT, _G + "Writing Greenfield is fine."),
+    (TEXT, _G + "Greenfield is a valid answer."),
+    (TEXT, _G + "Greenfield is one of the accepted answers."),
+    (TEXT, _G + "Greenfield is OK."),
+    (TEXT, _G + "Greenfield also gets full marks."),
+    (TEXT, _G + "The examiner accepts Greenfield."),
+    (TEXT, _G + "Greenfield is allowed."),
+    (TEXT, _G + "You can also write Greenfield."),
+    (TEXT, _G + "Both spellings are correct."),
+    (TEXT, _G + "Either name is fine."),
+    (TEXT, _G + "Greenfield-ও ঠিক।"),
+    (TEXT, _G + "Greenfield is hardly wrong."),
+    (TEXT, _G + "There's nothing wrong with Greenfield."),
+    (TEXT, _G + "You won't lose a mark for Greenfield."),
+    (CHOICE, _B + "A works too."),
+    (CHOICE, _B + "A counts as well."),
+    (TEXT, _G + "You weren't wrong."),
+    (TEXT, _G + "Greenfield matches the answer key."),
+    (TEXT, _G + "Greenfield is in the answer key."),
+    (TEXT, _G + "Greenfield would have been right."),
+    (TEXT, _G + "Greenfield is exactly right."),
+    (TEXT, _G + "Greenfield is perfect."),
+    (TEXT, _G + "You wrote Greenfield. Well done."),
+    (TEXT, _G + "You wrote Greenfield. Both are correct."),
+    (TEXT, _G + "If your answer is Greenfield, it is also correct."),
+    (TEXT, _G + "If you wrote Greenfield, you were right."),
+    (TEXT, _G + "Is Greenfield correct? Yes."),
+    (TEXT, _G + "Greenfield is no less correct."),
+    # Sixth review: the learner's answer named without its words, more verbs, double negatives.
+    (TEXT, _G + "Your answer would also be accepted."),
+    (TEXT, _G + "You were right too."),
+    (TEXT, _G + "You're right as well."),
+    (TEXT, _G + "What you wrote is also fine."),
+    (TEXT, _G + "Greenfield also works."),
+    (TEXT, _G + "Greenfield gets the mark too."),
+    (TEXT, _G + "You would still get the mark for Greenfield."),
+    (TEXT, _G + "Greenfield is not incorrect."),
+    (TEXT, _G + "Greenfield isn't wrong either."),
+    (TEXT, _G + "Greenfield লিখলেও নম্বর পাবেন।"),
+    (TEXT, _G + "আপনার উত্তরও সঠিক।"),
+    (TEXT, _G + "Greenfield ভুল নয়।"),
+    (TEXT, _G + '"Greenfield" সঠিক, ভুল নয়।'),
+    (CHOICE, _B + "c is correct too."),
+    (CHOICE, _B + "Option a is also correct."),
+    # Sixth review: a contrast word that opens an aside, not a new clause.
+    (TEXT, _G + "Greenfield, though it sounds different, is also correct."),
+    (TEXT, _G + "Greenfield, while less common, is also accepted."),
+    (TEXT, _G + "Greenfield is, however, also correct."),
+    (TEXT, _G + "Greenfield (though it sounds different) is also correct."),
+    (TEXT, _G + "Greenfield \u2014 though rare \u2014 is also correct."),
+    # Sixth review: a negation that belongs to something else.
+    (TEXT, _G + "Don't worry, Greenfield would also be accepted."),
+    (TEXT, _G + "Never mind: Greenfield would also be accepted."),
+    (TEXT, _G + "Do not panic, Greenfield would also be accepted."),
+    (TEXT, _G + 'Don\'t worry, "Greenfield" is also correct.'),
+    # The answer in one sentence, the verdict in the next.
+    (TEXT, _G + 'You wrote "Greenfield". That is also correct.'),
+    (TEXT, _G + "You chose Greenfield. It would be accepted too."),
+    (TEXT, "Greenwood is correct. So is Greenfield."),
     (TEXT, _G + '"Greenfield" শোনা কথা অনুযায়ী সঠিক।'),  # শোনা ends in না but is not "no"
     (TEXT, _G + "If you feel unsure, the answer is Greenfield."),  # belief cut off by a comma
     (TEXT, _G + "Both Greenfield and Greenwood are correct."),
@@ -729,6 +805,44 @@ ADVERSARIAL_WRONG = [
     (TEXT, _G + 'At 00:41 she says "It\'s Greenfield".'),
 ]
 ADVERSARIAL_FINE = [
+    (FIVE, _B + "The correct answer comes after signposts, e.g. 'instead'."),
+    (TEXT, _G + "You can hear Greenfield first, then the correction."),
+    (TEXT, _G + "Greenfield is mentioned first; the answer comes after the correction."),
+    (TEXT, _G + "Right after Greenfield, she says 'no, sorry'."),
+    (TEXT, _G + "It's easy to write Greenfield because it comes first."),
+    (TEXT, _G + "Writing Greenfield is a common mistake."),
+    (TEXT, _G + "Both names start with Green, so listen to the end."),
+    (TEXT, "Either way, the correct answer is Greenwood."),
+    (TEXT, _G + "Greenfield gets mentioned first."),
+    (TEXT, _G + "You may have heard Greenfield first."),
+    (TEXT, _G + "Don't write Greenfield, even though you hear it first."),
+    (TEXT, _G + "Check that your answer is correct before you move on."),
+    (TEXT, _G + "Make sure your spelling is correct."),
+    (TEXT, _G + "Greenfield বলার ঠিক পরে তিনি নিজেকে সংশোধন করেন।"),
+    (TEXT, _G + "Greenfield is her old name, so it doesn't get the mark."),
+    (TEXT, _G + "Greenfield scores 0 here."),
+    (CHOICE, _B + "A distractor is mentioned first: the dining hall."),
+    (CHOICE, _B + "A careful listener waits for the correction."),
+    (MULTI, 'The correct answers are "B (the garden room) and C (the lobby)". Both are correct.'),
+    (
+        replace(TEXT, accepted_answers=("Greenwood", "Green wood")),
+        _G + "Both spellings are accepted.",
+    ),
+    (TEXT, "Your answer is close, but the correct answer is Greenwood."),
+    (
+        TEXT,
+        'You wrote "Greenfield", but the speaker corrects herself, and the correct answer is '
+        '"Greenwood".',
+    ),
+    (TEXT, _G + "Greenfield, however, is not correct."),
+    (TEXT, "Your answer is wrong: she corrects herself, so the correct answer is Greenwood."),
+    (TEXT, _G + "Greenfield works as a distractor here."),
+    (TEXT, _G + "What you wrote is her old name."),
+    (TEXT, _G + 'You wrote "Greenfield". It is not correct, because she corrects herself.'),
+    (TEXT, _G + 'The speaker spells "Greenwood" at 00:41. That is the correct spelling.'),
+    (TEXT, 'আপনার উত্তর ভুল, সঠিক উত্তর হলো "Greenwood"।'),
+    (TEXT, _G + "Greenfield লিখলে নম্বর পাবেন না।"),
+    (CHOICE, _B + "Listen for words like 'moved', e.g. a change of place."),
     (TEXT, _G + "Greenfield is not the name she keeps, so the correct answer is the second one."),
     (CITY, 'The correct answer is "City Library". Library alone is only half of it.'),
     (
@@ -759,6 +873,175 @@ ADVERSARIAL_FINE = [
     ),
     (TEXT, _G + "At 00:41 she spells it: G-R-E-E-N-W-O-O-D. That is the correct spelling."),
 ]
+
+
+_W = 'At 00:41 she says "It\'s Greenwood, G-R-E-E-N-W-O-O-D."'
+_WC = 'At 02:00 the speaker says "Breakfast is served in the garden room."'
+_T = "When a speaker says 'no, sorry', expect a correction and write the second answer."
+REALISTIC = [
+    (
+        TEXT,
+        (
+            'You wrote "Greenfield", which is the surname the caller gives first before '
+            'she corrects herself. The correct answer is "Greenwood".'
+        ),
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        (
+            'The caller first says her old surname, then corrects it, so "Greenfield" is '
+            'a distractor. The correct answer is "Greenwood".'
+        ),
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        (
+            "You chose the first name you heard, but the speaker changes it. The correct "
+            'answer is "Greenwood".'
+        ),
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        (
+            'আপনি "Greenfield" লিখেছেন, যা বক্তা প্রথমে বলেন এবং পরে সংশোধন করেন। The '
+            'correct answer is "Greenwood".'
+        ),
+        '00:41-এ তিনি বলেন "It\'s Greenwood, G-R-E-E-N-W-O-O-D."',
+        '"no, sorry" শুনলে পরের উত্তরটি লিখুন।',
+    ),
+    (
+        TEXT,
+        (
+            "Your answer matches the name she gives first, not the one she settles on. "
+            'The correct answer is "Greenwood".'
+        ),
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        'The correct answer is "Greenwood".',
+        _W,
+        "Always wait until the speaker confirms the answer before you write it.",
+    ),
+    (
+        TEXT,
+        'The correct answer is "Greenwood".',
+        _W,
+        "Check your spelling is correct: names are often spelled out letter by letter.",
+    ),
+    (
+        TEXT,
+        (
+            "Greenfield was her old surname; she corrected it to Greenwood. The correct "
+            'answer is "Greenwood".'
+        ),
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        (
+            'It is easy to write "Greenfield" because you hear it first, but she corrects '
+            'it. The correct answer is "Greenwood".'
+        ),
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        (
+            'You may have thought "Greenfield" was right because it came first. The '
+            'correct answer is "Greenwood".'
+        ),
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        (
+            'The speaker says "Greenfield" first, so it is a tempting answer. The correct '
+            'answer is "Greenwood".'
+        ),
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        (
+            'আপনার উত্তর "Greenfield" বক্তার প্রথমে বলা নাম, যা তিনি পরে বদলে দেন। The '
+            'correct answer is "Greenwood".'
+        ),
+        _W,
+        "বানান সঠিক কিনা যাচাই করুন।",
+    ),
+    (
+        TEXT,
+        'The correct answer is "Greenwood".',
+        'The answer comes at 00:41, when she spells "Greenwood".',
+        _T,
+    ),
+    (
+        TEXT,
+        (
+            'At 00:30 she says "My surname is Greenfield... no, sorry", so Greenfield is '
+            'not the answer. The correct answer is "Greenwood".'
+        ),
+        _W,
+        _T,
+    ),
+    (
+        CHOICE,
+        (
+            "You chose A, the dining hall, but the speaker says breakfast has moved. The "
+            'correct answer is "B".'
+        ),
+        _WC,
+        "Listen for words like 'now' or 'instead' that show a change.",
+    ),
+    (
+        CHOICE,
+        'The dining hall is mentioned, but only as the old place. The correct answer is "B".',
+        _WC,
+        "Listen for words like 'now' or 'instead' that show a change.",
+    ),
+    (
+        CHOICE,
+        'A seems likely at first because the dining hall is mentioned. The correct answer is "B".',
+        _WC,
+        "Wait for the whole sentence before you choose.",
+    ),
+    (
+        CHOICE,
+        'The correct answer is "B".',
+        _WC,
+        "If your answer is the first place you hear, check whether the speaker changes it.",
+    ),
+    (
+        MULTI,
+        (
+            "The garden room and the lobby are both named as places for breakfast. The "
+            'correct answers are "B (the garden room) and C (the lobby)".'
+        ),
+        _WC,
+        "Tick two letters when the question asks for two.",
+    ),
+]
+
+
+@pytest.mark.parametrize(("context", "why", "where", "tip"), REALISTIC)
+def test_realistic_replies_pass(context: ExplainContext, why: str, where: str, tip: str) -> None:
+    """Replies written the way the prompt asks, in English and Bangla: however strict the
+    checks get, these must keep passing, or the LLM wording is never shown."""
+    reply = Explanation(why_wrong=why, where_in_audio=where, tip=tip, error_tag=ErrorTag.OTHER)
+
+    assert check_explanation(reply, context) is None
 
 
 @pytest.mark.parametrize(("context", "why"), ADVERSARIAL_WRONG)
@@ -825,6 +1108,43 @@ def test_quotes_must_match_the_transcript_word_for_word(where: str, problem: str
     reply = _explanation(GOOD_CLAIM, where)
 
     assert check_explanation(reply, TEXT) == problem
+
+
+DENIAL = replace(
+    TEXT,
+    transcript=TRANSCRIPT.model_copy(
+        update={
+            "segments": [
+                _segment(
+                    41.2,
+                    44.8,
+                    "Caller",
+                    "Is it Greenfield? No, my name is Greenwood, I never said Greenfield.",
+                )
+            ]
+        }
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("where", "problem"),
+    [
+        ('She says "my name is Greenwood".', None),
+        ('She says "Is it Greenfield? No".', None),  # really said, in one piece
+        ('She says "my name is ... I never said".', None),  # a few words left out
+        ('She says "my name is ... Greenfield".', "quote_not_in_transcript"),  # never said
+        ('She says "Is it ... said Greenfield".', "quote_not_in_transcript"),  # wrong answer
+        ('She says "Is it ... never said".', "quote_not_in_transcript"),  # 7 words left out
+        ('She says "is ... never said".', None),  # the second "is" is close enough
+    ],
+)
+def test_elided_quotes_stay_close_and_never_join_a_wrong_answer(
+    where: str, problem: str | None
+) -> None:
+    """ "..." may leave out a few words; it may not join words into something never said, and a
+    quote with a wrong answer in it must be copied in one piece."""
+    assert check_explanation(_explanation(GOOD_CLAIM, where), DENIAL) == problem
 
 
 def test_check_explanation_accepts_an_answer_first_claim_alone() -> None:
