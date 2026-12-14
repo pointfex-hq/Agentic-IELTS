@@ -30,6 +30,7 @@ from functools import cache
 from pathlib import Path
 from string import Template
 from typing import Any, Literal, Protocol, get_args
+from unicodedata import normalize as unicode_normalize
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -47,7 +48,7 @@ from listening_core.schemas.question_bank import (
     is_text_answer,
 )
 from listening_core.schemas.transcript import Transcript
-from listening_core.transcripts import DEFAULT_WINDOW_PAD_S, find_quote, full_text, get_window
+from listening_core.transcripts import DEFAULT_WINDOW_PAD_S, full_text, get_window
 
 logger = logging.getLogger("app.feedback")
 
@@ -188,7 +189,8 @@ _CLAIM_VALUE = (
 _BN = "\u0980-\u09ff"  # Bengali block: letters, vowel signs and digits
 _BN_CORRECT_ANSWER = rf"(?<![{_BN}])(?:সঠিক|ঠিক)\s*উত্তর(?:টি|টা|গুলো|গুলি)?"
 _BN_COPULA = r"(?:হলো|হল|হচ্ছে|ছিল|হবে)"
-_BN_NOT = rf"(?:ন(?:\u09df|\u09af\u09bc)|না)(?![{_BN}])"  # নয় (either encoding) or না
+# নয় (either encoding) or না as a word of its own: শোনা and জানা end in না but are not "no".
+_BN_NOT = rf"(?<![{_BN}])(?:ন(?:\u09df|\u09af\u09bc)|না)(?![{_BN}])"
 _CLAIMS = (
     # "The correct answer is X", "Correct answer: X", "the right answers are B and D".
     re.compile(
@@ -203,12 +205,18 @@ _CLAIMS = (
         _BN_CORRECT_ANSWER + rf"\s*(?:{_BN_COPULA}\s*:?|:|(?=[\"\u201c]))\s*" + _CLAIM_VALUE
     ),
 )
-# Answer first: "\"X\" is the correct answer", "X is also correct", "X was the right answer".
-# "is not ..." and "isn't ..." do not match; "X is the correct spelling" is not a claim.
+# Answer first: "\"X\" is the correct answer", "X is also correct" (whatever follows: "but
+# rare"), "X was the right answer". "is not ..." and "isn't ..." do not match; "X is the
+# correct spelling" is not a claim, and "right there" is a place.
+_PREDICATE = (
+    r"(?:correct|accepted|acceptable|valid|possible|fine|ok|okay)(?!\w)"
+    r"|right(?!\s+(?:there|here|after|before|at|in|on|now|away|next|when|where|from)\b)(?!\w)"
+)
 _EN_ANSWER_FIRST = (
-    r"\s+(?:is|was|would\s+be)\s+(?:also\s+)?"
-    r"(?:(?:the|a|an|another)\s+(?:correct|right)\s+answers?(?!\w)"
-    r"|(?:correct|right|accepted|acceptable)(?=\s*(?:[.,;:!?)]|$|too\b|as\s+well\b)))"
+    r"\s+(?:is|was|are|were|would\s+be|could\s+be|can\s+be|might\s+be)\s+"
+    r"(?:(?:also|still|equally)\s+)?"
+    r"(?:(?:the|a|an|another)\s+(?:correct|right|possible|acceptable|valid)\s+answers?(?!\w)"
+    rf"|(?:{_PREDICATE}))"
 )
 _BN_ANSWER_FIRST = (
     rf"\s*(?:-?ই|{_BN_COPULA})?\s*{_BN_CORRECT_ANSWER}(?!\s*(?:{_BN_NOT}|ভেবে|মনে\s*কর))"
@@ -236,23 +244,79 @@ _REPORTED_BELIEF = re.compile(
     rf"|{_BN_LEARNER_BELIEF}[^।\n]{{0,20}}?)\s*$",
     re.IGNORECASE,
 )
-# The sentence rule (``_affirms_a_wrong_answer``): words that call something right ...
+# The clause rule (``_affirms_a_wrong_answer``). Words that call something right ...
 _AFFIRMS = re.compile(
     r"\b(?:correct|accepted|acceptable|valid)\b"
     r"|\b(?:right|correct)\s+answers?\b"
-    r"|\b(?:is|are|was|were|be)\s+(?:also\s+)?(?:right|fine|ok|okay)\b"
+    rf"|\b(?:is|are|was|were|be)\s+(?:(?:also|still|equally)\s+)?(?:{_PREDICATE})"
     r"|\bthe\s+answers?\b(?!\s+key)|\banswers?\s+(?:is|are|was|were)\b"
     rf"|সঠিক|গ্রহণযোগ্য|(?<![{_BN}])ঠিক\s*উত্তর|উত্তর(?:টি|টা)?\s*(?:হলো|হল|:)",
     re.IGNORECASE,
 )
-# ... and words that deny or contrast it.
-_NEGATES = re.compile(
-    r"\b(?:not|never|wrong|incorrect|instead|rather|but|however|although|though"
-    r"|mistakes?|mistaken)\b|n't\b"
-    rf"|ভুল|বেঠিক|কিন্তু|তবে|বরং|{_BN_NOT}",
+# ... a sentence splits into clauses at its end, at ";" and at contrast words ...
+_SENTENCE_END = re.compile(r"(?<!\d)[.!?;\u0964]+|[.!?;\u0964]+(?!\d)|\n")  # not in 7.50
+_CONTRAST = re.compile(
+    r"\b(?:but|however|whereas|while|yet|although|though)\b"
+    rf"|(?<![{_BN}])(?:কিন্তু|তবে|বরং)(?![{_BN}])",
     re.IGNORECASE,
 )
-_SENTENCE_END = re.compile(r"(?<!\d)[.!?;\u0964]+(?!\d)|\n")  # sentences and clauses
+# ... and a mention or an affirmation counts only when it is not negated on the spot:
+# "not X", "unlike X", "instead of X", "X is not ...", "not the correct answer",
+# "বেঠিক উত্তর", and Bangla's negation or belief after the value ("\"X\" সঠিক নয়", "... ভেবে").
+_EN_NEGATOR = r"(?:\b(?:not|never|unlike|except)\b|n't\b|\binstead\s+of\b|\brather\s+than\b)"
+_NEGATED_BEFORE = re.compile(
+    rf"(?:{_EN_NEGATOR}|\bno\s+longer\b|(?<![{_BN}])বেঠিক)(?:\W+\w+)?\W*$", re.IGNORECASE
+)
+_NEGATED_AFTER = re.compile(
+    r"^\W*(?:is|was|are|were)(?:\s+(?:not|never|wrong|incorrect)\b|n't\b)", re.IGNORECASE
+)
+_BN_NEGATED_WITHIN = re.compile(rf"{_BN_NOT}|(?<![{_BN}])(?:ভুল|বেঠিক)|ভেবে|মনে\s*কর")
+# Option letters: "A" and "I" are also English words ("A good way", "I think"). As option
+# letters they are followed by a verb or a conjunction ("A is", "A and C") or punctuation.
+_OPTION_FOLLOWERS = frozenset(
+    {
+        "is",
+        "was",
+        "are",
+        "were",
+        "would",
+        "will",
+        "could",
+        "can",
+        "might",
+        "may",
+        "seems",
+        "sounds",
+        "looks",
+        "also",
+        "too",
+        "and",
+        "or",
+        "as",
+        "has",
+        "had",
+        "matches",
+        "means",
+        "fits",
+        "refers",
+        "describes",
+        "says",
+        "isn't",
+        "wasn't",
+        "cannot",
+        "does",
+        "doesn't",
+        "then",
+        "instead",
+        "not",
+        "only",
+        "alone",
+    }
+)
+_NEXT_WORD = re.compile(r"\s+([a-z][\w']*)")
+# Word-for-word quote checks: case and punctuation are ignored, words are not.
+_TOKEN = re.compile(rf"[\w{_BN}]+(?:['\-][\w{_BN}]+)*")
+_ELISION = re.compile(r"\.{3}|\u2026")
 _QUOTE = re.compile(r"\"(?P<a>[^\"\n]+)\"|\u201c(?P<b>[^\u201d\n]+)\u201d")
 _QUOTE_MARKS = "\"'\u2018\u2019\u201c\u201d "
 _OPTION_KEY = re.compile(r"(?<![\w'\u2019])([A-Z])(?![\w'\u2019])")
@@ -642,24 +706,38 @@ def _looks_like_answer(value: str, context: ExplainContext) -> bool:
 
 
 def _options_named(value: str, context: ExplainContext) -> set[str]:
-    """The option keys ``value`` names, by letter or by option text.
+    """The option keys ``value`` names, by letter or by option text."""
+    return {key for _, _, key in _option_mentions(value, context)}
 
-    Option texts are taken out first, longest first, so a letter inside an option text
-    ("A small café", "Plan B") is not read as an option letter, and an option text inside a
-    longer one ("garden" in "the garden room") is not read as a second option.
+
+def _option_mentions(text: str, context: ExplainContext) -> list[tuple[int, int, str]]:
+    """Where ``text`` names an option, as (start, end, key).
+
+    Option texts are found first, longest first, and blanked out, so a letter inside an
+    option text ("A small café", "Plan B") is not read as an option letter, and an option text
+    inside a longer one ("garden" in "the garden room") is not read as a second option. A
+    bare "A" or "I" followed by an ordinary word is the English word, not a letter.
     """
-    named: set[str] = set()
-    rest = value
-    options = sorted(context.options, key=lambda option: len(option.text), reverse=True)
-    for option in options:
+    mentions: list[tuple[int, int, str]] = []
+    rest = text
+    for option in sorted(context.options, key=lambda option: len(option.text), reverse=True):
         if not option.text.strip():
             continue
-        text = re.compile(rf"(?<!\w){_phrase(option.text)}(?!\w)", re.IGNORECASE)
-        if text.search(rest):
-            named.add(option.key.upper())
-            rest = text.sub(" ", rest)
+        pattern = re.compile(rf"(?<!\w){_phrase(option.text)}(?!\w)", re.IGNORECASE)
+        for match in pattern.finditer(rest):
+            mentions.append((match.start(), match.end(), option.key.upper()))
+        rest = pattern.sub(lambda match: " " * len(match.group(0)), rest)
     keys = {option.key.upper() for option in context.options}
-    return named | (set(_OPTION_KEY.findall(rest)) & keys)
+    for match in _OPTION_KEY.finditer(rest):
+        letter = match.group(1)
+        if letter not in keys:
+            continue
+        if letter in ("A", "I"):
+            word = _NEXT_WORD.match(rest, match.end())
+            if word is not None and word.group(1) not in _OPTION_FOLLOWERS:
+                continue
+        mentions.append((match.start(), match.end(), letter))
+    return mentions
 
 
 def _claim_matches_key(claim: str, context: ExplainContext) -> bool:
@@ -677,28 +755,91 @@ def _claim_matches_key(claim: str, context: ExplainContext) -> bool:
 
 
 def _affirms_a_wrong_answer(text: str, context: ExplainContext) -> bool:
-    """True when a sentence names a known wrong answer and calls it right.
+    """True when a clause names a known wrong answer and calls it right.
 
     Free text can state an answer in endless ways, so this is a rule, not a list of
-    phrasings: a sentence that contains a wrong answer (the learner's own, a wrong option,
-    or an invented quoted answer) and an affirming word ("correct", "the answer is", "is
-    fine", "সঠিক", ...) is a contradiction, unless it also negates or contrasts ("not",
-    "but", "ভুল"), reports the learner's belief ("you may have thought"), or names a correct
-    answer. Long quotes of the transcript or the task are the speaker's words and are left
-    out. Deliberately strict: a false alarm only costs the LLM wording (the fallback is always
-    right), while a miss would tell the learner a wrong answer is right.
+    phrasings. The text is cut into clauses (sentence ends, ";", "but", "however", "কিন্তু",
+    ...). A clause is a contradiction when it still holds, after dropping what is negated on
+    the spot ("not X", "unlike X", "X is not", "not the correct answer", "\"X\" সঠিক নয়"),
+    both a wrong answer (the learner's own, a wrong option, or a quoted value that is not a
+    correct answer) and an affirming word ("correct", "the answer is", "is fine", "সঠিক"),
+    unless the learner's belief comes straight before them ("you may have thought ...").
+    Naming the correct answer in the same clause excuses nothing ("both X and Y are
+    correct"). Quotes of the transcript or the task that could not fill the gap are the
+    speaker's words and are left out. Deliberately strict: a false alarm only costs the LLM
+    wording (the fallback is always right), a miss would tell the learner a wrong answer is
+    right.
     """
     text = _QUOTE.sub(lambda match: _drop_grounded(match, context), text)
     invented = _invented_answers(text, context)
     for sentence in _SENTENCE_END.split(text):
-        if not _AFFIRMS.search(sentence) or _NEGATES.search(sentence):
-            continue
-        if _LEARNER_BELIEF.search(sentence):
-            continue
-        names_wrong, names_correct = _answers_named(sentence, context, invented)
-        if names_wrong and not names_correct:
-            return True
+        for clause in _CONTRAST.split(sentence):
+            affirms = [
+                match.start()
+                for match in _AFFIRMS.finditer(clause)
+                if not _NEGATED_BEFORE.search(clause, 0, match.start())
+            ]
+            if not affirms:
+                continue
+            wrong = [
+                start
+                for start, end, is_wrong in _answer_mentions(clause, context, invented)
+                if is_wrong and not _negated_mention(clause, start, end)
+            ]
+            if wrong and not _belief_before(clause, min(*affirms, *wrong)):
+                return True
     return False
+
+
+def _negated_mention(clause: str, start: int, end: int) -> bool:
+    if _NEGATED_BEFORE.search(clause, 0, start) or _NEGATED_AFTER.search(clause[end:]):
+        return True
+    following = " ".join(_tokens(clause[end:])[:3])  # words only, not quote marks
+    return _BN_NEGATED_WITHIN.search(following) is not None
+
+
+def _belief_before(clause: str, position: int) -> bool:
+    """A learner's belief ("you may have thought", "আপনি হয়তো ভেবেছিলেন") straight before
+    ``position``, with no comma or colon between them."""
+    before = clause[:position]
+    beliefs = list(_LEARNER_BELIEF.finditer(before))
+    return bool(beliefs) and not re.search(r"[,;:]", before[beliefs[-1].end() :])
+
+
+def _answer_mentions(
+    text: str, context: ExplainContext, invented: Iterable[str]
+) -> list[tuple[int, int, bool]]:
+    """Where ``text`` names an answer, as (start, end, is_wrong).
+
+    Longest first: "Mrs Greenwood" is one wrong answer, not a wrong "Mrs" plus a correct
+    "Greenwood"; the wrong answer "garden" is not found inside the correct "garden room".
+    """
+    if not context.is_text:
+        # Options first; a quoted value that names an option is already one of them.
+        correct = {key.upper() for key in context.correct_answers}
+        options = _option_mentions(text, context)
+        rest = text
+        for start, end, _ in options:
+            rest = rest[:start] + " " * (end - start) + rest[end:]
+        others = [(phrase, True) for phrase in invented if not _options_named(phrase, context)]
+        return [(start, end, key not in correct) for start, end, key in options] + (
+            _phrase_mentions(rest, others)
+        )
+    phrases = [(answer, False) for answer in (*context.correct_answers, *context.accepted_answers)]
+    return _phrase_mentions(text, phrases + [(phrase, True) for phrase in invented])
+
+
+def _phrase_mentions(text: str, phrases: list[tuple[str, bool]]) -> list[tuple[int, int, bool]]:
+    mentions: list[tuple[int, int, bool]] = []
+    rest = text
+    for phrase, is_wrong in sorted(phrases, key=lambda item: len(item[0]), reverse=True):
+        if not phrase.strip():
+            continue
+        pattern = re.compile(rf"(?<!\w){_phrase(phrase)}(?!\w)", re.IGNORECASE)
+        for match in pattern.finditer(rest):
+            mentions.append((match.start(), match.end(), is_wrong))
+        rest = pattern.sub(lambda match: " " * len(match.group(0)), rest)
+    return mentions
 
 
 def _drop_grounded(match: re.Match[str], context: ExplainContext) -> str:
@@ -707,14 +848,7 @@ def _drop_grounded(match: re.Match[str], context: ExplainContext) -> str:
     quote = (match.group("a") or match.group("b")).strip()
     if not quote or not _is_grounded(quote, context) or _could_be_answer(quote, context):
         return match.group(0)
-    return " "
-
-
-def _is_grounded(quote: str, context: ExplainContext) -> bool:
-    window = context.window()
-    return any(normalize(quote) in source for source in _task_sources(context)) or (
-        window is not None and find_quote(window, quote) is not None
-    )
+    return " " * len(match.group(0))
 
 
 def _could_be_answer(value: str, context: ExplainContext) -> bool:
@@ -727,9 +861,9 @@ def _could_be_answer(value: str, context: ExplainContext) -> bool:
     return _looks_like_answer(value, context)
 
 
-def _invented_answers(text: str, context: ExplainContext) -> list[re.Pattern[str]]:
-    """Quoted values that are not a correct answer, plus (text questions) the learner's own
-    answer: wrong answers the explanation could call right. Longest first."""
+def _invented_answers(text: str, context: ExplainContext) -> list[str]:
+    """Wrong answers the explanation could call right: quoted values that are not a correct
+    answer, and (text questions) the learner's own answer."""
     phrases = {
         quote.strip()
         for match in _QUOTE.finditer(text)
@@ -738,70 +872,73 @@ def _invented_answers(text: str, context: ExplainContext) -> list[re.Pattern[str
     }
     if context.is_text and context.response and not _claim_matches_key(context.response, context):
         phrases.add(context.response.strip(" .,;!?"))
-    ordered = sorted((phrase for phrase in phrases if phrase), key=len, reverse=True)
-    return [re.compile(rf"(?<!\w){_phrase(phrase)}(?!\w)", re.IGNORECASE) for phrase in ordered]
-
-
-def _answers_named(
-    sentence: str, context: ExplainContext, invented: list[re.Pattern[str]]
-) -> tuple[bool, bool]:
-    """Whether ``sentence`` names a wrong answer, and whether it names a correct one.
-
-    Choice questions read options with ``_options_named``, which takes option texts out
-    before reading letters ("A small café" is option B, not option A).
-    """
-    rest, names_wrong = sentence, False
-    for pattern in invented:
-        if pattern.search(rest):
-            names_wrong = True
-            rest = pattern.sub(" ", rest)
-    if not context.is_text:
-        named = _options_named(rest, context)
-        correct = {key.upper() for key in context.correct_answers}
-        return names_wrong or bool(named - correct), bool(named & correct)
-    answers = (*context.correct_answers, *context.accepted_answers)
-    names_correct = any(
-        re.search(rf"(?<!\w){_phrase(answer)}(?!\w)", rest, re.IGNORECASE) is not None
-        for answer in answers
-        if answer.strip()
-    )
-    return names_wrong, names_correct
+    return sorted(phrase for phrase in phrases if phrase)
 
 
 def _task_sources(context: ExplainContext) -> list[str]:
-    """The task's own text, normalized: what may be quoted besides the transcript."""
-    return [
-        normalize(value)
-        for value in (
-            context.response or "",
-            question_text(context.prompt),
-            context.instructions,
-            _context_rule(context)[1],
-            display_correct(context),
-            *(option.text for option in context.options),
-            *context.correct_answers,
-            *context.accepted_answers,
+    """The task's own text: what may be quoted besides the transcript."""
+    values = (
+        context.response or "",
+        question_text(context.prompt),
+        context.instructions,
+        _context_rule(context)[1],
+        display_correct(context),
+        *(option.text for option in context.options),
+        *context.correct_answers,
+        *context.accepted_answers,
+    )
+    return [value for value in values if value]
+
+
+def _tokens(text: str) -> list[str]:
+    folded = unicode_normalize("NFKC", text).casefold().replace("\u2019", "'")
+    return _TOKEN.findall(folded)
+
+
+def _quoted_from(quote: str, source: list[str]) -> bool:
+    """``quote`` appears word for word in ``source`` (tokens). "..." in a quote marks words
+    left out: each part must appear, in order."""
+    parts = [tokens for part in _ELISION.split(quote) if (tokens := _tokens(part))]
+    position = 0
+    for part in parts:
+        found = next(
+            (
+                index
+                for index in range(position, len(source) - len(part) + 1)
+                if source[index : index + len(part)] == part
+            ),
+            None,
         )
-        if value
-    ]
+        if found is None:
+            return False
+        position = found + len(part)
+    return bool(parts)
+
+
+def _is_grounded(quote: str, context: ExplainContext) -> bool:
+    window = context.window()
+    if window is not None and _quoted_from(quote, _tokens(full_text(window))):
+        return True
+    return any(_quoted_from(quote, _tokens(source)) for source in _task_sources(context))
 
 
 def _quotes_allowed(text: str, context: ExplainContext, claims: Iterable[str]) -> bool:
-    """Every quoted passage of 4+ words comes from the transcript window or the task (P5).
+    """Quotes come word for word from the transcript window or the task (P5).
 
-    Quoted claim values are left to the claim check, which already compared them with the
-    answer key.
+    Checked: every quote of 4+ words, and every quote, however short, that contains a wrong
+    answer ("It's Greenfield" must really be in the transcript). Quoted claim values are left
+    to the claim check, which already compared them with the answer key.
     """
     claimed = {normalize(claim.strip(_QUOTE_MARKS)) for claim in claims}
-    sources = _task_sources(context)
-    window = context.window()
     for match in _QUOTE.finditer(text):
         quote = match.group("a") or match.group("b")
-        if len(quote.split()) < MIN_CHECKED_QUOTE_WORDS or normalize(quote) in claimed:
+        if normalize(quote) in claimed:
             continue
-        if any(normalize(quote) in source for source in sources):
+        mentions = _answer_mentions(quote, context, _invented_answers(quote, context))
+        names_wrong = any(wrong for _, _, wrong in mentions)
+        if len(quote.split()) < MIN_CHECKED_QUOTE_WORDS and not names_wrong:
             continue
-        if window is None or find_quote(window, quote) is None:
+        if not _is_grounded(quote, context):
             return False
     return True
 
