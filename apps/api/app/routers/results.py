@@ -4,9 +4,9 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends
 
 from app.deps import Db, UserId
-from app.errors import UnimplementedRouteError
-from app.schemas.http import Feedback, Result, SubmitResult
-from app.services.feedback_queue import FeedbackQueue, NoopFeedbackQueue
+from app.schemas.http import Result, SubmitResult
+from app.services.feedback.worker import BackgroundFeedbackQueue
+from app.services.feedback_queue import FeedbackQueue
 from app.services.scoring import Grader, grade_rows, stored_result, submit_locked
 
 router = APIRouter(tags=["results"])
@@ -17,7 +17,7 @@ def grader() -> Grader:
 
 
 def feedback_queue() -> FeedbackQueue:
-    return NoopFeedbackQueue()
+    return BackgroundFeedbackQueue()
 
 
 @router.post("/attempts/{id}/submit", response_model=SubmitResult)
@@ -40,8 +40,3 @@ def submit(
 @router.get("/attempts/{id}/result", response_model=Result)
 def result(id: UUID, db: Db, user: UserId) -> Result:
     return stored_result(db, user, id)
-
-
-@router.get("/attempts/{id}/feedback", response_model=Feedback)
-def feedback(id: UUID) -> Feedback:
-    raise UnimplementedRouteError
