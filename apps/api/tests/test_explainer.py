@@ -3,6 +3,7 @@
 import json
 import re
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -1911,15 +1912,47 @@ def test_closing_feedback_jobs_drops_queued_jobs_and_stops_the_running_one() -> 
 def test_app_shutdown_closes_the_feedback_jobs() -> None:
     from app.main import create_app
 
-    worker_module.default_jobs.cache_clear()
+    worker_module.stop_feedback_jobs()
     jobs = worker_module.default_jobs()
     with TestClient(create_app()):
         pass
 
     assert jobs.stopping()
     assert worker_module.default_jobs() is not jobs  # a restarted app gets a fresh pool
-    worker_module.default_jobs().close()
-    worker_module.default_jobs.cache_clear()
+    worker_module.stop_feedback_jobs()
+
+
+def test_concurrent_first_calls_share_one_feedback_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two requests right after startup must not build two pools: the second one would escape
+    the one-job-per-attempt check and the shutdown hook."""
+    worker_module.stop_feedback_jobs()
+    built: list[object] = []
+
+    class SlowJobs:
+        def __init__(self) -> None:
+            time.sleep(0.05)  # widen the window between "no pool yet" and "pool stored"
+            built.append(self)
+
+        def close(self, *, cancel: bool = False) -> None:
+            pass
+
+    monkeypatch.setattr(worker_module, "FeedbackJobs", SlowJobs)
+    start = threading.Barrier(8)
+    pools: list[object] = []
+
+    def first_call() -> None:
+        start.wait()
+        pools.append(worker_module.default_jobs())
+
+    threads = [threading.Thread(target=first_call) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+
+    assert len(built) == 1
+    assert len(pools) == 8 and all(pool is built[0] for pool in pools)
+    worker_module.stop_feedback_jobs()
 
 
 def test_default_worker_without_llm_settings_uses_the_fallback(

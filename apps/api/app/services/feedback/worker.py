@@ -27,7 +27,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from functools import cache
 from threading import Event, Lock
 from typing import Any, Protocol
 from uuid import UUID
@@ -337,18 +336,40 @@ class FeedbackJobs:
         self._executor.shutdown(wait=True, cancel_futures=cancel)
 
 
-@cache
+class _ProcessJobs:
+    """The process's one feedback pool. Created under a lock: two requests right after
+    startup must not each build one (``functools.cache`` does not prevent that), or the
+    second pool escapes the one-job-per-attempt check and the shutdown hook."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._jobs: FeedbackJobs | None = None
+
+    def get(self) -> FeedbackJobs:
+        with self._lock:
+            if self._jobs is None:
+                self._jobs = FeedbackJobs()
+            return self._jobs
+
+    def stop(self) -> None:
+        with self._lock:
+            jobs, self._jobs = self._jobs, None
+        if jobs is not None:  # closed outside the lock: it waits for the running answers
+            jobs.close(cancel=True)
+
+
+_PROCESS_JOBS = _ProcessJobs()
+
+
 def default_jobs() -> FeedbackJobs:
-    return FeedbackJobs()
+    return _PROCESS_JOBS.get()
 
 
 def stop_feedback_jobs() -> None:
     """On API shutdown: drop queued jobs and wait only for the answer each running job is on
     (at most about 3 minutes, usually seconds), not for the whole backlog. A restarted app
     gets a new pool."""
-    if default_jobs.cache_info().currsize:
-        default_jobs().close(cancel=True)
-        default_jobs.cache_clear()
+    _PROCESS_JOBS.stop()
 
 
 class BackgroundFeedbackQueue:
