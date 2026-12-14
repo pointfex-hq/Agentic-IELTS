@@ -16,7 +16,8 @@ A ``pending`` row whose lease is older than ``STALE_AFTER`` belongs to a job tha
 claimed, so two jobs, even in different API processes, never explain the same answer at the
 same time. ``read_feedback`` reports expired leases, and the route then runs the job again.
 An answer whose stored data cannot be read is stored as ``failed``; ``ready`` rows are never
-redone.
+redone. When the API stops, queued jobs are dropped and a running job stops after its current
+answer (``stop_feedback_jobs``); the leases bring the rest back on the next poll.
 """
 
 import logging
@@ -27,7 +28,7 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import cache
-from threading import Lock
+from threading import Event, Lock
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -111,10 +112,11 @@ class FeedbackWorker:
         self.transaction = transaction
         self.now = now
 
-    def process(self, attempt_id: UUID) -> int:
+    def process(self, attempt_id: UUID, stop: Callable[[], bool] = lambda: False) -> int:
         """Explain the wrong or blank answers of a submitted attempt that no live job owns.
 
-        Returns how many answers this job claimed.
+        ``stop`` is checked before each answer; answers left when it is true keep their
+        lease and are picked up again once it expires. Returns how many answers were claimed.
         """
         with self.transaction() as db:
             db.execute(_WRONG_ANSWERS, (attempt_id,))
@@ -140,6 +142,11 @@ class FeedbackWorker:
             rows = [row for row in rows if row["answer_id"] in claimed]
             transcripts = _load_transcripts(db, {row["audio_id"] for row in rows})
         for index, row in enumerate(rows):
+            if stop():
+                logger.info(
+                    "feedback job stopped attempt=%s left=%d", attempt_id, len(rows) - index
+                )
+                break
             later = [other["answer_id"] for other in rows[index + 1 :]]
             self._explain_one(row, transcripts.get(row["audio_id"]), later)
         return len(rows)
@@ -281,6 +288,8 @@ def default_worker() -> FeedbackWorker:
 class JobRunner(Protocol):
     def submit(self, attempt_id: UUID, job: Callable[[], None]) -> bool: ...
 
+    def stopping(self) -> bool: ...
+
 
 class FeedbackJobs:
     """Feedback jobs of this process: a small thread pool, one job per attempt at a time.
@@ -293,6 +302,7 @@ class FeedbackJobs:
         self._executor = ThreadPoolExecutor(max_workers=threads, thread_name_prefix="feedback")
         self._active: set[UUID] = set()
         self._lock = Lock()
+        self._stopping = Event()
 
     def submit(self, attempt_id: UUID, job: Callable[[], None]) -> bool:
         """Start ``job`` unless this attempt already has one queued or running."""
@@ -316,13 +326,29 @@ class FeedbackJobs:
             raise
         return True
 
-    def close(self) -> None:
-        self._executor.shutdown(wait=True)
+    def stopping(self) -> bool:
+        """True once ``close`` has been called: running jobs stop after their current answer."""
+        return self._stopping.is_set()
+
+    def close(self, *, cancel: bool = False) -> None:
+        """Stop taking jobs. ``cancel`` drops queued jobs and asks running ones to stop."""
+        if cancel:
+            self._stopping.set()
+        self._executor.shutdown(wait=True, cancel_futures=cancel)
 
 
 @cache
 def default_jobs() -> FeedbackJobs:
     return FeedbackJobs()
+
+
+def stop_feedback_jobs() -> None:
+    """On API shutdown: drop queued jobs and wait only for the answer each running job is on
+    (at most about 3 minutes, usually seconds), not for the whole backlog. A restarted app
+    gets a new pool."""
+    if default_jobs.cache_info().currsize:
+        default_jobs().close(cancel=True)
+        default_jobs.cache_clear()
 
 
 class BackgroundFeedbackQueue:
@@ -343,15 +369,16 @@ class BackgroundFeedbackQueue:
 
     def enqueue(self, attempt_id: UUID) -> None:
         try:
-            self._jobs().submit(attempt_id, lambda: self._run(attempt_id))
+            jobs = self._jobs()
+            jobs.submit(attempt_id, lambda: self._run(attempt_id, jobs.stopping))
         except Exception as exc:  # never fail a request; a later poll runs the job again
             logger.warning(
                 "feedback job not started attempt=%s error=%s", attempt_id, type(exc).__name__
             )
 
-    def _run(self, attempt_id: UUID) -> None:
+    def _run(self, attempt_id: UUID, stop: Callable[[], bool]) -> None:
         try:
-            self._worker().process(attempt_id)
+            self._worker().process(attempt_id, stop)
         except Exception as exc:  # unprocessed rows stay pending; a later poll runs it again
             logger.warning(
                 "feedback job failed attempt=%s error=%s", attempt_id, type(exc).__name__

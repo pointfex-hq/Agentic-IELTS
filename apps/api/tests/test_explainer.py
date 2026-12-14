@@ -601,7 +601,6 @@ def test_check_explanation_rejects_a_wrong_answer_named_first(
         "Greenfield isn't correct.",
         "You thought Greenfield was the correct answer.",
         'Many learners think that "Greenfield" is correct.',
-        "Greenfield is right there in her first sentence, which is the trap.",
         '"Greenfield" is the correct spelling of her old name, not of her new one.',
         "Greenwood is the correct answer.",
         "Greenfield সঠিক উত্তর নয়।",
@@ -609,6 +608,82 @@ def test_check_explanation_rejects_a_wrong_answer_named_first(
 )
 def test_check_explanation_answer_first_without_a_wrong_claim(extra: str) -> None:
     assert check_explanation(_explanation(f"{GOOD_CLAIM} {extra}"), TEXT) is None
+
+
+@pytest.mark.parametrize(
+    ("context", "extra"),
+    [
+        (TEXT, 'The answer is "Greenfield".'),
+        (TEXT, '"Greenfield" is the answer she gives.'),
+        (TEXT, '"Greenfield" is right too.'),
+        (TEXT, "Greenfield is correct as well."),
+        (TEXT, "Greenfield is also valid."),
+        (TEXT, 'We can assume the correct answer is "Greenfield".'),
+        (TEXT, 'It seems the correct answer is "Greenfield".'),
+        (TEXT, 'The spelling "Greenford" is accepted too.'),  # an invented answer, quoted
+        (TEXT, 'উত্তর হলো "Greenfield"।'),
+        (TEXT, "Greenfield-ও সঠিক।"),
+        (CHOICE, "The dining hall is fine too."),
+        # A transcript word that fits the gap is still an answer: "Greenfield" is spoken.
+        (replace(TEXT, response="Greenwod"), 'The answer is "Greenfield".'),
+        (CHOICE, "A is also valid."),
+    ],
+)
+def test_check_explanation_rejects_any_sentence_affirming_a_wrong_answer(
+    context: ExplainContext, extra: str
+) -> None:
+    """Free text can call an answer correct in endless ways, so the check is a rule, not a
+    list of phrasings: a sentence that names a known wrong answer and affirms it, with no
+    negation, no learner belief and no correct answer in it, is a contradiction."""
+    claim = f"The correct answer is {display_correct(context)}."
+    reply = _explanation(f"{claim} {extra}", "At 02:00 the speaker says it.")
+
+    assert check_explanation(reply, context) == "contradicts_answer_key"
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        'You wrote "Greenfield", but that is her old name.',
+        'Your answer "Greenfield" is the name she gives first, before she corrects herself.',
+        "Greenfield is her old name; she changes it to Greenwood, which is the correct answer.",
+        "Greenfield is wrong because she corrects herself.",
+        "Greenfield is not correct here.",
+        'She says "My surname is Greenfield... no, sorry" and then spells the new name.',
+        'At 00:30 "My surname is Greenfield" sounds right, but it is her old name.',
+        'আপনার উত্তর "Greenfield" ভুল।',
+        'আপনি হয়তো ভেবেছিলেন "Greenfield" সঠিক।',
+        "Write the answer the speaker gives last.",
+        'After "My surname is Greenfield", wait: the correct answer comes next.',
+        'When you hear "no, sorry", the correct answer follows.',  # a transcript phrase
+        "Greenfield was her old name, and the answer key needs the new one.",
+        'আপনি "Greenfield" লিখেছেন, যা পুরনো নাম; সঠিক নাম পরে বলা হয়।',
+    ],
+)
+def test_check_explanation_keeps_sentences_that_explain_the_wrong_answer(extra: str) -> None:
+    assert check_explanation(_explanation(f"{GOOD_CLAIM} {extra}"), TEXT) is None
+
+
+def test_find_claims_skips_only_the_learners_belief() -> None:
+    """Each layer on its own: the structured claim reader, not only the sentence rule."""
+    assert find_claims('You may have thought the correct answer was "Greenfield".', TEXT) == []
+    assert find_claims('Many learners think "Greenfield" is correct.', TEXT) == []
+    assert find_claims('We can assume the correct answer is "Greenfield".', TEXT) == [
+        '"Greenfield"'
+    ]
+    assert find_claims('It seems the correct answer is "Greenfield".', TEXT) == ['"Greenfield"']
+    assert find_claims("Greenfield is right too.", TEXT) == ["Greenfield"]
+    assert find_claims("Greenfield is correct as well.", TEXT) == ["Greenfield"]
+
+
+def test_check_explanation_falls_back_on_ambiguous_sentences() -> None:
+    """Conservative by design: an unclear sentence costs only the LLM wording (the fallback
+    is always right); a wrong one would mislead the learner."""
+    ambiguous = "Greenfield is right there in her first sentence, which is the trap."
+
+    assert check_explanation(_explanation(f"{GOOD_CLAIM} {ambiguous}"), TEXT) == (
+        "contradicts_answer_key"
+    )
 
 
 def test_check_explanation_accepts_an_answer_first_claim_alone() -> None:
@@ -1170,6 +1245,9 @@ class InlineJobs:
         job()
         return True
 
+    def stopping(self) -> bool:
+        return False
+
 
 def test_queue_runs_the_worker_and_never_raises() -> None:
     assert isinstance(feedback_queue(), BackgroundFeedbackQueue)
@@ -1177,7 +1255,7 @@ def test_queue_runs_the_worker_and_never_raises() -> None:
     seen: list[UUID] = []
 
     class Recorder(FeedbackWorker):
-        def process(self, attempt_id: UUID) -> int:
+        def process(self, attempt_id: UUID, stop: Callable[[], bool] = lambda: False) -> int:
             seen.append(attempt_id)
             raise RuntimeError("database is down")
 
@@ -1215,6 +1293,63 @@ def test_feedback_jobs_run_off_the_request_threads_one_per_attempt() -> None:
     # The finished job freed its attempt: submitting again reaches the (closed) pool.
     with pytest.raises(RuntimeError):
         jobs.submit(attempt, lambda: None)
+
+
+def test_worker_stops_between_answers_when_asked(
+    db: Cursor, tx: Transaction, scenario: tuple[UUID, UUID, list[dict[str, Any]]]
+) -> None:
+    _, attempt, _ = scenario
+    done: list[int] = []
+
+    def stop() -> bool:
+        return len(done) == 1
+
+    def counting_tutor(call: FakeCall) -> Explanation:
+        done.append(1)
+        return _tutor(call)
+
+    fake = FakeLLMClient({"Explanation": counting_tutor})
+    FeedbackWorker(Explainer(fake, model=MODEL), transaction=tx).process(attempt, stop=stop)
+
+    # The first answer is saved; the second keeps its lease and a later poll finishes it.
+    assert [row["status"] for row in _rows(db, attempt)] == ["ready", "pending"]
+
+
+def test_closing_feedback_jobs_drops_queued_jobs_and_stops_the_running_one() -> None:
+    jobs = FeedbackJobs(threads=1)
+    started, release = threading.Event(), threading.Event()
+    ran: list[str] = []
+    seen_stopping: list[bool] = []
+
+    def running() -> None:
+        started.set()
+        release.wait(5)
+        seen_stopping.append(jobs.stopping())
+
+    assert jobs.submit(uuid4(), running)
+    assert started.wait(5)
+    assert jobs.submit(uuid4(), lambda: ran.append("queued"))
+
+    closer = threading.Thread(target=jobs.close, kwargs={"cancel": True})
+    closer.start()
+    release.set()
+    closer.join(5)
+
+    assert not closer.is_alive() and ran == [] and seen_stopping == [True]
+
+
+def test_app_shutdown_closes_the_feedback_jobs() -> None:
+    from app.main import create_app
+
+    worker_module.default_jobs.cache_clear()
+    jobs = worker_module.default_jobs()
+    with TestClient(create_app()):
+        pass
+
+    assert jobs.stopping()
+    assert worker_module.default_jobs() is not jobs  # a restarted app gets a fresh pool
+    worker_module.default_jobs().close()
+    worker_module.default_jobs.cache_clear()
 
 
 def test_default_worker_without_llm_settings_uses_the_fallback(

@@ -2,7 +2,8 @@
 
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -31,6 +32,7 @@ from app.routers import (
 )
 from app.schemas.http import ErrorDetail, ErrorEnvelope, ItemError
 from app.security import configure_security, limit_submission
+from app.services.feedback.worker import stop_feedback_jobs
 
 
 def envelope(
@@ -50,8 +52,14 @@ def envelope(
     return JSONResponse(body, status_code=status, headers=headers)
 
 
+@asynccontextmanager
+async def lifespan(service: FastAPI) -> AsyncIterator[None]:
+    yield
+    stop_feedback_jobs()  # never wait for a backlog of LLM jobs on shutdown or reload
+
+
 def create_app() -> FastAPI:
-    service = FastAPI(title="Agentic IELTS Listening API", version="0.1.0")
+    service = FastAPI(title="Agentic IELTS Listening API", version="0.1.0", lifespan=lifespan)
     configure_security(
         service, [s.strip() for s in os.getenv("CORS_ORIGINS", "").split(",") if s.strip()]
     )
