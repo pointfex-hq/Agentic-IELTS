@@ -24,6 +24,7 @@ from app.services.feedback import worker as worker_module
 from app.services.feedback.explainer import (
     FALLBACK_VERSION,
     LANGUAGE_INSTRUCTIONS,
+    MIN_CHECKED_QUOTE_WORDS,
     PROMPT_VERSION,
     TEMPERATURE,
     ExplainContext,
@@ -716,7 +717,68 @@ FIVE = replace(
 )
 
 
+NUMBERS = replace(TEXT, correct_answers=("20",), accepted_answers=("20",), response="12")
+ROOMS = replace(
+    CHOICE,
+    options=(
+        Option(key="A", text="the dining room"),
+        Option(key="B", text="the garden room"),
+        Option(key="C", text="the lobby"),
+    ),
+)
+LONG_A = replace(
+    CHOICE,
+    options=(
+        Option(key="A", text="a cheaper hotel near the station"),
+        Option(key="B", text="the garden room"),
+        Option(key="C", text="the lobby"),
+    ),
+)
 ADVERSARIAL_WRONG = [
+    (ROOMS, _B + "The dining one is also correct."),
+    # Probed before pushing the seventh fixes, and the review's own probes that got through.
+    (TEXT, _G + "Greenwod is also accepted."),
+    (TEXT, _G + "Greenwoods would also be accepted."),
+    (CHOICE, _B + "Dining hall is also correct."),
+    (CHOICE, _B + "The hall is fine too."),
+    (
+        MULTI,
+        'The correct answers are "B (the garden room) and C (the lobby)". You can pick B twice.',
+    ),
+    (MATCHING, _B + "Using B again is OK."),
+    (TEXT, 'You wrote "Greenfield", which is not the answer. Still, it is correct.'),
+    (TEXT, _G + 'Not "Greenfield"? Actually, it is also correct.'),
+    (NUMBERS, 'The correct answer is "20". Twelve is also correct.'),
+    (
+        MULTI,
+        'The correct answers are "B (the garden room) and C (the lobby)". '
+        "You chose B twice; that is allowed.",
+    ),
+    (NUMBERS, 'The correct answer is "20". 13 is also correct.'),
+    (NUMBERS, 'The correct answer is "20". Thirteen is also correct.'),
+    # Seventh review: a reused letter is a correct letter; the reuse is what scored 0.
+    (
+        MULTI,
+        'The correct answers are "B (the garden room) and C (the lobby)". '
+        "Choosing B twice is fine.",
+    ),
+    (MATCHING, _B + "You may use B again."),
+    (MATCHING, _B + "Reusing a letter is allowed here."),
+    # Seventh review: wrong spellings nobody quoted, and option texts not copied exactly.
+    (TEXT, _G + "Greenfeld is also correct."),
+    (TEXT, _G + "Writing Grenwood would also get the mark."),
+    (TEXT, _G + "Green wood, as two words, is also accepted."),
+    (CHOICE, _B + "Lobby is also correct."),
+    (CHOICE, _B + "The dining room is also correct."),
+    # Seventh review: a back-reference to a wrong answer that was negated before.
+    (TEXT, 'The correct answer is "Greenwood", not "Greenfield". It is also correct, though.'),
+    (TEXT, _G + 'You might think "Greenfield" is wrong, but it is the correct answer too.'),
+    # Seventh review: more ways to say "it scores" and "you were right".
+    (TEXT, _G + "Greenfield also scores."),
+    (TEXT, _G + "Greenfield deserves full marks."),
+    (TEXT, _G + "You got it right."),
+    (TEXT, _G + "You had it right all along."),
+    (TEXT, _G + "You answered correctly."),
     (CHOICE, _B + "You picked option a because it is mentioned first, and it is correct."),
     (TEXT, _G + 'Greenfield সঠিক, "Greenwood" নয়।'),  # নয় after the comma is about Greenwood
     # Probed before pushing the sixth fixes: more verbs, quantifiers, praise, the answer key.
@@ -805,6 +867,28 @@ ADVERSARIAL_WRONG = [
     (TEXT, _G + 'At 00:41 she says "It\'s Greenfield".'),
 ]
 ADVERSARIAL_FINE = [
+    (ROOMS, _B + "The garden room is the correct room."),  # "room" is in B too
+    (LONG_A, _B + "The correct answer comes after the speaker mentions the station."),
+    (TEXT, "She spells it G-R-E-E-N-W-O-O-D, so the correct answer is Greenwood."),
+    (TEXT, _G + "GREENWOOD in capitals is correct too."),
+    (CITY, 'The correct answer is "City Library". Library alone is only half of it.'),
+    (NUMBERS, 'The correct answer is "20". She says twenty, not twelve.'),
+    (CHOICE, _B + "The correct answer is the garden room, where breakfast is now served."),
+    (CHOICE, "The garden room is the correct answer, so choose B."),
+    (MATCHING, _B + "You also chose B for an earlier question, and B can be used only once."),
+    (
+        MULTI,
+        'The correct answers are "B (the garden room) and C (the lobby)". Do not choose B twice.',
+    ),
+    (TEXT, _G + "Greenwood's spelling is given letter by letter, which is correct."),
+    (TEXT, 'The correct answer is "Greenwood", not "Greenfield". It is the name she spells.'),
+    (NUMBERS, 'The correct answer is "20". The answer comes at 00:41-00:44 in the recording.'),
+    (NUMBERS, 'The correct answer is "20". She says the number at 00:41, and 20 is correct.'),
+    (MATCHING, _B + "Check whether you may use a letter more than once before you use it again."),
+    (MATCHING, _B + "You used B for an earlier question, and each letter may be used only once."),
+    (TEXT, _G + "Greenwood's spelling is the correct one."),
+    (TEXT, _G + "Spell the name correctly, letter by letter."),
+    (CHOICE, _B + "The garden room is correct because breakfast has moved there."),
     (FIVE, _B + "The correct answer comes after signposts, e.g. 'instead'."),
     (TEXT, _G + "You can hear Greenfield first, then the correction."),
     (TEXT, _G + "Greenfield is mentioned first; the answer comes after the correction."),
@@ -1145,6 +1229,31 @@ def test_elided_quotes_stay_close_and_never_join_a_wrong_answer(
     """ "..." may leave out a few words; it may not join words into something never said, and a
     quote with a wrong answer in it must be copied in one piece."""
     assert check_explanation(_explanation(GOOD_CLAIM, where), DENIAL) == problem
+
+
+def test_a_quote_of_evidence_across_two_segments_is_grounded() -> None:
+    """The evidence can span segments; quoting it word for word must not trip on the
+    "[00:41] Caller:" labels between them."""
+    across = replace(
+        TEXT,
+        evidence=Evidence(
+            start_s=30.0, end_s=44.8, quote="that's my old name. It's Greenwood, G-R-E-E-N"
+        ),
+    )
+    where = "At 00:30 she says \"that's my old name. It's Greenwood, G-R-E-E-N\"."
+    part = 'At 00:30 she says "my old name. It\'s Greenwood".'  # in the window, not the evidence
+
+    assert check_explanation(_explanation(GOOD_CLAIM, where), across) is None
+    assert check_explanation(_explanation(GOOD_CLAIM, part), TEXT) is None
+
+
+def test_the_evidence_quote_may_be_quoted_without_a_transcript() -> None:
+    """The prompt gives the LLM the evidence quote and asks it to quote it."""
+    quote = CHOICE.evidence.quote
+    assert len(quote.split()) >= MIN_CHECKED_QUOTE_WORDS  # long enough to be checked
+    reply = _explanation('The correct answer is "B".', f'At 02:00 the speaker says "{quote}"')
+
+    assert check_explanation(reply, replace(CHOICE, transcript=None)) is None
 
 
 def test_check_explanation_accepts_an_answer_first_claim_alone() -> None:

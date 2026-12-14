@@ -36,6 +36,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from listening_core.grading.normalize import normalize
+from listening_core.grading.numbers import words_to_int
 from listening_core.grading.text_match import match_text
 from listening_core.llm.client import StructuredLLM
 from listening_core.schemas.feedback import ErrorTag, Explanation
@@ -268,8 +269,10 @@ _AFFIRMS = re.compile(
     r"|\bthe\s+answers?\b(?!\s+key)|\banswers?\s+(?:is|are|was|were)\b"
     rf"|{_DOUBLE_NEGATIVE}"
     r"|\bworks?\b(?!\s+(?:at|in|for|with|on|as)\b)"
-    r"|\b(?:gets?|got|earns?|earned|scores?|scored|wins?|receives?|gives?)\s+(?:you\s+)?"
-    r"(?:(?:the|a|full|one|1)\s+)?(?:marks?|points?|credit)\b"
+    r"|\b(?:gets?|got|earns?|earned|scores?|scored|wins?|receives?|gives?|deserves?|deserved)"
+    r"\s+(?:you\s+)?(?:(?:the|a|full|one|1)\s+)?(?:marks?|points?|credit)\b"
+    r"|\b(?:also|still)\s+scores?\b|\bscores?\s+(?:too|as\s+well)\b|\bscores?\s*$"
+    r"|\b(?:got|had|get|did)\s+(?:it|that|this)\s+right\b|\bcorrectly\b"
     r"|\b(?:also|still|would|will)\s+count\b|\bcounts?\s+(?:too|as\s+well)\b"
     r"|\bmarked\s+(?:as\s+)?right\b"
     r"|\bso\s+(?:is|was|are|were|does|do|would|will)\b"
@@ -287,7 +290,8 @@ _LEARNER_ANSWER = re.compile(
     r"|\bthe\s+(?:answer|option|word|spelling)\s+you\s+(?:wrote|chose|picked|selected|put|gave)\b"
     r"|\byou(?=(?:\s+(?:were|are|was)|['\u2019]re)\s+(?:(?:also|still|quite|absolutely)\s+)?"
     r"(?:right|correct)\b"
-    r"|(?:\s+(?:were|are|was)(?:\s+not|n't)|['\u2019]re\s+not)\s+(?:wrong|incorrect)\b)"
+    r"|(?:\s+(?:were|are|was)(?:\s+not|n't)|['\u2019]re\s+not)\s+(?:wrong|incorrect)\b"
+    r"|\s+(?:got|had|did)\s+(?:it|that|this)\s+right\b|\s+answered\s+(?:(?:it|that|this)\s+)?correctly\b)"
     rf"|আপনার\s*(?:উত্তর|বানান|লেখা)[{_BN}]*|আপনি\s+যা\s+লিখেছেন",
     re.IGNORECASE,
 )
@@ -303,6 +307,55 @@ _ALL_OF_THEM = re.compile(
     r"(?=\s+(?:is|are|was|were|would|will|could|can|may|might|works?|counts?|gets?|scores?)\b)",
     re.IGNORECASE,
 )
+# ... a reused letter is a correct letter: there, calling the reuse right is the contradiction
+# ("choosing B twice is fine"), unless it is asked as a question ("check whether you may") ...
+_REUSE = re.compile(
+    r"\b(?:twice|again|more\s+than\s+once|re-?us(?:e|es|ed|ing)|repeat(?:s|ed|ing)?"
+    r"|second\s+time|same\s+letter)\b",
+    re.IGNORECASE,
+)
+_ASKS_WHETHER = re.compile(
+    r"\b(?:whether|if)\s+(?:you|a\s+letter|letters|the\s+instructions)\b[^,;:]*$", re.IGNORECASE
+)
+# ... option texts named loosely ("Lobby", "the dining room") count by their own words ...
+_STOPWORDS = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "of",
+        "in",
+        "on",
+        "at",
+        "to",
+        "for",
+        "and",
+        "or",
+        "with",
+        "by",
+        "from",
+        "his",
+        "her",
+        "their",
+        "its",
+        "my",
+        "your",
+        "our",
+        "this",
+        "that",
+        "these",
+        "those",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+    }
+)
+# ... and when the key is a number, any other number named is a wrong one (times excepted) ...
+_TIME = re.compile(r"\b\d{1,2}:\d{2}(?:\s*[-\u2013]\s*\d{1,2}:\d{2})?\b")
+_NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?(?![\w]|[.,]\d)")
+_MAX_OPTION_WORDS = 3  # longer options share too many ordinary words to tell them apart
 # ... and praise ("well done") says the learner's answer was right.
 _PRAISE = re.compile(
     r"\b(?:well\s+done|nicely\s+done|good\s+(?:job|work)|great\s+(?:job|work)|nice\s+work"
@@ -329,7 +382,8 @@ _ASIDE = re.compile(
 )
 # ... "It is also correct" after a sentence that named a wrong answer refers back to it ...
 _REFERS_BACK = re.compile(
-    r"^\W*(?:(?:and|so|then|yes|well|also)\W+)?(?:it|that|this|which|they|these|those|both|either)\b"
+    r"^\W*(?:(?:and|so|then|yes|well|also|still|actually|indeed|now|in\s+fact|of\s+course)\W+)?"
+    r"(?:it|that|this|which|they|these|those|both|either)\b"
     rf"|^\W*(?:এটি|এটা|ওটা|সেটা|সেটি|তা)[{_BN}]*",
     re.IGNORECASE,
 )
@@ -408,6 +462,7 @@ _OPTION_FOLLOWERS = frozenset(
 _NEXT_WORD = re.compile(r"\s+([a-z][\w']*)")
 # Word-for-word quote checks: case and punctuation are ignored, words are not.
 _TOKEN = re.compile(rf"[\w{_BN}]+(?:['\-][\w{_BN}]+)*")
+_WORD = re.compile(rf"[\w{_BN}]+(?:['\u2019\-][\w{_BN}]+)*")  # positions in the original text
 _ELISION = re.compile(r"\.{3}|\u2026")
 _QUOTE = re.compile(r"\"(?P<a>[^\"\n]+)\"|\u201c(?P<b>[^\u201d\n]+)\u201d")
 _QUOTE_MARKS = "\"'\u2018\u2019\u201c\u201d "
@@ -877,7 +932,10 @@ def _affirms_a_wrong_answer(text: str, context: ExplainContext) -> bool:
     correct answer) and an affirming word ("correct", "the answer is", "is fine", "সঠিক"),
     unless the learner's belief comes straight before them ("you may have thought ...").
     The learner's answer also counts when it is only referred to ("your answer", "what you
-    wrote", "you were right"), and so does "both" or "either" when only one answer is right.
+    wrote", "you were right"), and so does "both" or "either" when only one answer is right;
+    so do unquoted near misses of the key or of the learner's answer as the grader sees them
+    ("Grenwood"), other numbers when the key is a number, and the own words of short wrong
+    options ("Lobby"). For a reused letter, calling the reuse right is the contradiction.
     An aside between a subject and its verb ("X, though rare, is also correct") is cut out
     before the split; "That is also correct" refers back to the last clause that named an
     answer; praise ("well done") is always a contradiction. Naming the correct answer in the
@@ -890,6 +948,7 @@ def _affirms_a_wrong_answer(text: str, context: ExplainContext) -> bool:
     text = _blank(_NOT_AN_OPTION, text)  # "e.g." is neither a sentence end nor option E
     invented = _invented_answers(text, context)
     previous: list[int] = []  # wrong answers the last clause with an answer in it still named
+    reused_before = False  # the last clause spoke of reusing a letter
     for sentence in _SENTENCE_END.split(text):
         sentence = _ASIDE.sub(lambda match: " " * len(match.group(0)), sentence)
         for clause in _CONTRAST.split(sentence):
@@ -910,10 +969,19 @@ def _affirms_a_wrong_answer(text: str, context: ExplainContext) -> bool:
             ]
             if affirms and wrong and not _belief_before(clause, min(*affirms, *wrong)):
                 return True
+            reuse = context.reused_letter and _REUSE.search(clause) is not None
+            refers_to_reuse = reused_before and _REFERS_BACK.search(clause) is not None
+            if (
+                (reuse or refers_to_reuse)
+                and affirms
+                and not _ASKS_WHETHER.search(clause, 0, affirms[0])
+            ):
+                return True  # "Choosing B twice is fine." / "You chose B twice; that is allowed."
+            reused_before = reuse
             if affirms and not mentions and previous and _REFERS_BACK.search(clause):
                 return True  # "You wrote X. That is also correct."
-            if mentions:
-                previous = wrong
+            if mentions:  # negated ones too: "..., not X. It is also correct, though."
+                previous = [start for start, _, is_wrong in mentions if is_wrong]
     return False
 
 
@@ -970,9 +1038,89 @@ def _answer_mentions(
             rest = rest[:start] + " " * (end - start) + rest[end:]
         others = [(phrase, True) for phrase in invented if not _options_named(phrase, context)]
         named = [(start, end, key not in correct) for start, end, key in options]
-        return implied + named + _phrase_mentions(rest, others)
+        loose = _phrase_mentions(rest, [(word, True) for word in _wrong_option_words(context)])
+        return implied + named + _phrase_mentions(rest, others) + loose
     phrases = [(answer, False) for answer in (*context.correct_answers, *context.accepted_answers)]
-    return implied + _phrase_mentions(text, phrases + [(phrase, True) for phrase in invented])
+    phrases += [(phrase, True) for phrase in invented]
+    rest = text
+    for phrase, _ in phrases:
+        if phrase.strip():
+            rest = _blank(re.compile(rf"(?<!\w){_phrase(phrase)}(?!\w)", re.IGNORECASE), rest)
+    numbers = _other_numbers(rest, context)
+    return implied + _phrase_mentions(text, phrases) + _near_variants(rest, context) + numbers
+
+
+def _other_numbers(text: str, context: ExplainContext) -> list[tuple[int, int, bool]]:
+    """When the key is a number, the numbers ``text`` names that the grader would not accept
+    ("13", "thirteen"); times ("00:41") are evidence, not answers. ``text`` has the known
+    answers blanked out."""
+    if not any(_is_number(answer) for answer in context.correct_answers):
+        return []
+    text = _blank(_TIME, text)
+    found = [(match.start(), match.end()) for match in _NUMBER.finditer(text)]
+    found += [
+        (match.start(), match.end())
+        for match in _WORD.finditer(text)
+        if (value := words_to_int(match.group(0))) is not None and value >= 10
+    ]
+    return [
+        (start, end, True)
+        for start, end in found
+        if not _claim_matches_key(text[start:end], context)
+    ]
+
+
+def _is_number(value: str) -> bool:
+    value = normalize(value)
+    return bool(_NUMBER.fullmatch(value)) or words_to_int(value) is not None
+
+
+def _wrong_option_words(context: ExplainContext) -> list[str]:
+    """Words of short wrong options that no correct option and not the question use: "lobby"
+    names C (the lobby), "dining" names A (the dining hall)."""
+    correct = {key.upper() for key in context.correct_answers}
+    shared = set(_tokens(question_text(context.prompt)))
+    owned: dict[str, bool] = {}
+    for option in context.options:
+        words = [word for word in _tokens(option.text) if word not in _STOPWORDS]
+        if option.key.upper() in correct:
+            shared.update(words)
+        elif 0 < len(words) <= _MAX_OPTION_WORDS:
+            owned.update(dict.fromkeys(words, True))
+    return [word for word in owned if word not in shared and len(word) >= 3]
+
+
+def _near_variants(text: str, context: ExplainContext) -> list[tuple[int, int, bool]]:
+    """Unquoted spellings the grader would mark wrong but close: a near miss or a plural of
+    the key ("Grenwood", "Green wood"), or a variant of the learner's own answer ("Greenfeld").
+    ``text`` has the known answers blanked out."""
+    accepted = (*context.correct_answers, *context.accepted_answers)
+    response = (context.response or "").strip()
+    longest = max(len(answer.split()) for answer in (*accepted, response or "x"))
+    words = list(_WORD.finditer(text))
+    found: list[tuple[int, int, bool]] = []
+    for first in range(len(words)):
+        for last in range(first, min(first + longest + 1, len(words))):
+            start, end = words[first].start(), words[last].end()
+            candidate = text[start:end]
+            if len(candidate) >= 4 and _close_to(candidate, accepted, response, context):
+                found.append((start, end, True))
+    return found
+
+
+def _close_to(
+    candidate: str, accepted: tuple[str, ...], response: str, context: ExplainContext
+) -> bool:
+    def grade(answers: Iterable[str]) -> ReasonCode:
+        return match_text(
+            candidate, tuple(answers), None, question_id=context.question_id
+        ).reason_code
+
+    near = {ReasonCode.SPELLING_NEAR_MISS, ReasonCode.PLURAL_MISMATCH}
+    to_key = grade(accepted)
+    if to_key == ReasonCode.CORRECT:
+        return False
+    return to_key in near or (bool(response) and grade([response]) in near | {ReasonCode.CORRECT})
 
 
 def _one_right_answer(context: ExplainContext) -> bool:
@@ -1032,6 +1180,7 @@ def _task_sources(context: ExplainContext) -> list[str]:
     """The task's own text: what may be quoted besides the transcript."""
     values = (
         context.response or "",
+        context.evidence.quote,  # the prompt gives it to the LLM to quote
         question_text(context.prompt),
         context.instructions,
         _context_rule(context)[1],
@@ -1084,7 +1233,8 @@ def _is_grounded(quote: str, context: ExplainContext) -> bool:
     it must be copied in one piece: "..." cannot join it to words said elsewhere."""
     elided = not _names_wrong_answer(quote, context)
     window = context.window()
-    if window is not None and _quoted_from(quote, _tokens(full_text(window)), elided=elided):
+    spoken = " ".join(segment.text for segment in window.segments) if window else ""
+    if spoken and _quoted_from(quote, _tokens(spoken), elided=elided):  # no "[00:41] Caller:"
         return True
     return any(
         _quoted_from(quote, _tokens(source), elided=elided) for source in _task_sources(context)
