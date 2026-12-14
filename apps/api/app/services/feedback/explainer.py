@@ -178,7 +178,7 @@ _FALLBACK: Mapping[str, tuple[str, str]] = {
     ),
 }
 
-_QUOTED_CLAIM = r"\"[^\"\n]{1,120}\"|\u201c[^\u201d\n]{1,120}\u201d"
+_QUOTED_CLAIM = r"\"[^\"\n]+\"|\u201c[^\u201d\n]+\u201d"  # any length: "A (long text) and B (...)"
 # A claimed answer: a double-quoted span, or plain text up to the end of the clause
 # (7.50 and 1,000 stay whole; the Bangla full stop ends a clause too).
 _CLAIM_VALUE = (

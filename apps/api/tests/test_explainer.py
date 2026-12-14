@@ -536,6 +536,17 @@ PROMPT_CASES = {
     "mcq_multi, long options": replace(
         LONG_OPTION, question_type=QuestionType.MCQ_MULTI, correct_answers=("B", "C")
     ),
+    "mcq_multi, answer over 120 characters": replace(
+        CHOICE,
+        question_type=QuestionType.MCQ_MULTI,
+        options=_options(
+            "to improve their communication skills when working in teams",
+            "to meet new colleagues from other departments of the company",
+            "to get a promotion",
+        ),
+        response="C",
+        correct_answers=("A", "B"),
+    ),
     "matching": MATCHING,
 }
 
