@@ -202,12 +202,20 @@ _CLAIMS = (
     re.compile(
         _BN_CORRECT_ANSWER + rf"\s*(?:{_BN_COPULA}\s*:?|:|(?=[\"\u201c]))\s*" + _CLAIM_VALUE
     ),
-    # Bangla, quoted answer first: "\"X\" হলো সঠিক উত্তর", "\"X\" সঠিক উত্তর".
-    re.compile(
-        rf"(?P<claim>{_QUOTED_CLAIM})\s*(?:-?ই|{_BN_COPULA})?\s*"
-        + _BN_CORRECT_ANSWER
-        + rf"(?!\s*(?:{_BN_NOT}|ভেবে|মনে\s*কর))"
-    ),
+)
+# Answer first: "\"X\" is the correct answer", "X is also correct", "X was the right answer".
+# "is not ..." and "isn't ..." do not match; "X is the correct spelling" is not a claim.
+_EN_ANSWER_FIRST = (
+    r"\s+(?:is|was|would\s+be)\s+(?:also\s+)?"
+    r"(?:(?:the|a|an|another)\s+(?:correct|right)\s+answers?(?!\w)"
+    r"|(?:correct|right|accepted|acceptable)(?=\s*(?:[.,;:!?)]|$)))"
+)
+_BN_ANSWER_FIRST = (
+    rf"\s*(?:-?ই|{_BN_COPULA})?\s*{_BN_CORRECT_ANSWER}(?!\s*(?:{_BN_NOT}|ভেবে|মনে\s*কর))"
+)
+_QUOTED_ANSWER_FIRST = re.compile(
+    rf"(?P<claim>{_QUOTED_CLAIM})(?:{_EN_ANSWER_FIRST}|{_BN_ANSWER_FIRST})",
+    re.IGNORECASE | re.MULTILINE,
 )
 # Bangla negates after the value: "সঠিক উত্তর \"X\" নয়" (the correct answer is not X).
 _BN_NEGATED_AFTER = re.compile(rf"\s*{_BN_NOT}")
@@ -531,7 +539,7 @@ def check_explanation(explanation: Explanation, context: ExplainContext) -> str 
         return "missing_correct_answer"
     if not all(_claim_matches_key(claim, context) for claim in claims):
         return "contradicts_answer_key"
-    if not _quotes_allowed(text, context):
+    if not _quotes_allowed(text, context, claims):
         return "quote_not_in_transcript"
     return None
 
@@ -539,22 +547,57 @@ def check_explanation(explanation: Explanation, context: ExplainContext) -> str 
 def find_claims(text: str, context: ExplainContext) -> list[str]:
     """The answers ``text`` states to be correct.
 
-    A quoted value is always a claim. An unquoted one is a claim only when it looks like an
-    answer to this question: the learner's own answer, an option letter or option text, or
-    (text questions) at most one word longer than the longest accepted answer. So "the
-    correct answer is given at 00:41" is not read as the claimed answer "given at 00:41".
+    "The correct answer is X" / "সঠিক উত্তর হলো X": a quoted X is always a claim; an unquoted
+    one only when it looks like an answer to this question (the learner's own answer, an
+    option, or for text questions at most one word longer than the longest accepted answer),
+    so "the correct answer is given at 00:41" is not read as the answer "given at 00:41".
+    "X is the correct answer" / "X সঠিক উত্তর": X must be quoted or be one of this
+    question's possible answers. Negations and reported beliefs are never claims.
     """
     claims: list[str] = []
     for pattern in _CLAIMS:
         for match in pattern.finditer(text):
-            if _REPORTED_BELIEF.search(text, 0, match.start()):
-                continue
             claim = match.group("claim").strip()
-            if _BN_NEGATED_AFTER.match(text, match.end()) or _BN_ENDS_NEGATED.search(claim):
+            if _not_a_claim(text, match) or _BN_ENDS_NEGATED.search(claim):
                 continue
             if claim[:1] in '"\u201c' or _looks_like_answer(claim, context):
                 claims.append(claim)
+    for pattern in (_QUOTED_ANSWER_FIRST, _candidates_first(context)):
+        for match in pattern.finditer(text):
+            if not _not_a_claim(text, match):
+                claims.append(match.group("claim").strip())
     return claims
+
+
+def _not_a_claim(text: str, match: re.Match[str]) -> bool:
+    return bool(
+        _REPORTED_BELIEF.search(text, 0, match.start())
+        or _BN_NEGATED_AFTER.match(text, match.end())
+    )
+
+
+def _candidates_first(context: ExplainContext) -> re.Pattern[str]:
+    """Unquoted "X is the correct answer", for every answer this question could have."""
+    if context.is_text:
+        values = {context.response or "", *context.correct_answers, *context.accepted_answers}
+        alternatives = [_phrase(value) for value in values if value.strip()]
+    else:
+        keys = [rf"(?-i:{re.escape(option.key.upper())})" for option in context.options]
+        texts = [_phrase(option.text) for option in context.options if option.text.strip()]
+        alternatives = keys + texts
+    if not alternatives:
+        return re.compile(r"(?!)")
+    either = "|".join(sorted(alternatives, key=len, reverse=True))
+    return re.compile(
+        rf"(?<![\w\"\u201c])(?P<claim>{either})(?![\w\"\u201d])"
+        rf"(?:{_EN_ANSWER_FIRST}|{_BN_ANSWER_FIRST})",
+        re.IGNORECASE | re.MULTILINE,
+    )
+
+
+def _phrase(value: str) -> str:
+    """``value`` as a regex that allows any spacing between its words."""
+    return r"\s+".join(re.escape(word) for word in value.split())
 
 
 def _looks_like_answer(value: str, context: ExplainContext) -> bool:
@@ -564,25 +607,31 @@ def _looks_like_answer(value: str, context: ExplainContext) -> bool:
     if context.normalized_response and claimed == normalize(context.normalized_response):
         return True
     if not context.is_text:
-        keys = {option.key.upper() for option in context.options}
-        named = set(_OPTION_KEY.findall(value)) & keys
-        return bool(named) or _contains_any(claimed, _option_texts(context, keys))
+        return bool(_options_named(value, context))
     answers = (*context.correct_answers, *context.accepted_answers)
     longest = max((len(normalize(answer).split()) for answer in answers), default=1)
     return len(claimed.split()) <= longest + 1
 
 
-def _contains_any(text: str, phrases: Iterable[str]) -> bool:
-    return any(re.search(rf"(?<!\w){re.escape(p)}(?!\w)", text) is not None for p in phrases)
+def _options_named(value: str, context: ExplainContext) -> set[str]:
+    """The option keys ``value`` names, by letter or by option text.
 
-
-def _option_texts(context: ExplainContext, keys: Iterable[str]) -> set[str]:
-    wanted = {key.upper() for key in keys}
-    return {
-        normalize(option.text)
-        for option in context.options
-        if option.key.upper() in wanted and normalize(option.text)
-    }
+    Option texts are taken out first, longest first, so a letter inside an option text
+    ("A small café", "Plan B") is not read as an option letter, and an option text inside a
+    longer one ("garden" in "the garden room") is not read as a second option.
+    """
+    named: set[str] = set()
+    rest = value
+    options = sorted(context.options, key=lambda option: len(option.text), reverse=True)
+    for option in options:
+        if not option.text.strip():
+            continue
+        text = re.compile(rf"(?<!\w){_phrase(option.text)}(?!\w)", re.IGNORECASE)
+        if text.search(rest):
+            named.add(option.key.upper())
+            rest = text.sub(" ", rest)
+    keys = {option.key.upper() for option in context.options}
+    return named | (set(_OPTION_KEY.findall(rest)) & keys)
 
 
 def _claim_matches_key(claim: str, context: ExplainContext) -> bool:
@@ -593,19 +642,19 @@ def _claim_matches_key(claim: str, context: ExplainContext) -> bool:
         accepted = (*context.correct_answers, *context.accepted_answers)
         grade = match_text(claim, accepted, context.word_limit, question_id=context.question_id)
         return grade.is_correct
-    correct = {key.upper() for key in context.correct_answers}
-    keys = {option.key.upper() for option in context.options}
-    named = set(_OPTION_KEY.findall(claim)) & keys
-    if named:
-        return named <= correct
-    claimed = normalize(claim)
-    return _contains_any(claimed, _option_texts(context, correct)) and not _contains_any(
-        claimed, _option_texts(context, keys - correct)
-    )
+    # Every option the claim names, by letter or by text, must be a correct one:
+    # "B (the lobby)" names B and C.
+    named = _options_named(claim, context)
+    return bool(named) and named <= {key.upper() for key in context.correct_answers}
 
 
-def _quotes_allowed(text: str, context: ExplainContext) -> bool:
-    """Every quoted passage of 4+ words comes from the transcript window or the task (P5)."""
+def _quotes_allowed(text: str, context: ExplainContext, claims: Iterable[str]) -> bool:
+    """Every quoted passage of 4+ words comes from the transcript window or the task (P5).
+
+    Quoted claim values are left to the claim check, which already compared them with the
+    answer key.
+    """
+    claimed = {normalize(claim.strip(_QUOTE_MARKS)) for claim in claims}
     sources = [
         normalize(value)
         for value in (
@@ -622,7 +671,7 @@ def _quotes_allowed(text: str, context: ExplainContext) -> bool:
     window = context.window()
     for match in _QUOTE.finditer(text):
         quote = match.group("a") or match.group("b")
-        if len(quote.split()) < MIN_CHECKED_QUOTE_WORDS:
+        if len(quote.split()) < MIN_CHECKED_QUOTE_WORDS or normalize(quote) in claimed:
             continue
         if any(normalize(quote) in source for source in sources):
             continue

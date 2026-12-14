@@ -32,6 +32,7 @@ from app.services.feedback.explainer import (
     Lang,
     cache_key,
     check_explanation,
+    display_correct,
     fallback_explanation,
     find_claims,
     load_prompt,
@@ -509,6 +510,110 @@ def test_find_claims_reads_unquoted_answers_only_when_they_look_like_answers() -
     ]
     assert find_claims("The correct answer is in the second part.", CHOICE) == []
     assert find_claims("The correct answer is A or maybe C.", CHOICE) == ["A or maybe C"]
+
+
+def _options(*texts: str) -> tuple[Option, ...]:
+    return tuple(Option(key=key, text=text) for key, text in zip("ABCDE", texts, strict=False))
+
+
+CAFE = replace(CHOICE, options=_options("the dining hall", "A small café", "the lobby"))
+LONG_OPTION = replace(
+    CHOICE, options=_options("the dining hall", "the small garden behind the hotel", "the lobby")
+)
+NESTED = replace(CHOICE, options=_options("garden", "the garden room", "lobby"))
+ROOM_C = replace(CHOICE, options=_options("Room C", "Plan B", "Room A"), correct_answers=("B",))
+PROMPT_CASES = {
+    "text": TEXT,
+    "number": replace(TEXT, correct_answers=("20",), accepted_answers=("20",), response="12"),
+    "choice": CHOICE,
+    "capital letter in option text": CAFE,
+    "long option text": LONG_OPTION,
+    "option text inside another": NESTED,
+    "option texts that name letters": ROOM_C,
+    "mcq_multi": MULTI,
+    "mcq_multi, long options": replace(
+        LONG_OPTION, question_type=QuestionType.MCQ_MULTI, correct_answers=("B", "C")
+    ),
+    "matching": MATCHING,
+}
+
+
+@pytest.mark.parametrize("context", PROMPT_CASES.values(), ids=PROMPT_CASES.keys())
+def test_a_reply_written_as_the_prompt_asks_passes_the_checks(context: ExplainContext) -> None:
+    """The prompt shows "Correct answer: <display_correct>" and asks for the sentence
+    The correct answer is "<correct answer>". Following it exactly must never be rejected."""
+    shown = display_correct(context)
+    assert f"Correct answer: {shown}\n" in render_prompt(context, "en").user
+    value = shown if shown.startswith('"') else f'"{shown}"'
+    reply = _explanation(
+        f"You chose the other option. The correct answer is {value}.",
+        "At 02:00 the speaker says it.",
+    )
+
+    assert check_explanation(reply, context) is None
+    assert check_explanation(fallback_explanation(context), context) is None
+
+
+@pytest.mark.parametrize(
+    ("context", "why", "problem"),
+    [
+        (CHOICE, 'The correct answer is "B (the lobby)".', "contradicts_answer_key"),
+        (CHOICE, 'The correct answer is "C (the garden room)".', "contradicts_answer_key"),
+        (CAFE, 'The correct answer is "A (the dining hall)".', "contradicts_answer_key"),
+        (CAFE, 'The correct answer is "A small café".', None),
+        (NESTED, 'The correct answer is "A (garden)".', "contradicts_answer_key"),
+        (NESTED, "The correct answer is garden.", "contradicts_answer_key"),
+        (ROOM_C, 'The correct answer is "Room C".', "contradicts_answer_key"),
+        (ROOM_C, "The correct answer is Plan B.", None),
+    ],
+)
+def test_check_explanation_reads_letters_and_option_texts_apart(
+    context: ExplainContext, why: str, problem: str | None
+) -> None:
+    assert check_explanation(_explanation(why, "At 02:00 the speaker says it."), context) == problem
+
+
+@pytest.mark.parametrize(
+    ("context", "extra"),
+    [
+        (TEXT, 'Note that "Greenfield" is the correct answer on her old form.'),
+        (TEXT, "Greenfield is also a correct answer."),
+        (TEXT, "Greenfield is also correct."),
+        (TEXT, '"Greenfield" was the right answer.'),
+        (TEXT, "Greenfield সঠিক উত্তর।"),
+        (CHOICE, "A is also correct."),
+        (CHOICE, "The dining hall is the correct answer."),
+    ],
+)
+def test_check_explanation_rejects_a_wrong_answer_named_first(
+    context: ExplainContext, extra: str
+) -> None:
+    claim = f"The correct answer is {display_correct(context)}."
+    reply = _explanation(f"{claim} {extra}", "At 02:00 the speaker says it.")
+
+    assert check_explanation(reply, context) == "contradicts_answer_key"
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "Greenfield is not the correct answer.",
+        "Greenfield isn't correct.",
+        "You thought Greenfield was the correct answer.",
+        'Many learners think that "Greenfield" is correct.',
+        "Greenfield is right there in her first sentence, which is the trap.",
+        '"Greenfield" is the correct spelling of her old name, not of her new one.',
+        "Greenwood is the correct answer.",
+        "Greenfield সঠিক উত্তর নয়।",
+    ],
+)
+def test_check_explanation_answer_first_without_a_wrong_claim(extra: str) -> None:
+    assert check_explanation(_explanation(f"{GOOD_CLAIM} {extra}"), TEXT) is None
+
+
+def test_check_explanation_accepts_an_answer_first_claim_alone() -> None:
+    assert check_explanation(_explanation("Greenwood is the correct answer."), TEXT) is None
+    assert check_explanation(_explanation('"B" is the correct answer.'), CHOICE) is None
 
 
 def test_check_explanation_mcq_multi_accepts_the_group_set() -> None:
