@@ -1,19 +1,21 @@
 """LLM explanations for wrong and blank answers (MASTER_CONTEXT §6, §10, §11; L-29).
 
-    explainer = Explainer(llm, model=settings.model_explainer)
+    explainer = Explainer(llm, model=settings.model_explainer, cache=ResultCache())
     result = explainer.explain(context, lang="en")
 
 * The LLM gets the question, the learner's answer, the correct answer, the evidence quote,
   the transcript window (20 s either side of the evidence) and the Rule Book rule for the
   reason code. Temperature 0.3 (§10). It returns an ``Explanation`` (§6).
-* Code checks every reply (``check_explanation``). The reply is thrown away if it states a
-  different correct answer, never names the correct answer, or quotes words that are not in
-  the transcript window (P5).
+* Code checks every reply (``check_explanation``). The reply must say which answer is
+  correct ("The correct answer is ...", or the same claim in Bangla), and the real grader
+  must accept every answer it calls correct. Every quote of 4+ words must come from the
+  transcript window or the task text (P5). Otherwise the reply is thrown away.
 * If the LLM is off, fails, or its reply is thrown away, the learner gets
   ``fallback_explanation``: a fixed template with the correct answer, the evidence quote and
   the reason (§11).
-* Replies are cached in ``llm_cache`` by question, normalized response, prompt version and
-  language, through the L-33 helper behind ``generate_structured(cache_key=...)``.
+* Only replies that pass the checks are cached in ``llm_cache`` (the L-33 ``ResultCache``),
+  by question, normalized response, prompt version and language.
+* The LLM may only choose the tags §11 gives it; the other tags come from rules in code.
 
 The explainer never decides a mark. ``reason_code`` comes from the grader and is an input (P1).
 """
@@ -21,17 +23,19 @@ The explainer never decides a mark. ``reason_code`` comes from the grader and is
 import json
 import logging
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import cache
 from pathlib import Path
 from string import Template
-from typing import Any, Literal, get_args
+from typing import Any, Literal, Protocol, get_args
 from uuid import UUID
 
+from pydantic import BaseModel
+
 from listening_core.grading.normalize import normalize
-from listening_core.grading.numbers import number_forms
+from listening_core.grading.text_match import match_text
 from listening_core.llm.client import StructuredLLM
 from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import ReasonCode
@@ -62,13 +66,14 @@ LANGUAGE_INSTRUCTIONS: Mapping[Lang, str] = {
     "bn": (
         "Language: write why_wrong, where_in_audio and tip in Bangla (Bengali script). Keep "
         "IELTS technical terms in English, for example distractor, paraphrase, signpost, "
-        "word limit, plural and spelling."
+        "word limit, plural and spelling. Still write the sentence "
+        'The correct answer is "<correct answer>". in English, exactly in that form.'
     ),
 }
 
-# The rule an explanation may cite, by reason code. Quoted from docs/rulebook/grading.md
-# because the API image does not ship docs/. A test checks that each quote still appears
-# word for word in the Rule Book under its ID.
+# The rule an explanation may cite. Quoted from docs/rulebook/grading.md because the API
+# image does not ship docs/. A test checks that each quote still appears word for word in
+# the Rule Book under its ID.
 RULE_BLANK = ("R-GRD-04", "A blank answer scores 0.")
 RULE_WORD_LIMIT = (
     "R-GRD-13",
@@ -100,7 +105,14 @@ RULE_INVALID_OPTION = (
 RULE_MCQ_MULTI = (
     "R-GRD-31",
     "An `mcq_multi` group is graded as a set. Each distinct correct letter among the group's "
-    "responses earns 1 mark.",
+    "responses earns 1 mark. The order of the slots does not matter, a repeated letter counts "
+    "once, and the group can earn at most `n_correct` marks.",
+)
+RULE_MATCHING_REUSE = (
+    "R-GRD-32",
+    "In a `matching` group with `allow_reuse` false, a learner may submit the same letter for "
+    "several items, but among the questions that share that letter only the first one (lowest "
+    "number) can earn a mark, and only if that letter is its correct answer.",
 )
 
 # Rule-based tags from §11. For these reason codes the tag is certain, so it overrides the LLM.
@@ -110,59 +122,79 @@ RULE_TAGS: Mapping[ReasonCode, ErrorTag] = {
     ReasonCode.EXCEEDS_WORD_LIMIT: ErrorTag.WORD_LIMIT,
     ReasonCode.BLANK: ErrorTag.BLANK,
 }
+# §11: the LLM may only return these tags. The others are assigned by rules in code.
+LLM_TAGS: frozenset[ErrorTag] = frozenset(
+    {
+        ErrorTag.DISTRACTOR_TRAP,
+        ErrorTag.PARAPHRASE_MISS,
+        ErrorTag.MISSED_SIGNPOST,
+        ErrorTag.OTHER,
+    }
+)
 
-_FALLBACK_WHY: Mapping[ReasonCode, str] = {
-    ReasonCode.BLANK: (
-        "You left this question blank, so it scores 0. The correct answer is {answer}."
+# Fallback template per case: (why_wrong, tip). {claim} is "The correct answer is ...".
+_FALLBACK: Mapping[str, tuple[str, str]] = {
+    "blank": (
+        "You left this question blank, so it scores 0. {claim}",
+        "Always write an answer: a guess can score, a blank never does.",
     ),
-    ReasonCode.WRONG: (
-        "Your answer {response} does not match what the speaker says. "
-        "The correct answer is {answer}."
-    ),
-    ReasonCode.SPELLING_NEAR_MISS: (
-        "Your answer {response} is close, but the spelling must be exactly right to score. "
-        "The correct answer is {answer}."
-    ),
-    ReasonCode.PLURAL_MISMATCH: (
-        "Your answer {response} has the wrong singular or plural form, so it scores 0. "
-        "The correct answer is {answer}."
-    ),
-    ReasonCode.EXCEEDS_WORD_LIMIT: (
-        "Your answer {response} has more words than the instructions allow, so it scores 0. "
-        "The correct answer is {answer}."
-    ),
-    ReasonCode.INVALID_OPTION: (
-        "Your answer {response} is not one of the options. The correct answer is {answer}."
-    ),
-}
-_FALLBACK_TIPS: Mapping[ReasonCode, str] = {
-    ReasonCode.BLANK: "Always write an answer: a guess can score, a blank never does.",
-    ReasonCode.WRONG: (
+    "wrong": (
+        "Your answer {response} does not match what the speaker says. {claim}",
         "Before the audio starts, underline the key words in the question and listen for "
-        "words with the same meaning."
+        "words with the same meaning.",
     ),
-    ReasonCode.SPELLING_NEAR_MISS: (
-        "Check the spelling of names and of any word the speaker spells out letter by letter."
+    "spelling_near_miss": (
+        "Your answer {response} is close, but the spelling must be exactly right to score. {claim}",
+        "Check the spelling of names and of any word the speaker spells out letter by letter.",
     ),
-    ReasonCode.PLURAL_MISMATCH: (
+    "plural_mismatch": (
+        "Your answer {response} has the wrong singular or plural form, so it scores 0. {claim}",
         "Listen for whether the speaker means one thing or more than one, and write the "
-        "exact form you hear."
+        "exact form you hear.",
     ),
-    ReasonCode.EXCEEDS_WORD_LIMIT: (
+    "exceeds_word_limit": (
+        "Your answer {response} has more words than the instructions allow, so it scores 0. "
+        "{claim}",
         "Count your words against the instructions and write only the words that answer "
-        "the question."
+        "the question.",
     ),
-    ReasonCode.INVALID_OPTION: "Write only one of the option letters you are given.",
+    "invalid_option": (
+        "Your answer {response} is not one of the options. {claim}",
+        "Write only one of the option letters you are given.",
+    ),
+    "repeated_letter": (
+        "You chose {response} more than once, and a repeated letter counts only once, so this "
+        "answer scores 0.{missing} {claim}",
+        "When a question asks for more than one letter, choose a different letter for each answer.",
+    ),
+    "reused_letter": (
+        "You also chose {response} for an earlier question. When a letter may be used only "
+        "once, only the first question that uses it can score, so this answer scores 0. {claim}",
+        "Check whether the instructions let you use a letter more than once before you use "
+        "it again.",
+    ),
 }
 
-# "The correct answer is X", "Correct answer: X", "the right answers are B and D". X is a
-# double-quoted span, or plain text up to the end of the clause (7.50 and 1,000 stay whole).
-_CLAIM = re.compile(
-    r"\b(?:correct|right)\s+answers?"
-    r"(?:\s*:|\s+(?:is|was|are|were|would\s+be|should\s+be|should\s+have\s+been)\b:?)\s*"
-    r"(?P<claim>\"[^\"\n]{1,120}\"|\u201c[^\u201d\n]{1,120}\u201d"
-    r"|(?:[^\s.,;!?\n\"\u201c]|[.,](?=\d))(?:[^.,;!?\n]|[.,](?=\d)){0,119})",
-    re.IGNORECASE,
+_QUOTED_CLAIM = r"\"[^\"\n]{1,120}\"|\u201c[^\u201d\n]{1,120}\u201d"
+# A claimed answer: a double-quoted span, or plain text up to the end of the clause
+# (7.50 and 1,000 stay whole; the Bangla full stop ends a clause too).
+_CLAIM_VALUE = (
+    rf"(?P<claim>{_QUOTED_CLAIM}"
+    r"|(?:[^\s.,;!?\n।\"\u201c]|[.,](?=\d))(?:[^.,;!?\n।]|[.,](?=\d)){0,119})"
+)
+_BN_CORRECT_ANSWER = r"(?:সঠিক|ঠিক)\s*উত্তর(?:টি|টা|গুলো)?"
+_CLAIMS = (
+    # "The correct answer is X", "Correct answer: X", "the right answers are B and D".
+    re.compile(
+        r"\b(?:correct|right)\s+answers?"
+        r"(?:\s*:|\s+(?:is|was|are|were|would\s+be|should\s+be|should\s+have\s+been)\b:?)\s*"
+        + _CLAIM_VALUE,
+        re.IGNORECASE,
+    ),
+    # Bangla, answer after: "সঠিক উত্তর হলো X", "সঠিক উত্তর: X".
+    re.compile(_BN_CORRECT_ANSWER + r"\s*(?:হলো|হল|হচ্ছে|ছিল)?\s*:?\s*" + _CLAIM_VALUE),
+    # Bangla, quoted answer first: "\"X\" হলো সঠিক উত্তর".
+    re.compile(rf"(?P<claim>{_QUOTED_CLAIM})\s*(?:ই|হলো|হল|হচ্ছে|ছিল)?\s*" + _BN_CORRECT_ANSWER),
 )
 _QUOTE = re.compile(r"\"(?P<a>[^\"\n]+)\"|\u201c(?P<b>[^\u201d\n]+)\u201d")
 _QUOTE_MARKS = "\"'\u2018\u2019\u201c\u201d "
@@ -238,6 +270,7 @@ class ExplainContext:
     distractor_note: str | None
     reason_code: ReasonCode
     stored_tags: tuple[str, ...] = ()  # answers.error_tags, once the tagger (L-30) has run
+    group_choices: tuple[str, ...] = ()  # choice groups: the letters chosen in the whole group
     transcript: Transcript | None = field(default=None, repr=False)
 
     @property
@@ -249,6 +282,27 @@ class ExplainContext:
         if not self.response:
             return ""
         return normalize(self.response) if self.is_text else self.response.strip().upper()
+
+    @property
+    def reused_letter(self) -> bool:
+        """A correct letter that scored 0 because it was also used in another slot.
+
+        mcq_multi counts a repeated letter once (R-GRD-31); matching without reuse credits
+        only the first question that uses a letter (R-GRD-32).
+        """
+        return (
+            not self.is_text
+            and self.reason_code == ReasonCode.WRONG
+            and self.normalized_response in {key.upper() for key in self.correct_answers}
+        )
+
+    @property
+    def missing_letters(self) -> tuple[str, ...]:
+        """Correct letters the learner chose nowhere in the group (unknown: empty)."""
+        if not self.group_choices:
+            return ()
+        chosen = {choice.upper() for choice in self.group_choices}
+        return tuple(key for key in self.correct_answers if key.upper() not in chosen)
 
     @property
     def known_tag(self) -> ErrorTag | None:
@@ -281,7 +335,9 @@ class ExplainResult:
     fallback_reason: str | None = None  # why the LLM reply was not used
 
 
-def rulebook_rule(reason: ReasonCode, question_type: QuestionType) -> tuple[str, str]:
+def rulebook_rule(
+    reason: ReasonCode, question_type: QuestionType, *, reused_letter: bool = False
+) -> tuple[str, str]:
     """``(rule_id, text)`` of the Rule Book rule behind a reason code."""
     match reason:
         case ReasonCode.BLANK:
@@ -296,7 +352,36 @@ def rulebook_rule(reason: ReasonCode, question_type: QuestionType) -> tuple[str,
             return RULE_INVALID_OPTION
     if question_type == QuestionType.MCQ_MULTI:
         return RULE_MCQ_MULTI
+    if reused_letter:
+        return RULE_MATCHING_REUSE
     return RULE_TEXT_MATCH if is_text_answer(question_type) else RULE_CHOICE
+
+
+def _context_rule(context: ExplainContext) -> tuple[str, str]:
+    return rulebook_rule(
+        context.reason_code, context.question_type, reused_letter=context.reused_letter
+    )
+
+
+def marking_note(context: ExplainContext) -> str | None:
+    """Why a correct letter scored 0, for the prompt. None for every other answer."""
+    if not context.reused_letter:
+        return None
+    letter = context.normalized_response
+    if context.question_type == QuestionType.MCQ_MULTI:
+        note = (
+            f"The learner chose {letter} more than once. {letter} is one of the correct "
+            "letters, but a repeated letter counts only once, so this answer scores 0."
+        )
+        if context.missing_letters:
+            missing = ", ".join(context.missing_letters)
+            note += f" Correct letters the learner did not choose: {missing}."
+        return note
+    return (
+        f"The learner also chose {letter} for an earlier question. When a letter may be used "
+        "only once, only the first question that uses it can score, so this answer scores 0 "
+        f"even though {letter} is its key."
+    )
 
 
 def cache_key(context: ExplainContext, lang: Lang) -> str:
@@ -328,8 +413,9 @@ def render_prompt(context: ExplainContext, lang: Lang) -> RenderedPrompt:
     """System prompt from the file plus the language rule; all learner data goes in ``user``."""
     prompt = load_prompt()
     window = context.window()
-    rule_id, rule_text = rulebook_rule(context.reason_code, context.question_type)
+    rule_id, rule_text = _context_rule(context)
     known_tag = context.known_tag
+    allowed_tags = ", ".join(sorted(tag.value for tag in LLM_TAGS))
     others = [a for a in context.accepted_answers if a not in context.correct_answers]
     user = prompt.user.substitute(
         question_type=context.question_type.value,
@@ -339,13 +425,14 @@ def render_prompt(context: ExplainContext, lang: Lang) -> RenderedPrompt:
         options="\n".join(f"{o.key}: {o.text}" for o in context.options) or "(none)",
         learner_answer=_quoted(context.response) if context.normalized_response else "(blank)",
         reason_code=context.reason_code.value,
+        marking_note=marking_note(context) or "(none)",
         correct_answer=display_correct(context),
         accepted_answers=", ".join(_quoted(a) for a in others) or "(none)",
         evidence_time=_time_range(context.evidence),
         evidence_quote=_quoted(context.evidence.quote),
         distractor_note=context.distractor_note or "(none)",
         rulebook=f"{rule_id}: {rule_text}",
-        error_tag=known_tag.value if known_tag else "(none: choose the most likely)",
+        error_tag=known_tag.value if known_tag else f"(none: choose one of {allowed_tags})",
         transcript_window=full_text(window) if window else "",
     )
     return RenderedPrompt(prompt.system.substitute(language=LANGUAGE_INSTRUCTIONS[lang]), user)
@@ -363,12 +450,19 @@ def display_correct(context: ExplainContext) -> str:
     """The correct answer as the learner should read it: ``"Greenwood"`` or ``B (the gym)``."""
     if context.is_text:
         return " / ".join(f'"{answer}"' for answer in context.correct_answers)
+    return _display_letters(context, context.correct_answers)
+
+
+def _display_letters(context: ExplainContext, keys: Iterable[str]) -> str:
     texts = {option.key.upper(): option.text for option in context.options}
-    shown = [
-        f"{key} ({texts[key.upper()]})" if texts.get(key.upper()) else key
-        for key in context.correct_answers
-    ]
-    return " and ".join(shown)
+    return " and ".join(
+        f"{key} ({texts[key.upper()]})" if texts.get(key.upper()) else key for key in keys
+    )
+
+
+def _claim_sentence(context: ExplainContext) -> str:
+    verb = "answers are" if len(context.correct_answers) > 1 else "answer is"
+    return f"The correct {verb} {display_correct(context)}."
 
 
 def _word_limit(limit: WordLimit | None) -> str:
@@ -400,30 +494,21 @@ def check_explanation(explanation: Explanation, context: ExplainContext) -> str 
     parts = (explanation.why_wrong, explanation.where_in_audio, explanation.tip)
     if any(not part.strip() for part in parts):
         return "empty_field"
-    text = " ".join(parts)
+    text = "\n".join(parts)  # a claim or quote never runs on into the next field
     if len(text) > MAX_EXPLANATION_CHARS:
         return "too_long"
-    claims = [match.group("claim") for match in _CLAIM.finditer(text)]
+    claims = [match.group("claim") for pattern in _CLAIMS for match in pattern.finditer(text)]
+    if not claims:
+        return "missing_correct_answer"
     if not all(_claim_matches_key(claim, context) for claim in claims):
         return "contradicts_answer_key"
-    if not claims and not _mentions_answer(text, context):
-        return "missing_correct_answer"
-    if not _quotes_in_window(text, context):
+    if not _quotes_allowed(text, context):
         return "quote_not_in_transcript"
     return None
 
 
-def _text_forms(context: ExplainContext) -> set[str]:
-    answers = (*context.correct_answers, *context.accepted_answers)
-    return {form for answer in answers for form in number_forms(normalize(answer)) if form}
-
-
-def _contains(text: str, phrase: str) -> bool:
-    return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text) is not None
-
-
 def _contains_any(text: str, phrases: Iterable[str]) -> bool:
-    return any(_contains(text, phrase) for phrase in phrases)
+    return any(re.search(rf"(?<!\w){re.escape(p)}(?!\w)", text) is not None for p in phrases)
 
 
 def _option_texts(context: ExplainContext, keys: Iterable[str]) -> set[str]:
@@ -438,50 +523,43 @@ def _option_texts(context: ExplainContext, keys: Iterable[str]) -> set[str]:
 def _claim_matches_key(claim: str, context: ExplainContext) -> bool:
     claim = claim.strip(_QUOTE_MARKS)
     if context.is_text:
-        return _contains_any(normalize(claim), _text_forms(context))
+        # The grader decides: the whole claimed answer must be one it would mark correct,
+        # within the word limit. "Mrs Greenwood" for the key "Greenwood" is not.
+        accepted = (*context.correct_answers, *context.accepted_answers)
+        grade = match_text(claim, accepted, context.word_limit, question_id=context.question_id)
+        return grade.is_correct
     correct = {key.upper() for key in context.correct_answers}
     keys = {option.key.upper() for option in context.options}
     named = set(_OPTION_KEY.findall(claim)) & keys
     if named:
         return named <= correct
-    wrong_keys = keys - correct
     claimed = normalize(claim)
     return _contains_any(claimed, _option_texts(context, correct)) and not _contains_any(
-        claimed, _option_texts(context, wrong_keys)
+        claimed, _option_texts(context, keys - correct)
     )
 
 
-def _mentions_answer(text: str, context: ExplainContext) -> bool:
-    if context.is_text:
-        return _contains_any(normalize(text), _text_forms(context))
-    for key in context.correct_answers:
-        letter = re.escape(key.upper())
-        pattern = (
-            rf"(?i:\b(?:option|letter|answer|choice))\s+[\"'\u201c\u2018(]?{letter}(?![\w'\u2019])"
-            rf"|\({letter}\)|[\"\u201c]{letter}[\"\u201d]"
-        )
-        if re.search(pattern, text):
-            return True
-    return _contains_any(normalize(text), _option_texts(context, context.correct_answers))
-
-
-def _quotes_in_window(text: str, context: ExplainContext) -> bool:
-    """Every quoted passage of 4+ words must be in the transcript window (P5)."""
-    known = {
+def _quotes_allowed(text: str, context: ExplainContext) -> bool:
+    """Every quoted passage of 4+ words comes from the transcript window or the task (P5)."""
+    sources = [
         normalize(value)
         for value in (
             context.response or "",
             question_text(context.prompt),
+            context.instructions,
+            _context_rule(context)[1],
             *(option.text for option in context.options),
             *context.correct_answers,
             *context.accepted_answers,
         )
         if value
-    }
+    ]
     window = context.window()
     for match in _QUOTE.finditer(text):
         quote = match.group("a") or match.group("b")
-        if len(quote.split()) < MIN_CHECKED_QUOTE_WORDS or normalize(quote) in known:
+        if len(quote.split()) < MIN_CHECKED_QUOTE_WORDS:
+            continue
+        if any(normalize(quote) in source for source in sources):
             continue
         if window is None or find_quote(window, quote) is None:
             return False
@@ -491,22 +569,32 @@ def _quotes_in_window(text: str, context: ExplainContext) -> bool:
 # --------------------------------------------------------------------------- fallback
 
 
+def _fallback_case(context: ExplainContext) -> str:
+    if not context.normalized_response:
+        return "blank"
+    if context.reused_letter and context.question_type == QuestionType.MCQ_MULTI:
+        return "repeated_letter"
+    if context.reused_letter:
+        return "reused_letter"
+    return context.reason_code.value if context.reason_code.value in _FALLBACK else "wrong"
+
+
 def fallback_explanation(context: ExplainContext) -> Explanation:
     """Deterministic English template: correct answer, evidence quote and reason (§11)."""
-    reason = context.reason_code if context.reason_code in _FALLBACK_WHY else ReasonCode.WRONG
-    if reason != ReasonCode.BLANK and not context.normalized_response:
-        reason = ReasonCode.BLANK
-    why = _FALLBACK_WHY[reason].format(
-        response=f'"{(context.response or "").strip()}"', answer=display_correct(context)
-    )
+    why, tip = _FALLBACK[_fallback_case(context)]
+    missing = context.missing_letters
     where = (
         f"The answer is at {_time_range(context.evidence)} in the recording, where you hear: "
         f'"{context.evidence.quote}"'
     )
     return Explanation(
-        why_wrong=why,
+        why_wrong=why.format(
+            response=f'"{(context.response or "").strip()}"',
+            claim=_claim_sentence(context),
+            missing=f" You did not choose {_display_letters(context, missing)}." if missing else "",
+        ),
         where_in_audio=where,
-        tip=_FALLBACK_TIPS[reason],
+        tip=tip,
         error_tag=context.known_tag or ErrorTag.OTHER,
     )
 
@@ -514,12 +602,45 @@ def fallback_explanation(context: ExplainContext) -> Explanation:
 # --------------------------------------------------------------------------- explainer
 
 
+class ResultStore(Protocol):
+    """Where checked replies are kept: ``listening_core.llm.cache.ResultCache`` (L-33)."""
+
+    def get_or_set[T: BaseModel](
+        self, key: str, producer: Callable[[], T], ttl: timedelta, *, schema: type[T], model: str
+    ) -> T: ...
+
+
+class RejectedExplanationError(Exception):
+    """The LLM reply failed ``check_explanation``. Raised inside the cache producer so the
+    reply is never stored."""
+
+    def __init__(self, problem: str) -> None:
+        super().__init__(problem)
+        self.problem = problem
+
+
+def _checked(reply: Explanation, context: ExplainContext) -> Explanation:
+    problem = check_explanation(reply, context)
+    if problem is not None:
+        raise RejectedExplanationError(problem)
+    return reply
+
+
+def _final_tag(reply: Explanation, context: ExplainContext) -> Explanation:
+    """Rule or stored tag first; otherwise the LLM's tag if §11 lets the LLM choose it."""
+    tag = context.known_tag or (reply.error_tag if reply.error_tag in LLM_TAGS else ErrorTag.OTHER)
+    return reply if reply.error_tag == tag else reply.model_copy(update={"error_tag": tag})
+
+
 class Explainer:
     """Explains one answer with the LLM, or with the fallback template when that fails."""
 
-    def __init__(self, llm: StructuredLLM | None, *, model: str) -> None:
+    def __init__(
+        self, llm: StructuredLLM | None, *, model: str, cache: ResultStore | None = None
+    ) -> None:
         self.llm = llm if model else None  # no LLM_MODEL_EXPLAINER means no LLM calls
         self.model = model
+        self.cache = cache
 
     def explain(self, context: ExplainContext, lang: Lang = "en") -> ExplainResult:
         if lang not in LANGS:
@@ -528,19 +649,13 @@ class Explainer:
             return self._fallback(context, "llm_disabled")
         if context.window() is None:
             return self._fallback(context, "no_transcript_window")
-        prompt = render_prompt(context, lang)
         try:
-            reply = self.llm.generate_structured(
-                Explanation,
-                prompt.system,
-                prompt.user,
-                model=self.model,
-                temperature=TEMPERATURE,
-                max_tokens=MAX_TOKENS,
-                cache_key=cache_key(context, lang),
-                learner_path=True,
-                cache_ttl=CACHE_TTL,
+            reply = self._reply(self.llm, context, lang)
+        except RejectedExplanationError as exc:
+            logger.warning(
+                "explanation discarded question=%s reason=%s", context.question_id, exc.problem
             )
+            return self._fallback(context, exc.problem)
         except Exception as exc:  # learner path: any LLM problem means the fallback (§10)
             logger.warning(
                 "explanation llm call failed question=%s error=%s",
@@ -548,16 +663,29 @@ class Explainer:
                 type(exc).__name__,
             )
             return self._fallback(context, "llm_error")
-        problem = check_explanation(reply, context)
-        if problem is not None:
-            logger.warning(
-                "explanation discarded question=%s reason=%s", context.question_id, problem
+        return ExplainResult(_final_tag(reply, context), lang, self.model, PROMPT_VERSION)
+
+    def _reply(self, llm: StructuredLLM, context: ExplainContext, lang: Lang) -> Explanation:
+        prompt = render_prompt(context, lang)
+
+        def produce() -> Explanation:
+            reply = llm.generate_structured(
+                Explanation,
+                prompt.system,
+                prompt.user,
+                model=self.model,
+                temperature=TEMPERATURE,
+                max_tokens=MAX_TOKENS,
+                learner_path=True,
             )
-            return self._fallback(context, problem)
-        known_tag = context.known_tag
-        if known_tag is not None and reply.error_tag != known_tag:
-            reply = reply.model_copy(update={"error_tag": known_tag})
-        return ExplainResult(reply, lang, self.model, PROMPT_VERSION)
+            return _checked(reply, context)  # raises before the cache stores a bad reply
+
+        if self.cache is None:
+            return produce()
+        reply = self.cache.get_or_set(
+            cache_key(context, lang), produce, CACHE_TTL, schema=Explanation, model=self.model
+        )
+        return _checked(reply, context)  # a reply cached by older code must pass today's checks
 
     @staticmethod
     def _fallback(context: ExplainContext, reason: str) -> ExplainResult:

@@ -2,16 +2,21 @@
 
 import json
 import re
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import psycopg
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 from app.deps import Cursor
 from app.routers.results import feedback_queue
@@ -27,24 +32,27 @@ from app.services.feedback.explainer import (
     check_explanation,
     fallback_explanation,
     load_prompt,
+    marking_note,
     render_prompt,
     rulebook_rule,
 )
 from app.services.feedback.worker import (
     BackgroundFeedbackQueue,
+    FeedbackJobs,
     FeedbackWorker,
     Transaction,
     build_context,
     default_lang,
 )
 from listening_core.llm.budget import LearnerFallbackError
+from listening_core.llm.cache import ResultCache
 from listening_core.llm.fake import FakeCall, FakeLLMClient
 from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import ReasonCode
 from listening_core.schemas.question_bank import Evidence, Option, QuestionType, WordLimit
 from listening_core.schemas.transcript import Segment, Transcript
 
-from .conftest import SeededTest, as_user
+from .conftest import Clock, SeededTest, as_user
 
 MODEL = "explainer-model"
 QUOTE = "It's Greenwood, G-R-E-E-N-W-O-O-D."
@@ -129,6 +137,36 @@ def _fail(call: FakeCall) -> Explanation:
     raise LearnerFallbackError("Use the deterministic fallback")
 
 
+class MemoryCache:
+    """In-memory stand-in for the L-33 ResultCache (no database)."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, BaseModel] = {}
+
+    def get_or_set[T: BaseModel](
+        self, key: str, producer: Callable[[], T], ttl: timedelta, *, schema: type[T], model: str
+    ) -> T:
+        if f"{model}|{key}" in self.values:
+            return schema.model_validate(self.values[f"{model}|{key}"].model_dump())
+        value = producer()
+        self.values[f"{model}|{key}"] = value
+        return value
+
+
+MULTI = replace(
+    CHOICE,
+    question_type=QuestionType.MCQ_MULTI,
+    prompt={"stem": "Which TWO places are mentioned?"},
+    instructions="Choose TWO letters, A-C.",
+    response="B",
+    correct_answers=("B", "C"),
+    group_choices=("B",),  # the learner chose B in both slots
+)
+MATCHING = replace(
+    CHOICE, question_type=QuestionType.MATCHING, response="B", group_choices=("B", "A")
+)
+
+
 # --------------------------------------------------------------------------- explainer
 
 
@@ -183,7 +221,7 @@ def test_explainer_llm_error_uses_fallback() -> None:
 
 def test_explainer_cache_hit_avoids_a_second_call() -> None:
     fake = FakeLLMClient({"Explanation": GOOD})
-    explainer = Explainer(fake, model=MODEL)
+    explainer = Explainer(fake, model=MODEL, cache=MemoryCache())
 
     explainer.explain(TEXT)
     again = explainer.explain(replace(TEXT, response="  GREENFIELD. "))  # same normalized answer
@@ -195,6 +233,32 @@ def test_explainer_cache_hit_avoids_a_second_call() -> None:
     assert len(fake.calls) == 3  # language and response are part of the key
 
 
+def test_explainer_never_caches_a_rejected_reply() -> None:
+    replies = iter([_explanation('The correct answer is "Greenfield".'), GOOD])
+    fake = FakeLLMClient({"Explanation": lambda call: next(replies)})
+    cache = MemoryCache()
+    explainer = Explainer(fake, model=MODEL, cache=cache)
+
+    first = explainer.explain(TEXT)
+    assert first.fallback_reason == "contradicts_answer_key" and cache.values == {}
+    second = explainer.explain(TEXT)  # asks the LLM again instead of reusing the bad reply
+    third = explainer.explain(TEXT)
+
+    assert second.explanation == third.explanation == GOOD
+    assert len(fake.calls) == 2 and len(cache.values) == 1
+
+
+def test_explainer_rechecks_a_cached_reply() -> None:
+    cache = MemoryCache()
+    bad = _explanation('The correct answer is "Greenfield".')
+    cache.values[f"{MODEL}|{cache_key(TEXT, 'en')}"] = bad  # stored by an older version
+    fake = FakeLLMClient({"Explanation": GOOD})
+
+    result = Explainer(fake, model=MODEL, cache=cache).explain(TEXT)
+
+    assert result.fallback_reason == "contradicts_answer_key" and fake.calls == []
+
+
 def test_explainer_passes_bangla_into_the_prompt() -> None:
     fake = FakeLLMClient({"Explanation": GOOD})
 
@@ -203,6 +267,9 @@ def test_explainer_passes_bangla_into_the_prompt() -> None:
     assert result.lang == "bn"
     assert LANGUAGE_INSTRUCTIONS["bn"] in fake.last_call.system
     assert "Bangla" in fake.last_call.system
+    assert 'Still write the sentence The correct answer is "<correct answer>".' in (
+        fake.last_call.system
+    )
     assert LANGUAGE_INSTRUCTIONS["en"] not in fake.last_call.system
     english = render_prompt(TEXT, "en")
     assert LANGUAGE_INSTRUCTIONS["en"] in english.system and "Bangla" not in english.system
@@ -247,6 +314,29 @@ def test_explainer_rule_based_tag_overrides_the_llm_tag() -> None:
     assert "R-GRD-25" in fake.last_call.user
 
 
+@pytest.mark.parametrize(
+    ("llm_tag", "stored", "expected"),
+    [
+        (ErrorTag.SPELLING, (), ErrorTag.OTHER),  # code-only tag: not the LLM's to choose
+        (ErrorTag.NUMBER_CONFUSION, (), ErrorTag.OTHER),
+        (ErrorTag.MISSED_SIGNPOST, (), ErrorTag.MISSED_SIGNPOST),
+        (ErrorTag.PARAPHRASE_MISS, ("number_confusion",), ErrorTag.NUMBER_CONFUSION),
+    ],
+)
+def test_explainer_llm_chooses_only_llm_tags(
+    llm_tag: ErrorTag, stored: tuple[str, ...], expected: ErrorTag
+) -> None:
+    fake = FakeLLMClient({"Explanation": GOOD.model_copy(update={"error_tag": llm_tag})})
+
+    result = Explainer(fake, model=MODEL).explain(replace(TEXT, stored_tags=stored))
+
+    assert result.explanation.error_tag == expected
+    if not stored:
+        assert "choose one of distractor_trap, missed_signpost, other, paraphrase_miss" in (
+            fake.last_call.user
+        )
+
+
 # --------------------------------------------------------------------------- post-checks
 
 
@@ -256,8 +346,21 @@ def test_explainer_rule_based_tag_overrides_the_llm_tag() -> None:
         (GOOD, None),
         (_explanation("You missed it. Correct answer: Greenwood"), None),
         (_explanation("The right answer was greenwood, with a double e."), None),
-        (_explanation("You wrote the old name; the caller corrects it to Greenwood."), None),
+        (
+            _explanation("You wrote the old name; the caller corrects it to Greenwood."),
+            "missing_correct_answer",
+        ),
         (_explanation("The correct answer is Greenfield."), "contradicts_answer_key"),
+        # The whole claim must be an accepted answer, not just contain one.
+        (_explanation('The correct answer is "Mrs Greenwood".'), "contradicts_answer_key"),
+        (_explanation('The correct answer is "Greenwoods".'), "contradicts_answer_key"),
+        (
+            _explanation(
+                'The correct answer is "Greenwood".',
+                'Read "Write ONE WORD ONLY for each answer" again: the task text may be quoted.',
+            ),
+            None,
+        ),
         (_explanation("The correct answer is in the second turn."), "contradicts_answer_key"),
         (_explanation("You picked the old surname."), "missing_correct_answer"),
         (
@@ -290,8 +393,8 @@ def test_check_explanation_accepts_numbers_in_words() -> None:
         ("The correct answer is B (the garden room).", None),
         ('The correct answer is "B".', None),
         ("The correct answer is the garden room.", None),
-        ("You chose option A, but option B is what the speaker says.", None),
-        ("Breakfast is in the garden room, not the dining hall.", None),
+        ("You chose option A, but option B is what the speaker says.", "missing_correct_answer"),
+        ("Breakfast is in the garden room, not the dining hall.", "missing_correct_answer"),
         ("The correct answer is C.", "contradicts_answer_key"),
         ("The correct answer is the lobby.", "contradicts_answer_key"),
         ("You chose option A, which is wrong.", "missing_correct_answer"),
@@ -299,6 +402,33 @@ def test_check_explanation_accepts_numbers_in_words() -> None:
 )
 def test_check_explanation_choice_question(why: str, problem: str | None) -> None:
     assert check_explanation(_explanation(why, "At 02:00 the speaker says it."), CHOICE) == problem
+
+
+def test_check_explanation_rejects_an_over_long_answer_called_correct() -> None:
+    too_long = replace(TEXT, response="Mrs Greenwood", reason_code=ReasonCode.EXCEEDS_WORD_LIMIT)
+    # Even an accepted form is not "correct" if it breaks the word limit.
+    loose = replace(too_long, accepted_answers=("Greenwood", "Mrs Greenwood"))
+
+    claim = _explanation('The correct answer is "Mrs Greenwood".')
+    assert check_explanation(claim, too_long) == "contradicts_answer_key"
+    assert check_explanation(claim, loose) == "contradicts_answer_key"
+
+
+@pytest.mark.parametrize(
+    ("why", "problem"),
+    [
+        ('সঠিক উত্তর হলো "Greenwood"। নামটি পরে বানান করে বলা হয়।', None),
+        ('আপনার উত্তর "Greenwood" ভুল। সঠিক উত্তর হলো "Greenfield"।', "contradicts_answer_key"),
+        (
+            'The correct answer is "Greenwood". তবে সঠিক উত্তর: "Greenfield"।',
+            "contradicts_answer_key",
+        ),
+        ('"Greenfield" হলো সঠিক উত্তর।', "contradicts_answer_key"),
+        ("বক্তা পরে নিজের ভুল ঠিক করেন।", "missing_correct_answer"),
+    ],
+)
+def test_check_explanation_reads_bangla_claims(why: str, problem: str | None) -> None:
+    assert check_explanation(_explanation(why), TEXT) == problem
 
 
 def test_check_explanation_mcq_multi_accepts_the_group_set() -> None:
@@ -348,6 +478,39 @@ def test_fallback_for_choice_questions_and_stored_tags() -> None:
     assert check_explanation(fallback_explanation(CHOICE), CHOICE) is None
 
 
+def test_fallback_explains_a_repeated_mcq_multi_letter() -> None:
+    fallback = fallback_explanation(MULTI)
+
+    assert fallback.why_wrong == (
+        'You chose "B" more than once, and a repeated letter counts only once, so this answer '
+        "scores 0. You did not choose C (the lobby). "
+        "The correct answers are B (the garden room) and C (the lobby)."
+    )
+    assert "does not match" not in fallback.why_wrong
+    assert check_explanation(fallback, MULTI) is None
+
+
+def test_fallback_explains_a_reused_matching_letter() -> None:
+    fallback = fallback_explanation(MATCHING)
+
+    assert fallback.why_wrong.startswith('You also chose "B" for an earlier question.')
+    assert fallback.why_wrong.endswith("The correct answer is B (the garden room).")
+    assert check_explanation(fallback, MATCHING) is None
+
+
+def test_prompt_explains_repeated_and_reused_letters() -> None:
+    multi = render_prompt(MULTI, "en").user
+    matching = render_prompt(MATCHING, "en").user
+
+    assert "Marking note: The learner chose B more than once." in multi
+    assert "Correct letters the learner did not choose: C." in multi
+    assert "R-GRD-31" in multi and "a repeated letter counts once" in multi
+    assert "Marking note: The learner also chose B for an earlier question." in matching
+    assert "R-GRD-32" in matching
+    assert marking_note(CHOICE) is None
+    assert "Marking note: (none)" in render_prompt(CHOICE, "en").user
+
+
 # --------------------------------------------------------------------------- prompt, rules, key
 
 
@@ -365,11 +528,17 @@ def test_rulebook_snippets_quote_the_rule_book() -> None:
         match.group(1): match.group(2)
         for match in re.finditer(r"^- \*\*(R-GRD-\d+)\*\* (.+)$", rulebook, re.MULTILINE)
     }
-    types = (QuestionType.FORM_COMPLETION, QuestionType.MCQ_SINGLE, QuestionType.MCQ_MULTI)
+    types = (
+        QuestionType.FORM_COMPLETION,
+        QuestionType.MCQ_SINGLE,
+        QuestionType.MCQ_MULTI,
+        QuestionType.MATCHING,
+    )
     for reason in ReasonCode:
         for question_type in types:
-            rule_id, text = rulebook_rule(reason, question_type)
-            assert text in defined[rule_id], (reason, question_type)
+            for reused in (False, True):
+                rule_id, text = rulebook_rule(reason, question_type, reused_letter=reused)
+                assert text in defined[rule_id], (reason, question_type, reused)
 
 
 def test_cache_key_uses_question_normalized_response_version_and_lang() -> None:
@@ -405,6 +574,7 @@ def test_build_context_reads_a_stored_answer_row() -> None:
         "word_limit": None,
         "options": [{"key": k, "text": f"Option {k}"} for k in "ABCDE"],
         "group_keys": ["B", "D", "B"],
+        "group_responses": [None, {"choice": "b"}, {"choice": " B "}, {"choice": ""}],
     }
 
     context = build_context(row, None)
@@ -412,6 +582,7 @@ def test_build_context_reads_a_stored_answer_row() -> None:
     assert context.correct_answers == ("B", "D")  # the whole mcq_multi set, once each
     assert context.response is None and context.normalized_response == ""
     assert context.reason_code == ReasonCode.WRONG
+    assert context.group_choices == ("B",) and context.missing_letters == ("D",)
     assert build_context({**row, "response": {"choice": " c "}}, None).normalized_response == "C"
     assert build_context({**row, "reason_code": "nonsense"}, None).reason_code == ReasonCode.WRONG
 
@@ -635,7 +806,62 @@ def test_feedback_route_is_only_for_the_owners_submitted_attempts(
     assert client.get(f"/api/v1/attempts/{attempt}/feedback").status_code == 401
 
 
-def test_submit_queue_runs_the_worker_and_never_raises() -> None:
+def test_worker_keeps_going_when_saving_one_answer_fails(
+    conn: psycopg.Connection[dict[str, Any]],
+    db: Cursor,
+    scenario: tuple[UUID, UUID, list[dict[str, Any]]],
+) -> None:
+    _, attempt, _ = scenario
+    calls = 0
+
+    @contextmanager
+    def flaky() -> Iterator[Cursor]:
+        nonlocal calls
+        calls += 1
+        if calls == 2:  # saving the first answer: the database is briefly gone
+            raise psycopg.OperationalError("connection lost")
+        with conn.transaction(), conn.cursor() as cursor:
+            yield cursor
+
+    worker = FeedbackWorker(Explainer(None, model=MODEL), transaction=flaky)
+    assert worker.process(attempt) == 2
+
+    assert [row["status"] for row in _rows(db, attempt)] == ["pending", "ready"]
+    assert worker.process(attempt) == 1  # a rerun finishes the answer left pending
+    assert [row["status"] for row in _rows(db, attempt)] == ["ready", "ready"]
+
+
+def test_feedback_route_reruns_a_job_that_died(
+    client: TestClient,
+    clock: Clock,
+    tx: Transaction,
+    scenario: tuple[UUID, UUID, list[dict[str, Any]]],
+) -> None:
+    user, attempt, _ = scenario
+    queue = Mock()
+    cast(FastAPI, client.app).dependency_overrides[feedback_queue] = lambda: queue
+    path = f"/api/v1/attempts/{attempt}/feedback"
+
+    clock.now = datetime.now(UTC)
+    assert client.get(path, headers=as_user(user)).json()["status"] == "pending"
+    queue.enqueue.assert_not_called()  # just submitted: the job may still be running
+
+    clock.now = datetime.now(UTC) + timedelta(minutes=11)  # no job ever touched the answers
+    assert client.get(path, headers=as_user(user)).json()["status"] == "pending"
+    queue.enqueue.assert_called_once_with(attempt)
+
+    FeedbackWorker(Explainer(None, model=MODEL), transaction=tx).process(attempt)
+    assert client.get(path, headers=as_user(user)).json()["status"] == "ready"
+    assert queue.enqueue.call_count == 1  # finished answers are never stale
+
+
+class InlineJobs:
+    def submit(self, attempt_id: UUID, job: Callable[[], None]) -> bool:
+        job()
+        return True
+
+
+def test_queue_runs_the_worker_and_never_raises() -> None:
     assert isinstance(feedback_queue(), BackgroundFeedbackQueue)
     attempt = uuid4()
     seen: list[UUID] = []
@@ -645,20 +871,71 @@ def test_submit_queue_runs_the_worker_and_never_raises() -> None:
             seen.append(attempt_id)
             raise RuntimeError("database is down")
 
-    BackgroundFeedbackQueue(lambda: Recorder(Explainer(None, model=""))).enqueue(attempt)
+    def broken_jobs() -> InlineJobs:
+        raise RuntimeError("cannot schedule new futures after shutdown")
+
+    worker = Recorder(Explainer(None, model=""))
+    BackgroundFeedbackQueue(lambda: worker, InlineJobs).enqueue(attempt)
+    BackgroundFeedbackQueue(lambda: worker, broken_jobs).enqueue(attempt)
 
     assert seen == [attempt]
 
 
+def test_feedback_jobs_run_off_the_request_threads_one_per_attempt() -> None:
+    jobs = FeedbackJobs(threads=1)
+    started, release = threading.Event(), threading.Event()
+    names: list[str] = []
+
+    def job() -> None:
+        names.append(threading.current_thread().name)
+        started.set()
+        release.wait(5)
+
+    attempt = uuid4()
+    try:
+        assert jobs.submit(attempt, job)
+        assert started.wait(5)
+        assert not jobs.submit(attempt, job)  # already running: polls do not pile up jobs
+        assert jobs.submit(uuid4(), lambda: None)  # other attempts still queue
+    finally:
+        release.set()
+        jobs.close()
+
+    assert names and names[0].startswith("feedback")
+    # The finished job freed its attempt: submitting again reaches the (closed) pool.
+    with pytest.raises(RuntimeError):
+        jobs.submit(attempt, lambda: None)
+
+
+@pytest.fixture
+def fresh_default_worker() -> Iterator[None]:
+    worker_module.default_worker.cache_clear()
+    yield
+    worker_module.default_worker.cache_clear()
+
+
+@pytest.mark.usefixtures("fresh_default_worker")
 def test_default_worker_without_llm_settings_uses_the_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     for name in ("LLM_PROVIDER", "LLM_MODEL_EXPLAINER", "LLM_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("FEEDBACK_DEFAULT_LANG", "bn")
-    worker_module.default_worker.cache_clear()
-    try:
-        worker = worker_module.default_worker()
-        assert worker.explainer.llm is None and worker.lang == "bn"
-    finally:
-        worker_module.default_worker.cache_clear()
+
+    worker = worker_module.default_worker()
+
+    assert worker.explainer.llm is None and worker.lang == "bn"
+    assert isinstance(worker.explainer.cache, ResultCache)  # checked replies go to llm_cache
+
+
+@pytest.mark.usefixtures("fresh_default_worker")
+def test_default_worker_survives_a_broken_llm_setup(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.setenv("LLM_MODEL_EXPLAINER", MODEL)
+
+    def broken(settings: object) -> None:
+        raise RuntimeError("provider SDK failed to start")
+
+    monkeypatch.setattr(worker_module, "create_llm_client", broken)
+
+    assert worker_module.default_worker().explainer.llm is None

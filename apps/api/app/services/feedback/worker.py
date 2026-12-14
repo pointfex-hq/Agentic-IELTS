@@ -1,24 +1,30 @@
 """Feedback job and feedback reads (MASTER_CONTEXT §5, §7, §11; L-29).
 
-After ``POST /attempts/{id}/submit`` commits, the submit route schedules
-``BackgroundFeedbackQueue.enqueue`` with FastAPI ``BackgroundTasks``, which runs after the
-response is sent. ``FeedbackWorker.process`` then:
+After ``POST /attempts/{id}/submit`` commits, the submit route calls
+``BackgroundFeedbackQueue.enqueue`` through FastAPI ``BackgroundTasks``. ``enqueue`` only
+hands the job to ``FeedbackJobs``, a small thread pool of its own, so slow LLM calls never
+hold the threads that serve requests. ``FeedbackWorker.process`` then:
 
 1. marks every wrong or blank answer of the attempt ``pending`` in ``feedback`` (one commit);
 2. explains each answer (LLM, or the fallback template) with no transaction open;
 3. stores each explanation as ``ready`` in its own commit, so polling shows progress.
 
 An answer whose stored data cannot be read is stored as ``failed``. Running the job again is
-safe: answers that are already ``ready`` are skipped. ``GET /attempts/{id}/feedback`` reads
-the rows with ``read_feedback``.
+safe: answers that are already ``ready`` are skipped. If a job dies (server restart, database
+error), its answers stay ``pending``; ``read_feedback`` reports them as stale after
+``STALE_AFTER`` and the route runs the job again.
 """
 
 import logging
 import os
 from collections.abc import Callable, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager, contextmanager
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from functools import cache
-from typing import Any
+from threading import Lock
+from typing import Any, Protocol
 from uuid import UUID
 
 import psycopg
@@ -27,9 +33,10 @@ from psycopg.rows import dict_row
 from app.deps import Cursor
 from app.errors import ApiError, ErrorCode
 from app.schemas.http import Feedback, FeedbackItem
-from app.services.feedback.explainer import ExplainContext, Explainer, Lang
+from app.services.feedback.explainer import ExplainContext, Explainer, ExplainResult, Lang
 from app.services.sessions import owned_attempt
 from listening_core.config import load_llm_settings
+from listening_core.llm.cache import ResultCache
 from listening_core.llm.client import StructuredLLM, create_llm_client
 from listening_core.schemas.grading import ReasonCode
 from listening_core.schemas.question_bank import (
@@ -45,11 +52,19 @@ logger = logging.getLogger("app.feedback")
 
 Transaction = Callable[[], AbstractContextManager[Cursor]]
 
+FEEDBACK_THREADS = 2  # concurrent feedback jobs per API process
+# A job that has not touched an answer for this long is presumed dead and is run again.
+# Comfortably longer than a normal job (up to 40 answers with a 30 s LLM timeout each).
+STALE_AFTER = timedelta(minutes=10)
+_FINISHED = ("ready", "failed")
+
 _WRONG_ANSWERS = """SELECT a.id AS answer_id,a.question_id,a.response,a.reason_code,a.error_tags,
 q.prompt,q.correct_answer,q.accepted_answers,q.evidence,q.distractor_note,
 g.type,g.instructions,g.word_limit,g.options,s.audio_id,f.status AS feedback_status,
 (SELECT jsonb_agg(o.correct_answer ORDER BY o.number) FROM questions o WHERE o.group_id=g.id)
-AS group_keys
+AS group_keys,
+(SELECT jsonb_agg(oa.response) FROM answers oa JOIN questions o ON o.id=oa.question_id
+WHERE oa.attempt_id=a.attempt_id AND o.group_id=g.id) AS group_responses
 FROM attempts t JOIN answers a ON a.attempt_id=t.id JOIN questions q ON q.id=a.question_id
 JOIN question_groups g ON g.id=q.group_id JOIN sections s ON s.id=g.section_id
 LEFT JOIN feedback f ON f.answer_id=a.id
@@ -105,30 +120,39 @@ class FeedbackWorker:
         return len(rows)
 
     def _explain_one(self, row: Mapping[str, Any], transcript: Transcript | None) -> None:
+        result: ExplainResult | None
         try:
             result = self.explainer.explain(build_context(row, transcript), self.lang)
         except Exception as exc:  # bad stored data must not stop the other answers
             logger.warning(
                 "feedback failed answer=%s error=%s", row["answer_id"], type(exc).__name__
             )
+            result = None
+        self._save(row["answer_id"], result)
+
+    def _save(self, answer_id: UUID, result: ExplainResult | None) -> None:
+        """Store one answer as ready, or failed when ``result`` is None."""
+        try:
             with self.transaction() as db:
+                if result is None:
+                    db.execute(
+                        "UPDATE feedback SET status='failed',updated_at=now() WHERE answer_id=%s",
+                        (answer_id,),
+                    )
+                    return
                 db.execute(
-                    "UPDATE feedback SET status='failed',updated_at=now() WHERE answer_id=%s",
-                    (row["answer_id"],),
+                    """UPDATE feedback SET explanation=%s::jsonb,lang=%s,model=%s,
+                    prompt_version=%s,status='ready',updated_at=now() WHERE answer_id=%s""",
+                    (
+                        result.explanation.model_dump_json(),
+                        result.lang,
+                        result.model,
+                        result.prompt_version,
+                        answer_id,
+                    ),
                 )
-            return
-        with self.transaction() as db:
-            db.execute(
-                """UPDATE feedback SET explanation=%s::jsonb,lang=%s,model=%s,prompt_version=%s,
-                status='ready',updated_at=now() WHERE answer_id=%s""",
-                (
-                    result.explanation.model_dump_json(),
-                    result.lang,
-                    result.model,
-                    result.prompt_version,
-                    row["answer_id"],
-                ),
-            )
+        except Exception as exc:  # the row stays pending; a later poll runs the job again
+            logger.warning("feedback not saved answer=%s error=%s", answer_id, type(exc).__name__)
 
 
 def build_context(row: Mapping[str, Any], transcript: Transcript | None) -> ExplainContext:
@@ -141,14 +165,14 @@ def build_context(row: Mapping[str, Any], transcript: Transcript | None) -> Expl
         correct = tuple(dict.fromkeys(keys))
     else:
         correct = _keys(row["correct_answer"])
+    choices = (_response_value(value) for value in row.get("group_responses") or ())
+    word_limit = row["word_limit"]
     return ExplainContext(
         question_id=row["question_id"],
         question_type=question_type,
         prompt=row["prompt"] or {},
         instructions=row["instructions"],
-        word_limit=None
-        if row["word_limit"] is None
-        else WordLimit.model_validate(row["word_limit"]),
+        word_limit=None if word_limit is None else WordLimit.model_validate(word_limit),
         options=tuple(Option.model_validate(option) for option in row["options"] or ()),
         response=_response_value(row["response"]),
         correct_answers=correct,
@@ -157,6 +181,7 @@ def build_context(row: Mapping[str, Any], transcript: Transcript | None) -> Expl
         distractor_note=row["distractor_note"],
         reason_code=_reason(row["reason_code"]),
         stored_tags=tuple(row["error_tags"] or ()),
+        group_choices=tuple(dict.fromkeys(c.strip().upper() for c in choices if c and c.strip())),
         transcript=transcript,
     )
 
@@ -205,26 +230,87 @@ def default_worker() -> FeedbackWorker:
     if settings.provider and settings.model_explainer:
         try:
             llm = create_llm_client(settings)
-        except ValueError as exc:
-            logger.warning("feedback LLM disabled: %s", exc)
-    return FeedbackWorker(Explainer(llm, model=settings.model_explainer), lang=default_lang())
+        except Exception as exc:  # a broken LLM setup must not break feedback
+            logger.warning("feedback LLM disabled: %s: %s", type(exc).__name__, exc)
+    explainer = Explainer(llm, model=settings.model_explainer, cache=ResultCache())
+    return FeedbackWorker(explainer, lang=default_lang())
+
+
+class JobRunner(Protocol):
+    def submit(self, attempt_id: UUID, job: Callable[[], None]) -> bool: ...
+
+
+class FeedbackJobs:
+    """Feedback jobs of this process: a small thread pool, one job per attempt at a time.
+
+    The pool is separate from the threads that serve requests, so many slow jobs cannot
+    starve autosave or other routes.
+    """
+
+    def __init__(self, threads: int = FEEDBACK_THREADS) -> None:
+        self._executor = ThreadPoolExecutor(max_workers=threads, thread_name_prefix="feedback")
+        self._active: set[UUID] = set()
+        self._lock = Lock()
+
+    def submit(self, attempt_id: UUID, job: Callable[[], None]) -> bool:
+        """Start ``job`` unless this attempt already has one queued or running."""
+        with self._lock:
+            if attempt_id in self._active:
+                return False
+            self._active.add(attempt_id)
+
+        def run() -> None:
+            try:
+                job()
+            finally:
+                with self._lock:
+                    self._active.discard(attempt_id)
+
+        try:
+            self._executor.submit(run)
+        except RuntimeError:  # the pool is shutting down with the process
+            with self._lock:
+                self._active.discard(attempt_id)
+            raise
+        return True
+
+    def close(self) -> None:
+        self._executor.shutdown(wait=True)
+
+
+@cache
+def default_jobs() -> FeedbackJobs:
+    return FeedbackJobs()
 
 
 class BackgroundFeedbackQueue:
-    """``FeedbackQueue`` for FastAPI ``BackgroundTasks``.
+    """``FeedbackQueue`` used by the submit and feedback routes.
 
-    The submit route calls ``background.add_task(queue.enqueue, attempt_id)``, so ``enqueue``
-    runs in-process after the response is sent. A real job queue can replace this class
-    later without changing the submit route.
+    The routes call ``background.add_task(queue.enqueue, attempt_id)``. ``enqueue`` returns at
+    once: the job runs in ``FeedbackJobs``. A real job queue can replace this class later
+    without changing the routes.
     """
 
-    def __init__(self, worker: Callable[[], FeedbackWorker] = default_worker) -> None:
+    def __init__(
+        self,
+        worker: Callable[[], FeedbackWorker] = default_worker,
+        jobs: Callable[[], JobRunner] = default_jobs,
+    ) -> None:
         self._worker = worker
+        self._jobs = jobs
 
     def enqueue(self, attempt_id: UUID) -> None:
         try:
+            self._jobs().submit(attempt_id, lambda: self._run(attempt_id))
+        except Exception as exc:  # never fail a request; a later poll runs the job again
+            logger.warning(
+                "feedback job not started attempt=%s error=%s", attempt_id, type(exc).__name__
+            )
+
+    def _run(self, attempt_id: UUID) -> None:
+        try:
             self._worker().process(attempt_id)
-        except Exception as exc:  # never crash the server; unprocessed rows stay pending
+        except Exception as exc:  # unprocessed rows stay pending; a later poll runs it again
             logger.warning(
                 "feedback job failed attempt=%s error=%s", attempt_id, type(exc).__name__
             )
@@ -233,7 +319,13 @@ class BackgroundFeedbackQueue:
 # --------------------------------------------------------------------------- read
 
 
-def read_feedback(db: Cursor, user_id: UUID, attempt_id: UUID) -> Feedback:
+@dataclass(frozen=True)
+class FeedbackRead:
+    feedback: Feedback
+    stale: bool  # some answer has waited longer than STALE_AFTER: run the job again
+
+
+def read_feedback(db: Cursor, user_id: UUID, attempt_id: UUID, now: datetime) -> FeedbackRead:
     """Explanations for the wrong and blank answers of the user's submitted attempt.
 
     ``status`` is ``pending`` while any of them has no finished row (``ready`` or ``failed``).
@@ -242,15 +334,17 @@ def read_feedback(db: Cursor, user_id: UUID, attempt_id: UUID) -> Feedback:
     if attempt["status"] != "submitted":
         raise ApiError(409, ErrorCode.ATTEMPT_NOT_SUBMITTED)
     db.execute(
-        """SELECT a.question_id,f.status,f.explanation FROM answers a
+        """SELECT a.question_id,f.status,f.explanation,
+        coalesce(f.updated_at,t.submitted_at,t.updated_at) AS since
+        FROM answers a JOIN attempts t ON t.id=a.attempt_id
         JOIN questions q ON q.id=a.question_id LEFT JOIN feedback f ON f.answer_id=a.id
         WHERE a.attempt_id=%s AND a.is_correct IS FALSE ORDER BY q.number""",
         (attempt_id,),
     )
     rows = db.fetchall()
-    finished = all(row["status"] in ("ready", "failed") for row in rows)
-    return Feedback(
-        status="ready" if finished else "pending",
+    waiting = [row for row in rows if row["status"] not in _FINISHED]
+    feedback = Feedback(
+        status="pending" if waiting else "ready",
         items=[
             FeedbackItem(
                 question_id=row["question_id"],
@@ -259,3 +353,4 @@ def read_feedback(db: Cursor, user_id: UUID, attempt_id: UUID) -> Feedback:
             for row in rows
         ],
     )
+    return FeedbackRead(feedback, any(row["since"] < now - STALE_AFTER for row in waiting))
