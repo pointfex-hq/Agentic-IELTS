@@ -4,7 +4,7 @@ PY_PROJECTS := libs/core apps/api apps/pipeline apps/review
 WEB := apps/web
 
 .DEFAULT_GOAL := help
-.PHONY: help setup db-up db-down db-migrate dev-api dev-web lint lint-py lint-web test test-py test-web openapi schema gen-api seed-e2e
+.PHONY: help setup db-up db-down db-migrate dev-api dev-web lint lint-py lint-web test test-py test-web eval openapi schema gen-api seed-e2e
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -46,6 +46,9 @@ test-py:
 
 test-web:
 	pnpm -C $(WEB) test
+
+eval: ## Run LLM evaluation harness in deterministic --fake mode and regenerate docs/reports/llm-evals.md
+	PYTHONPATH=apps/pipeline uv run python -m evals --fake --json-out /tmp/llm-evals.json --md-out docs/reports/llm-evals.md
 
 openapi: ## Regenerate docs/api/openapi.json
 	@mkdir -p docs/api
