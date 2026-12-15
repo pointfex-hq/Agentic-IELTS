@@ -26,6 +26,7 @@ def test_required_operations() -> None:
             "me/progress",
             "me/recommendations",
             "admin/questions",
+            "admin/questions/{id}",
         ],
         "post": [
             "auth/register",
@@ -36,10 +37,11 @@ def test_required_operations() -> None:
             "attempts/{id}/submit",
             "admin/questions/{id}/approve",
             "admin/questions/{id}/reject",
+            "admin/tests/{id}/publish",
             "admin/audio",
         ],
         "put": ["attempts/{id}/answers", "attempts/{id}/answers/{question_id}"],
-        "patch": ["admin/questions"],
+        "patch": ["admin/questions/{id}"],
     }
     for method, routes in expected.items():
         for route in routes:

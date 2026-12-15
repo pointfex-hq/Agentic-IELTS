@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from app.deps import Cursor
 from app.routers.results import feedback_queue, grader
 from app.services import scoring
+from app.services.feedback.worker import default_lang
 from app.services.scoring import GradedSlot, ScoredSlot, band_for, summarize
 from listening_core.schemas.question_bank import QuestionType
 
@@ -86,7 +87,7 @@ def test_submit_and_read_stored_result(
     first = client.post(path + "/submit", headers=headers)
     first.raise_for_status()
     assert client.post(path + "/submit", headers=headers).json() == first.json()
-    queue.enqueue.assert_called_once_with(UUID(attempt))
+    queue.enqueue.assert_called_once_with(UUID(attempt), default_lang())
     assert calls == [3]
     result = client.get(path + "/result", headers=headers).json()
     assert result["raw_score"] == sum(q["is_correct"] for q in result["questions"]) == 1
