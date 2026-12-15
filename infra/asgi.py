@@ -11,8 +11,10 @@ from fastapi.responses import JSONResponse
 
 from app.logging import request_log
 from app.main import app as listening_api
+from app.main import lifespan
 
-app = FastAPI(openapi_url=None)
+# Starlette does not run a mounted app's lifespan, so the wrapper runs the API's shutdown.
+app = FastAPI(openapi_url=None, lifespan=lifespan)
 app.middleware("http")(request_log)
 
 
