@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { AudioPlayer } from "@/components/player";
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { feedbackQueryOptions } from "./feedback-query";
 
 type Lang = "en" | "bn";
 const answerText = (answer: components["schemas"]["QuestionResult"]["response"]) => !answer ? "No answer" : "text" in answer ? answer.text || "No answer" : answer.choice || "No answer";
@@ -17,7 +18,7 @@ export function FeedbackScreen({ attemptId }: { attemptId: string }) {
   const [lang, setLang] = useState<Lang>("en"); const [selected, setSelected] = useState<string>();
   const attempt = useQuery({ queryKey: ["attempt", attemptId], queryFn: async () => { const { data } = await apiClient.GET("/api/v1/attempts/{id}", { params: { path: { id: attemptId } } }); if (!data) throw new Error(); return data; } });
   const result = useQuery({ queryKey: ["result", attemptId], queryFn: async () => { const { data } = await apiClient.GET("/api/v1/attempts/{id}/result", { params: { path: { id: attemptId } } }); if (!data) throw new Error(); return data; } });
-  const feedback = useQuery({ queryKey: ["feedback", attemptId, lang], refetchInterval: (query) => query.state.data?.status === "pending" ? 2500 : false, queryFn: async () => { const { data } = await apiClient.GET("/api/v1/attempts/{id}/feedback", { params: { path: { id: attemptId }, query: { lang } } }); if (!data) throw new Error(); return data; } });
+  const feedback = useQuery(feedbackQueryOptions(attemptId, lang));
   const selectedResult = result.data?.questions.find((question) => question.question_id === selected);
   const section = attempt.data?.sections.find((item) => item.groups.some((group) => group.questions.some((question) => question.id === selected)));
   const transcript = useQuery({ enabled: Boolean(section), queryKey: ["transcript", attemptId, section?.section_no], queryFn: async () => { const { data } = await apiClient.GET("/api/v1/attempts/{id}/sections/{n}/transcript", { params: { path: { id: attemptId, n: section!.section_no } } }); if (!data) throw new Error(); return data; } });
