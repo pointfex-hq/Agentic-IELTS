@@ -49,14 +49,14 @@ Environment: clean WSL2 Ubuntu 24.04.5 LTS checkout at `/root/l49-clean`, create
 
 Versions: GNU Make 4.3, Python 3.12.3, Node v22.24.0, pnpm 11.20.0, uv 0.13.15, Docker 29.1.3, Docker Compose 2.40.3.
 
-Source: `c2ec8624b5ed1a98208c291887990faaf289218d` plus the documentation fix that changed the link-checker invocation to `uv run python`. Application code was unchanged.
+Source: `385cdb7949ee8ff3f5a9fdc587fd1be95479ddd3`, the documentation commit under test. This run record is a follow-up documentation-only commit; application code is unchanged.
 
 | Step | Result |
 |---|---|
-| `make setup` | Completed; `uv sync --all-packages` and `pnpm install --frozen-lockfile` succeeded |
-| `make db-up` | `l49-clean-db-1` reached `healthy` |
-| `make db-migrate` | Completed |
-| `uv run python scripts/check_markdown_links.py` | `Markdown local link check: 0 error(s)` |
+| `make setup` | Exit 0; `uv sync --all-packages` and `pnpm install --frozen-lockfile` succeeded |
+| `make db-up` | Exit 0; `l49-clean-db-1` reached `healthy` |
+| `make db-migrate` | Exit 0 |
+| `uv run python scripts/check_markdown_links.py` | Exit 0; `Markdown local link check: 0 error(s)` |
 | `make lint test` | Exit 0; Ruff and formatting clean, mypy clean for all four projects, pytest **894 passed**, Vitest **89 passed** |
 | `/health`, `/ready` | Both returned `{"status":"ok"}` |
 | Web root | Responded with HTTP 307 (expected redirect) |
