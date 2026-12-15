@@ -1,0 +1,233 @@
+"""CLI entrypoint for the L-44 LLM evaluation harness.
+
+Run deterministic CI mode:
+    PYTHONPATH=apps/pipeline uv run python -m evals --fake --md-out docs/reports/llm-evals.md
+
+Run live mode manually (requires LLM_PROVIDER, LLM_API_KEY, and model env vars):
+    PYTHONPATH=apps/pipeline uv run python -m evals --live --md-out docs/reports/llm-evals.md
+"""
+
+import argparse
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Literal
+
+from evals.baseline import (
+    DEFAULT_BASELINE_PATH,
+    baseline_from_report,
+    compare_baseline,
+    load_baseline,
+    render_markdown_report,
+    save_baseline,
+)
+from evals.explainer_eval import DEFAULT_EXPLAINER_DATA, evaluate_explainer, load_explainer_cases
+from evals.schemas import EvalBaseline, EvalReport
+from evals.validator_eval import DEFAULT_VALIDATOR_DATA, evaluate_validator, load_validator_cases
+from listening_core.config import load_llm_settings
+from listening_core.llm.client import StructuredLLM, create_llm_client
+
+
+def run_eval(
+    *,
+    mode: Literal["fake", "live"] = "fake",
+    validator_data: Path = DEFAULT_VALIDATOR_DATA,
+    explainer_data: Path = DEFAULT_EXPLAINER_DATA,
+    baseline_path: Path | None = DEFAULT_BASELINE_PATH,
+    threshold_override: float | None = None,
+    llm_judge: bool = False,
+    validator_llm: StructuredLLM | None = None,
+    explainer_llm: StructuredLLM | None = None,
+    judge_llm: StructuredLLM | None = None,
+) -> tuple[EvalReport, EvalBaseline | None]:
+    """Execute both validator and explainer evaluations and compare against ``baseline_path``."""
+    v_cases = load_validator_cases(validator_data)
+    e_cases = load_explainer_cases(explainer_data)
+
+    v_model = "fake-validator"
+    e_model = "fake-explainer"
+    j_model = "fake-judge"
+
+    if mode == "live":
+        settings = load_llm_settings()
+        live_client: StructuredLLM = create_llm_client(settings)
+        v_model = settings.model_validator or settings.model_generator
+        e_model = settings.model_explainer or settings.model_generator
+        j_model = settings.model_validator or e_model
+        if not v_model or not e_model:
+            raise ValueError(
+                "Live mode requires LLM_MODEL_VALIDATOR and LLM_MODEL_EXPLAINER "
+                "(or LLM_MODEL_GENERATOR)"
+            )
+        validator_llm = validator_llm or live_client
+        explainer_llm = explainer_llm or live_client
+        if llm_judge:
+            judge_llm = judge_llm or live_client
+
+    v_metrics = evaluate_validator(v_cases, llm=validator_llm, model=v_model)
+    e_metrics = evaluate_explainer(
+        e_cases,
+        llm=explainer_llm,
+        model=e_model,
+        llm_judge=llm_judge,
+        judge_llm=judge_llm,
+        judge_model=j_model,
+    )
+
+    baseline: EvalBaseline | None = None
+    baseline_passed: bool | None = None
+    regressions = []
+    deltas: dict[str, float] = {}
+
+    if baseline_path is not None and baseline_path.exists():
+        baseline = load_baseline(baseline_path)
+        comparison = compare_baseline(
+            v_metrics, e_metrics, baseline, threshold_override=threshold_override
+        )
+        baseline_passed = comparison.passed
+        regressions = comparison.regressions
+        deltas = comparison.deltas
+
+    report = EvalReport(
+        mode=mode,
+        validator=v_metrics,
+        explainer=e_metrics,
+        synthetic_validator_cases=sum(1 for c in v_cases if c.synthetic),
+        synthetic_explainer_cases=sum(1 for c in e_cases if c.synthetic),
+        baseline_passed=baseline_passed,
+        regressions=regressions,
+        deltas=deltas,
+    )
+    return report, baseline
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m evals",
+        description="Run Listening validator and explainer LLM evaluations.",
+    )
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
+        "--fake",
+        action="store_true",
+        help="Run with deterministic FakeLLMClient stubs (default; used in CI).",
+    )
+    mode_group.add_argument(
+        "--live",
+        action="store_true",
+        help="Run against the configured live LLM provider (manual only).",
+    )
+    parser.add_argument(
+        "--llm-judge",
+        action="store_true",
+        default=False,
+        help="Enable optional LLM-judge scoring on explainer outputs (off by default).",
+    )
+    parser.add_argument(
+        "--validator-data",
+        type=Path,
+        default=DEFAULT_VALIDATOR_DATA,
+        help="Path to labelled validator cases YAML.",
+    )
+    parser.add_argument(
+        "--explainer-data",
+        type=Path,
+        default=DEFAULT_EXPLAINER_DATA,
+        help="Path to labelled explainer cases YAML.",
+    )
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        default=DEFAULT_BASELINE_PATH,
+        help="Path to stored baseline JSON for regression comparison.",
+    )
+    parser.add_argument(
+        "--no-baseline",
+        action="store_true",
+        default=False,
+        help="Skip baseline comparison.",
+    )
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="Override allowed regression threshold for all metrics (e.g. 0.02).",
+    )
+    parser.add_argument(
+        "--json-out",
+        type=Path,
+        default=None,
+        help="Write structured JSON report to this path.",
+    )
+    parser.add_argument(
+        "--md-out",
+        type=Path,
+        default=None,
+        help="Write Markdown report to this path.",
+    )
+    parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        default=False,
+        help="Overwrite --baseline with the current run's metrics.",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    mode: Literal["fake", "live"] = "live" if args.live else "fake"
+    baseline_path: Path | None = None if args.no_baseline else args.baseline
+
+    report, baseline = run_eval(
+        mode=mode,
+        validator_data=args.validator_data,
+        explainer_data=args.explainer_data,
+        baseline_path=baseline_path,
+        threshold_override=args.threshold,
+        llm_judge=args.llm_judge,
+    )
+
+    if args.update_baseline and baseline_path is not None:
+        new_baseline = baseline_from_report(report)
+        save_baseline(baseline_path, new_baseline)
+        baseline = new_baseline
+        comparison = compare_baseline(
+            report.validator,
+            report.explainer,
+            baseline,
+            threshold_override=args.threshold,
+        )
+        report = report.model_copy(
+            update={
+                "baseline_passed": comparison.passed,
+                "regressions": comparison.regressions,
+                "deltas": comparison.deltas,
+            }
+        )
+
+    if args.json_out is not None:
+        args.json_out.parent.mkdir(parents=True, exist_ok=True)
+        args.json_out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    markdown = render_markdown_report(report, baseline)
+    if args.md_out is not None:
+        args.md_out.parent.mkdir(parents=True, exist_ok=True)
+        args.md_out.write_text(markdown, encoding="utf-8")
+
+    v = report.validator
+    e = report.explainer
+    print(
+        f"[eval:{mode}] validator precision={v.precision:.2%} recall={v.recall:.2%} "
+        f"false_reject={v.false_reject_rate:.2%} ({len(v.failures)} failures) | "
+        f"explainer pass_rate={e.pass_rate:.2%} ({e.passed}/{e.total})"
+    )
+    if report.regressions:
+        for regression in report.regressions:
+            print(f"REGRESSION: {regression.message}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
