@@ -49,7 +49,7 @@ Environment: clean WSL2 Ubuntu 24.04.5 LTS checkout at `/root/l49-clean`, create
 
 Versions: GNU Make 4.3, Python 3.12.3, Node v22.24.0, pnpm 11.20.0, uv 0.13.15, Docker 29.1.3, Docker Compose 2.40.3.
 
-Source: `385cdb7949ee8ff3f5a9fdc587fd1be95479ddd3`, the documentation commit under test. This run record is a follow-up documentation-only commit; application code is unchanged.
+Source: `385cdb7949ee8ff3f5a9fdc587fd1be95479ddd3`, the documentation commit under test. This run record and later commits in the pull request are documentation-only; application code is unchanged.
 
 | Step | Result |
 |---|---|
