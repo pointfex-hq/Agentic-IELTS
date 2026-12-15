@@ -8,13 +8,15 @@ This dev base has pipeline nodes but no `apps/pipeline/cli.py`, registered `list
 
 The commands below come from the L-17 and L-18 task prompts. Verify each one against `--help` and the merged review-tool documentation before using it; the prompts, not this guide, own their arguments.
 
+Run these from the repository root with the environment from the README.
+
 ```bash
 # Pending L-17: confirm the executable and help output after merge.
-listening-gen --help
-listening-gen section --number 1 --topic "library membership"
-listening-gen resume <run_id>
-listening-gen assemble --sections <section-id>,<section-id>,<section-id>,<section-id>
-listening-gen status
+uv run listening-gen --help
+uv run listening-gen section --number 1 --topic "library membership"
+uv run listening-gen resume <run_id>
+uv run listening-gen assemble --sections <section-id>,<section-id>,<section-id>,<section-id>
+uv run listening-gen status
 ```
 
 ```bash
