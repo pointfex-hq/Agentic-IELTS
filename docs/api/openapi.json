@@ -1649,6 +1649,43 @@
         "title": "SectionScore",
         "type": "object"
       },
+      "SectionTranscript": {
+        "description": "The full transcript of one section of a submitted attempt (\u00a74, \u00a77).",
+        "examples": [
+          {
+            "section_no": 1,
+            "segments": [
+              {
+                "end_s": 18.5,
+                "speaker": "Receptionist",
+                "start_s": 12.0,
+                "text": "The hotel is called the Greenfield, that's G-R-E-E-N-F-I-E-L-D."
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "section_no": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Section No",
+            "type": "integer"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptLine"
+            },
+            "title": "Segments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "section_no",
+          "segments"
+        ],
+        "title": "SectionTranscript",
+        "type": "object"
+      },
       "SignedAudio": {
         "examples": [
           {
@@ -1904,6 +1941,7 @@
         "type": "object"
       },
       "TranscriptLine": {
+        "description": "One transcript turn (\u00a76 ``Segment`` without word timings).",
         "properties": {
           "end_s": {
             "title": "End S",
@@ -2924,6 +2962,28 @@
               "title": "Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Explanation language: en or bn. Defaults to FEEDBACK_DEFAULT_LANG (en). The first request in a language starts its explanations; poll until status is ready.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "bn"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Explanation language: en or bn. Defaults to FEEDBACK_DEFAULT_LANG (en). The first request in a language starts its explanations; poll until status is ready.",
+              "title": "Lang"
+            }
           }
         ],
         "responses": {
@@ -3182,6 +3242,80 @@
         "summary": "Start Section",
         "tags": [
           "attempts"
+        ]
+      }
+    },
+    "/api/v1/attempts/{id}/sections/{n}/transcript": {
+      "get": {
+        "operationId": "transcript_api_v1_attempts__id__sections__n__transcript_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "maximum": 4,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionTranscript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "pending": {
+                    "value": {
+                      "error": {
+                        "code": "not_implemented",
+                        "message": "This operation is not implemented yet."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Transcript",
+        "tags": [
+          "results"
         ]
       }
     },

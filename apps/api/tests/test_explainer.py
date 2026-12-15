@@ -28,6 +28,7 @@ from app.services.feedback.explainer import (
     MIN_CHECKED_QUOTE_WORDS,
     PROMPT_VERSION,
     TEMPERATURE,
+    UNAVAILABLE_VERSION,
     ExplainContext,
     Explainer,
     ExplainResult,
@@ -41,12 +42,14 @@ from app.services.feedback.explainer import (
     marking_note,
     render_prompt,
     rulebook_rule,
+    unavailable_explanation,
 )
 from app.services.feedback.worker import (
     STALE_AFTER,
     BackgroundFeedbackQueue,
     FeedbackJobs,
     FeedbackWorker,
+    JobKey,
     Transaction,
     build_context,
     default_lang,
@@ -1607,8 +1610,9 @@ def test_worker_with_failing_llm_stores_ready_fallbacks(
     ).process(attempt)
 
     rows = _rows(db, attempt)
+    # The template is English, but it answers the Bangla request: the row is the "bn" one.
     assert [(r["status"], r["model"], r["prompt_version"], r["lang"]) for r in rows] == [
-        ("ready", None, FALLBACK_VERSION, "en")
+        ("ready", None, FALLBACK_VERSION, "bn")
     ] * 2
     for row, question in zip(rows, questions[:2], strict=True):
         assert question["correct_answer"] in row["explanation"]["why_wrong"]
@@ -1627,7 +1631,7 @@ def test_worker_rerun_skips_ready_answers(
     assert len(_rows(db, attempt)) == 2
 
 
-def test_worker_marks_unreadable_answer_failed_and_finishes_the_rest(
+def test_worker_gives_unreadable_answer_fixed_text_and_finishes_the_rest(
     client: TestClient,
     db: Cursor,
     tx: Transaction,
@@ -1638,10 +1642,16 @@ def test_worker_marks_unreadable_answer_failed_and_finishes_the_rest(
 
     FeedbackWorker(Explainer(None, model=MODEL), transaction=tx).process(attempt)
 
-    assert [row["status"] for row in _rows(db, attempt)] == ["failed", "ready"]
+    rows = _rows(db, attempt)
+    assert [(row["status"], row["prompt_version"]) for row in rows] == [
+        ("failed", UNAVAILABLE_VERSION),
+        ("ready", FALLBACK_VERSION),
+    ]
     body = client.get(f"/api/v1/attempts/{attempt}/feedback", headers=as_user(user)).json()
-    assert body["status"] == "ready"
-    assert body["items"][0]["explanation"] is None and body["items"][1]["explanation"]
+    assert body["status"] == "ready"  # every finished answer has text (§7)
+    unavailable = unavailable_explanation(ReasonCode.WRONG, ())
+    assert body["items"][0]["explanation"] == unavailable.model_dump(mode="json")
+    assert body["items"][1]["explanation"]
 
 
 def test_worker_ignores_attempts_that_are_not_submitted(
@@ -1815,15 +1825,88 @@ def test_feedback_route_reruns_a_job_that_died(
 
     clock.now = datetime.now(UTC) + STALE_AFTER + timedelta(minutes=1)  # no job ever ran
     assert client.get(path, headers=as_user(user)).json()["status"] == "pending"
-    queue.enqueue.assert_called_once_with(attempt)
+    queue.enqueue.assert_called_once_with(attempt, default_lang())
 
     FeedbackWorker(Explainer(None, model=MODEL), transaction=tx).process(attempt)
     assert client.get(path, headers=as_user(user)).json()["status"] == "ready"
     assert queue.enqueue.call_count == 1  # finished answers are never stale
 
 
+def test_feedback_in_another_language_has_its_own_rows_and_starts_at_once(
+    client: TestClient,
+    clock: Clock,
+    db: Cursor,
+    tx: Transaction,
+    scenario: tuple[UUID, UUID, list[dict[str, Any]]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FEEDBACK_DEFAULT_LANG", "en")
+    user, attempt, questions = scenario
+    queue = Mock()
+    cast(FastAPI, client.app).dependency_overrides[feedback_queue] = lambda: queue
+    path, headers = f"/api/v1/attempts/{attempt}/feedback", as_user(user)
+    clock.now = datetime.now(UTC)
+    tutor = FakeLLMClient({"Explanation": _tutor})
+    FeedbackWorker(Explainer(tutor, model=MODEL), transaction=tx).process(attempt)
+    english = client.get(path, headers=headers).json()
+    assert english["status"] == "ready"
+
+    bangla = client.get(path, params={"lang": "bn"}, headers=headers).json()
+    assert bangla == {
+        "status": "pending",
+        "items": [{"question_id": str(q["id"]), "explanation": None} for q in questions[:2]],
+    }
+    queue.enqueue.assert_called_once_with(attempt, "bn")  # no Bangla job yet: start one now
+
+    FeedbackWorker(Explainer(None, model=MODEL), lang="bn", transaction=tx).process(attempt)
+    assert client.get(path, params={"lang": "bn"}, headers=headers).json()["status"] == "ready"
+    assert client.get(path, params={"lang": "en"}, headers=headers).json() == english
+    assert sorted((row["lang"], row["model"]) for row in _rows(db, attempt)) == [
+        ("bn", None),
+        ("bn", None),
+        ("en", MODEL),
+        ("en", MODEL),
+    ]
+    assert queue.enqueue.call_count == 1
+
+
+def test_feedback_without_lang_uses_the_default_language(
+    client: TestClient,
+    tx: Transaction,
+    scenario: tuple[UUID, UUID, list[dict[str, Any]]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FEEDBACK_DEFAULT_LANG", "bn")
+    user, attempt, _ = scenario
+    cast(FastAPI, client.app).dependency_overrides[feedback_queue] = lambda: Mock()
+    path, headers = f"/api/v1/attempts/{attempt}/feedback", as_user(user)
+
+    FeedbackWorker(Explainer(None, model=MODEL), lang="bn", transaction=tx).process(attempt)
+
+    assert client.get(path, headers=headers).json()["status"] == "ready"
+    assert client.get(path, params={"lang": "en"}, headers=headers).json()["status"] == "pending"
+
+
+def test_feedback_rejects_an_unknown_language(
+    client: TestClient, scenario: tuple[UUID, UUID, list[dict[str, Any]]]
+) -> None:
+    user, attempt, _ = scenario
+    response = client.get(
+        f"/api/v1/attempts/{attempt}/feedback", params={"lang": "fr"}, headers=as_user(user)
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_request"
+
+
+def test_unavailable_explanation_keeps_the_rule_or_stored_tag() -> None:
+    assert unavailable_explanation(ReasonCode.BLANK, ()).error_tag == ErrorTag.BLANK
+    stored = unavailable_explanation(ReasonCode.WRONG, ("bogus", "number_confusion"))
+    assert stored.error_tag == ErrorTag.NUMBER_CONFUSION
+    assert unavailable_explanation(ReasonCode.WRONG, ("bogus",)).error_tag == ErrorTag.OTHER
+
+
 class InlineJobs:
-    def submit(self, attempt_id: UUID, job: Callable[[], None]) -> bool:
+    def submit(self, key: JobKey, job: Callable[[], None]) -> bool:
         job()
         return True
 
@@ -1834,24 +1917,26 @@ class InlineJobs:
 def test_queue_runs_the_worker_and_never_raises() -> None:
     assert isinstance(feedback_queue(), BackgroundFeedbackQueue)
     attempt = uuid4()
-    seen: list[UUID] = []
+    seen: list[tuple[UUID, str]] = []
 
     class Recorder(FeedbackWorker):
         def process(self, attempt_id: UUID, stop: Callable[[], bool] = lambda: False) -> int:
-            seen.append(attempt_id)
+            seen.append((attempt_id, self.lang))
             raise RuntimeError("database is down")
 
     def broken_jobs() -> InlineJobs:
         raise RuntimeError("cannot schedule new futures after shutdown")
 
-    worker = Recorder(Explainer(None, model=""))
-    BackgroundFeedbackQueue(lambda: worker, InlineJobs).enqueue(attempt)
-    BackgroundFeedbackQueue(lambda: worker, broken_jobs).enqueue(attempt)
+    def worker(lang: Lang) -> FeedbackWorker:
+        return Recorder(Explainer(None, model=""), lang=lang)
 
-    assert seen == [attempt]
+    BackgroundFeedbackQueue(worker, InlineJobs).enqueue(attempt, "bn")
+    BackgroundFeedbackQueue(worker, broken_jobs).enqueue(attempt, "en")
+
+    assert seen == [(attempt, "bn")]  # the job runs in the requested language
 
 
-def test_feedback_jobs_run_off_the_request_threads_one_per_attempt() -> None:
+def test_feedback_jobs_run_off_the_request_threads_one_per_attempt_and_language() -> None:
     jobs = FeedbackJobs(threads=1)
     started, release = threading.Event(), threading.Event()
     names: list[str] = []
@@ -1863,10 +1948,11 @@ def test_feedback_jobs_run_off_the_request_threads_one_per_attempt() -> None:
 
     attempt = uuid4()
     try:
-        assert jobs.submit(attempt, job)
+        assert jobs.submit((attempt, "en"), job)
         assert started.wait(5)
-        assert not jobs.submit(attempt, job)  # already running: polls do not pile up jobs
-        assert jobs.submit(uuid4(), lambda: None)  # other attempts still queue
+        assert not jobs.submit((attempt, "en"), job)  # already running: polls do not pile up
+        assert jobs.submit((attempt, "bn"), lambda: None)  # another language still queues
+        assert jobs.submit((uuid4(), "en"), lambda: None)  # and so do other attempts
     finally:
         release.set()
         jobs.close()
@@ -1874,7 +1960,7 @@ def test_feedback_jobs_run_off_the_request_threads_one_per_attempt() -> None:
     assert names and names[0].startswith("feedback")
     # The finished job freed its attempt: submitting again reaches the (closed) pool.
     with pytest.raises(RuntimeError):
-        jobs.submit(attempt, lambda: None)
+        jobs.submit((attempt, "en"), lambda: None)
 
 
 def test_worker_stops_between_answers_when_asked(
@@ -1908,9 +1994,9 @@ def test_closing_feedback_jobs_drops_queued_jobs_and_stops_the_running_one() -> 
         release.wait(5)
         seen_stopping.append(jobs.stopping())
 
-    assert jobs.submit(uuid4(), running)
+    assert jobs.submit((uuid4(), "en"), running)
     assert started.wait(5)
-    assert jobs.submit(uuid4(), lambda: ran.append("queued"))
+    assert jobs.submit((uuid4(), "en"), lambda: ran.append("queued"))
 
     closer = threading.Thread(target=jobs.close, kwargs={"cancel": True})
     closer.start()
@@ -1971,9 +2057,8 @@ def test_default_worker_without_llm_settings_uses_the_fallback(
 ) -> None:
     for name in ("LLM_PROVIDER", "LLM_MODEL_EXPLAINER", "LLM_API_KEY"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("FEEDBACK_DEFAULT_LANG", "bn")
 
-    worker = worker_module.default_worker()
+    worker = worker_module.default_worker("bn")
 
     assert worker.explainer.llm is None and worker.lang == "bn"
     assert isinstance(worker.explainer.cache, ResultCache)  # checked replies go to llm_cache
@@ -1987,7 +2072,7 @@ def test_default_worker_builds_a_new_llm_client_for_every_job(
     monkeypatch.setenv("LLM_MODEL_EXPLAINER", MODEL)
     monkeypatch.setattr(worker_module, "create_llm_client", lambda settings: FakeLLMClient({}))
 
-    first, second = worker_module.default_worker(), worker_module.default_worker()
+    first, second = worker_module.default_worker("en"), worker_module.default_worker("en")
 
     assert isinstance(first.explainer.llm, FakeLLMClient)
     assert first.explainer.llm is not second.explainer.llm
@@ -2002,4 +2087,4 @@ def test_default_worker_survives_a_broken_llm_setup(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(worker_module, "create_llm_client", broken)
 
-    assert worker_module.default_worker().explainer.llm is None
+    assert worker_module.default_worker("en").explainer.llm is None
