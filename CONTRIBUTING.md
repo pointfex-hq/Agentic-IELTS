@@ -16,7 +16,7 @@ Give a coding agent the prompt and repository guidance. Require a file-by-file p
 - Open a draft PR to dev; use the task title and What / Why / How tested / Assumptions / Contract changes (yes/no).
 - End the description with `Closes #` followed by the real issue number.
 
-Obtain one review from someone other than the author. Explain risks and reproducible failures. Reviewers should distinguish blockers from suggestions; authors should answer comments and rerun affected checks. CI must pass before squash merge. Never merge a diff you cannot explain.
+Obtain one review from someone other than the author. Explain risks and reproducible failures. Reviewers should distinguish blockers from suggestions; authors should answer comments and rerun affected checks. CI must pass before merge. Never merge a diff you cannot explain.
 
 ## Contract changes
 
