@@ -1,16 +1,12 @@
 # Rejection reasons
 
-<!-- # TODO(L-18): replace with the admin API's fixed list when merged -->
+Select one reason in the review tool's **Reject reason** menu. The tool sends
+`{"reason": "<code>"}` to `POST /api/v1/admin/questions/{id}/reject`, using one
+of the seven fixed [`AdminRejectReason`](../../apps/api/app/services/admin_questions.py)
+values below. These values also match the validator's
+[`RejectCode`](../../apps/pipeline/validation/rules.py).
 
-The current admin reject contract accepts a text field named `reject_reason`,
-and the route is still pending L-18. When L-18 lands, use the exact reason
-choices it exposes and update this reference to match.
-
-These seven codes are the fixed L-16 validator findings from
-[`RejectCode`](../../apps/pipeline/validation/rules.py). Use them to interpret
-the validation report during review.
-
-| Validator code | What it means | Example |
+| Admin API code | What it means | Example |
 | --- | --- | --- |
 | `solver_mismatch` | The independent solver gave a response that the grader marked wrong. | The audio says the gate opens at 9 a.m., while the key records 10 a.m. |
 | `ambiguous` | The audio and item leave more than one plausible answer or leave the answer unsettled. | The recording offers Monday and Thursday, but neither is confirmed. |

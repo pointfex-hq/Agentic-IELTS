@@ -13,12 +13,11 @@ Use the L-19 handoff report to get the draft test IDs and the section and audio
 inventory. The handoff is expected at `docs/reports/seed-library.md`. The
 examples below are for training while the library is being generated.
 
-<!-- # TODO(L-18): replace when the review tool and fixed reject list land -->
-
-Once the review tool is available, open its private question queue. Filter by
-test and start with pending questions, including those marked `draft` or
-`validated`. Check any validation failure before assigning a verdict. Keep the
-private transcript, key, and evidence within the reviewer workspace.
+Open the internal Streamlit review tool using the [setup in the authoring guide](../authoring-guide.md#review-and-publish-available).
+In the sidebar, enter the draft's UUID in **Test id (optional)** and use
+**Status** to work through `validated` and `draft` questions. Select each item
+from **Question** and check its **Validator report** before assigning a verdict.
+Keep the private transcript, key, and evidence within the reviewer workspace.
 
 Start with the [calibration exercise](#reviewer-calibration). Budget about one
 minute for a straightforward question and two to three minutes for a question
@@ -57,10 +56,10 @@ extra time for audio issues or regeneration. Give each batch a named reviewer.
   as shortening a copied prompt or removing an unsupported variant. Save the edit
   and repeat the checks before approving.
 - **Reject** when the recording omits the answer, supports multiple answers, or
-  the fix needs new audio, evidence, or group design. Choose the reason offered by
-  the review tool and leave a short explanation with the question number and the
-  audio timestamp. Use the [rejection reason reference](reject_reasons.md) to
-  interpret validator findings.
+  the fix needs new audio, evidence, or group design. Select an API reason in
+  **Reject reason**, then click **Reject**. Record the question number, audio
+  timestamp, and a short explanation in your review handoff. Use the
+  [rejection reason reference](reject_reasons.md) to choose the closest code.
 - **Flag audio** if the file is missing, clipped, out of sync, or unintelligible.
   Record the test ID, section, question numbers, playback timestamps, and what
   you heard. Hand the issue to the audio and content owner and leave affected
@@ -82,9 +81,10 @@ metadata beyond the timestamps currently stored.
 
 Before publishing, confirm the test has four sections, ten questions per
 section, and all 40 questions approved. Check the audio and any labelling assets.
-Use the review tool's publish action and confirm the test appears in the
-learner catalog. Create a new version for subsequent corrections. The L-20
-handoff requires at least three complete tests reviewed and published.
+Select any question from that test and click **Publish test**. Confirm the test
+appears in the learner catalog. Create a new version for subsequent corrections.
+Repeat for at least three complete tests and record the published test IDs or
+link the review report in the L-20 pull request.
 
 ## Reviewer calibration
 
