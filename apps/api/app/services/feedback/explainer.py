@@ -29,12 +29,13 @@ from datetime import timedelta
 from functools import cache
 from pathlib import Path
 from string import Template
-from typing import Any, Literal, Protocol, get_args
+from typing import Any, Protocol, get_args
 from unicodedata import normalize as unicode_normalize
 from uuid import UUID
 
 from pydantic import BaseModel
 
+from app.services.feedback_queue import FeedbackLang
 from listening_core.grading.normalize import normalize
 from listening_core.grading.numbers import words_to_int
 from listening_core.grading.text_match import match_text
@@ -53,13 +54,14 @@ from listening_core.transcripts import DEFAULT_WINDOW_PAD_S, full_text, get_wind
 
 logger = logging.getLogger("app.feedback")
 
-Lang = Literal["en", "bn"]
+Lang = FeedbackLang  # §11: en (default) or bn
 LANGS: tuple[Lang, ...] = get_args(Lang)
 
 TEMPERATURE = 0.3  # §10: explainer 0.3
 MAX_TOKENS = 800  # room for 2-4 sentences, also in Bangla
 CACHE_TTL = timedelta(days=30)  # published questions never change; the prompt version is in the key
 FALLBACK_VERSION = "fallback.v1"
+UNAVAILABLE_VERSION = "unavailable.v1"  # answer data could not be read: no template either
 MAX_EXPLANATION_CHARS = 1200
 MIN_CHECKED_QUOTE_WORDS = 4  # shorter quoted bits are answers or labels, not transcript quotes
 MAX_ELIDED_WORDS = 6  # "..." in a quote may leave out at most this many words
@@ -1296,6 +1298,22 @@ def fallback_explanation(context: ExplainContext) -> Explanation:
         where_in_audio=where,
         tip=tip,
         error_tag=context.known_tag or ErrorTag.OTHER,
+    )
+
+
+def unavailable_explanation(reason_code: ReasonCode, stored_tags: Iterable[str]) -> Explanation:
+    """Fixed English text for an answer whose stored data cannot be read, so neither the LLM
+    nor the fallback template can explain it. The feedback API still returns text for every
+    answer (§7); the result page shows the correct answer and the evidence."""
+    tag = RULE_TAGS.get(reason_code)
+    for stored in stored_tags:
+        if tag is None and stored in ErrorTag:
+            tag = ErrorTag(stored)
+    return Explanation(
+        why_wrong="We could not prepare an explanation for this answer.",
+        where_in_audio="See the correct answer and the evidence shown with this question.",
+        tip="Replay the recording around the evidence and compare what you hear with your answer.",
+        error_tag=tag or ErrorTag.OTHER,
     )
 
 
