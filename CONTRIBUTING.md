@@ -12,14 +12,14 @@ Give a coding agent the prompt and repository guidance. Require a file-by-file p
 - Run `uv run python scripts/check_markdown_links.py` for documentation.
 - Check secrets, answer leakage and accidental generated-file changes.
 - Update documentation and the issue checklist honestly.
-- Use task-prefixed commits, e.g. `L-49: document onboarding`.
+- Use task-prefixed commits, e.g. `L-22: add session API`.
 - Open a draft PR to dev; use the task title and What / Why / How tested / Assumptions / Contract changes (yes/no).
 - End the description with `Closes #` followed by the real issue number.
 
-Obtain one review from someone other than the author. Explain risks and reproducible failures. Reviewers should distinguish blockers from suggestions; authors should answer comments and rerun affected checks. CI must pass before merge. Never merge a diff you cannot explain.
+Obtain one review from someone other than the author. Explain risks and reproducible failures. Reviewers should distinguish blockers from suggestions; authors should answer comments and rerun affected checks. CI must pass before squash merge. Never merge a diff you cannot explain.
+
+The Markdown checker covers local inline targets. It does not check external URLs, heading fragments or reference-style links.
 
 ## Contract changes
 
-MASTER_CONTEXT §15 defines contracts and owners. Changes require the `contract-change` label, an affected-consumers note and owner review. Coordinate before editing. Never modify an applied migration. L-49 changes no contracts.
-
-L-49 scope exception: the requester explicitly authorized `scripts/check_markdown_links.py`, its tests and the CI wiring outside the original documentation scope. The dependency-free checker checks local inline Markdown targets, not external availability or heading fragments.
+MASTER_CONTEXT §15 defines contracts and owners. Changes require the `contract-change` label, an affected-consumers note and owner review. Coordinate before editing. Never modify an applied migration.

@@ -2,7 +2,7 @@
 
 [MASTER_CONTEXT](MASTER_CONTEXT.md) is authoritative. This overview explains boundaries without redefining contracts.
 
-The offline factory (§3, §9) prepares scripts, audio and transcripts, generates questions, verifies evidence and runs a solver using the real grader. Human approval gates publication. The generation CLI (L-17) and review UI (L-18) are not merged into this dev base yet; see [authoring](authoring-guide.md) for the planned interface and current gate.
+The offline factory (§3, §9) prepares scripts, audio and transcripts, generates questions, verifies evidence and runs a solver using the real grader. Human approval gates publication. The Streamlit review tool is available; the batch generation CLI (L-17) is not merged yet. See [authoring](authoring-guide.md) for the current workflow and remaining gate.
 
 The online path (§7, §12) routes Next.js requests through server proxy handlers to FastAPI. PostgreSQL stores tests, attempts and answers. The server controls deadlines and audio access. Public responses exclude keys and evidence before submission. Submission locks answers and grades deterministically; explanations follow in background work (§8, §11, §13).
 

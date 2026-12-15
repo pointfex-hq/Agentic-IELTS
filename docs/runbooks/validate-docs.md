@@ -43,26 +43,6 @@ Use this runbook after changing `README.md`, `CONTRIBUTING.md`, `docs/architectu
 - `/health` and `/ready` return `{"status":"ok"}`; the web server responds. A redirect from `/` is expected.
 - Any documentation gap found during the run is fixed in the same pull request.
 
-## Run record: 2026-12-15
-
-Environment: clean WSL2 Ubuntu 24.04.5 LTS checkout at `/root/l49-clean`, created with `git clone` from the branch. No pre-existing virtual environment, `node_modules`, PostgreSQL volume or exported project variables were reused.
-
-Versions: GNU Make 4.3, Python 3.12.3, Node v22.24.0, pnpm 11.20.0, uv 0.13.15, Docker 29.1.3, Docker Compose 2.40.3.
-
-Source: `385cdb7949ee8ff3f5a9fdc587fd1be95479ddd3`, the documentation commit under test. This run record and later commits in the pull request are documentation-only; application code is unchanged.
-
-| Step | Result |
-|---|---|
-| `make setup` | Exit 0; `uv sync --all-packages` and `pnpm install --frozen-lockfile` succeeded |
-| `make db-up` | Exit 0; `l49-clean-db-1` reached `healthy` |
-| `make db-migrate` | Exit 0 |
-| `uv run python scripts/check_markdown_links.py` | Exit 0; `Markdown local link check: 0 error(s)` |
-| `make lint test` | Exit 0; Ruff and formatting clean, mypy clean for all four projects, pytest **894 passed**, Vitest **89 passed** |
-| `/health`, `/ready` | Both returned `{"status":"ok"}` |
-| Web root | Responded with HTTP 307 (expected redirect) |
-
-The run found one real documentation defect: the README and contributor checklist used `python`, which is absent on a clean Ubuntu install. They now use `uv run python`, matching CI. The runbook commands above reflect the verified sequence.
-
 ## Troubleshooting the validation itself
 
 If `make db-migrate` reports `KeyError: 'DATABASE_URL'`, the environment was not exported; rerun `set -a`, `source .env`, `set +a` in that shell. If database tests fail to create a temporary database, grant `CREATEDB` to the local test role or use the Compose `ielts` superuser. On native Windows, long temporary paths can break audio tests; use a short disposable basetemp as described in the README. Do not delete a database volume merely to make a validation run pass.
