@@ -1,2 +1,4 @@
-import { PagePlaceholder } from "../../../placeholder";
-export default function FeedbackPage() { return <PagePlaceholder title="Feedback" description="Attempt feedback will appear after results are ready." />; }
+import { FeedbackRoute } from "@/components/feedback/feedback-screen";
+import { Suspense } from "react";
+
+export default function FeedbackPage() { return <Suspense fallback={<p role="status">Loading feedback…</p>}><FeedbackRoute /></Suspense>; }
