@@ -49,6 +49,8 @@ jobs:
           for p in libs/core apps/api apps/pipeline apps/review; do
             uv run mypy "$p"
           done
+      - name: Markdown local links
+        run: uv run python scripts/check_markdown_links.py
       - name: pytest
         run: uv run pytest
 
