@@ -1,0 +1,3038 @@
+[
+  {
+    "id": "VAL-GOOD-01",
+    "section_no": 1,
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Applicant surname"
+    },
+    "correct_answer": "Bramwell",
+    "accepted_answers": [
+      "Bramwell"
+    ],
+    "evidence": {
+      "start_s": 12.0,
+      "end_s": 18.0,
+      "quote": "It's Bramwell, spelt B-R-A-M-W-E-L-L."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Clerk",
+        "text": "Good morning, Northside Sports Centre. Are you joining today?"
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 12.0,
+        "speaker": "Caller",
+        "text": "Yes, I'd like to sign up for the evening swim pass."
+      },
+      {
+        "start_s": 12.0,
+        "end_s": 18.0,
+        "speaker": "Caller",
+        "text": "It's Bramwell, spelt B-R-A-M-W-E-L-L."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 24.0,
+        "speaker": "Clerk",
+        "text": "Got it, thank you. And your postcode please?"
+      }
+    ],
+    "note": "Section 1 spelled surname with clean evidence.",
+    "fake_solver": {
+      "answer": "Bramwell",
+      "confidence": 0.99,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-02",
+    "section_no": 1,
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD AND/OR A NUMBER for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": true
+    },
+    "prompt": {
+      "label": "Monthly membership fee (pounds)"
+    },
+    "correct_answer": "42",
+    "accepted_answers": [
+      "42",
+      "forty-two"
+    ],
+    "evidence": {
+      "start_s": 15.0,
+      "end_s": 22.0,
+      "quote": "For off-peak access it dropped to 42 pounds a month."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 7.0,
+        "speaker": "Clerk",
+        "text": "The standard full-day pass is 58 pounds every month."
+      },
+      {
+        "start_s": 7.0,
+        "end_s": 15.0,
+        "speaker": "Caller",
+        "text": "I only swim before nine in the morning, so off-peak suits me."
+      },
+      {
+        "start_s": 15.0,
+        "end_s": 22.0,
+        "speaker": "Clerk",
+        "text": "For off-peak access it dropped to 42 pounds a month."
+      }
+    ],
+    "note": "Numeric fee with clear distractor (58) ruled out.",
+    "fake_solver": {
+      "answer": "42",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-03",
+    "section_no": 1,
+    "question_type": "note_completion",
+    "instructions": "Write NO MORE THAN TWO WORDS for each answer.",
+    "word_limit": {
+      "max_words": 2,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Collection point for rental bikes"
+    },
+    "correct_answer": "west gate",
+    "accepted_answers": [
+      "west gate"
+    ],
+    "evidence": {
+      "start_s": 14.0,
+      "end_s": 21.0,
+      "quote": "Pick them up from the shed beside the west gate instead."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 7.0,
+        "speaker": "Agent",
+        "text": "We used to keep the bicycles near the ticket kiosk."
+      },
+      {
+        "start_s": 7.0,
+        "end_s": 14.0,
+        "speaker": "Visitor",
+        "text": "So should I head straight to the kiosk on Saturday?"
+      },
+      {
+        "start_s": 14.0,
+        "end_s": 21.0,
+        "speaker": "Agent",
+        "text": "Pick them up from the shed beside the west gate instead."
+      }
+    ],
+    "note": "Two-word location after self-correction from kiosk.",
+    "fake_solver": {
+      "answer": "west gate",
+      "confidence": 0.95,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-04",
+    "section_no": 1,
+    "question_type": "table_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Day of beginner pottery workshop"
+    },
+    "correct_answer": "Thursday",
+    "accepted_answers": [
+      "Thursday"
+    ],
+    "evidence": {
+      "start_s": 12.0,
+      "end_s": 19.0,
+      "quote": "Beginners now meet every Thursday evening from six."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Caller",
+        "text": "Is the introductory clay class still running on Tuesday?"
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 12.0,
+        "speaker": "Staff",
+        "text": "Tuesday is reserved for intermediate wheel work this term."
+      },
+      {
+        "start_s": 12.0,
+        "end_s": 19.0,
+        "speaker": "Staff",
+        "text": "Beginners now meet every Thursday evening from six."
+      }
+    ],
+    "note": "Weekday completion with Tuesday distractor eliminated.",
+    "fake_solver": {
+      "answer": "Thursday",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-05",
+    "section_no": 1,
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Street name for delivery"
+    },
+    "correct_answer": "Alder",
+    "accepted_answers": [
+      "Alder"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 16.0,
+      "quote": "That's 19 Alder Lane, A-L-D-E-R."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 5.0,
+        "speaker": "Clerk",
+        "text": "Where should the courier leave the parcel?"
+      },
+      {
+        "start_s": 5.0,
+        "end_s": 10.0,
+        "speaker": "Customer",
+        "text": "Please send it to my flat rather than the office."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 16.0,
+        "speaker": "Customer",
+        "text": "That's 19 Alder Lane, A-L-D-E-R."
+      }
+    ],
+    "note": "Spelled street name in Section 1 delivery booking.",
+    "fake_solver": {
+      "answer": "Alder",
+      "confidence": 0.99,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-06",
+    "section_no": 1,
+    "question_type": "sentence_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Guests must bring their own ____ for the lakeside cabin."
+    },
+    "correct_answer": "towels",
+    "accepted_answers": [
+      "towels"
+    ],
+    "evidence": {
+      "start_s": 12.0,
+      "end_s": 18.0,
+      "quote": "Bed linen is supplied, though guests need to pack towels."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Guest",
+        "text": "Do we need to carry blankets or sheets for the cabin?"
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 12.0,
+        "speaker": "Host",
+        "text": "No, everything for the beds is freshly laundered for you."
+      },
+      {
+        "start_s": 12.0,
+        "end_s": 18.0,
+        "speaker": "Host",
+        "text": "Bed linen is supplied, though guests need to pack towels."
+      }
+    ],
+    "note": "Plural noun completion with clear contrast against linen.",
+    "fake_solver": {
+      "answer": "towels",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-07",
+    "section_no": 1,
+    "question_type": "short_answer",
+    "instructions": "Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+    "word_limit": {
+      "max_words": 2,
+      "allow_number": true
+    },
+    "prompt": {
+      "label": "How many guests are booked for the anniversary dinner?"
+    },
+    "correct_answer": "14",
+    "accepted_answers": [
+      "14",
+      "fourteen"
+    ],
+    "evidence": {
+      "start_s": 14.0,
+      "end_s": 20.0,
+      "quote": "Actually my cousin's family can't travel, so make it 14."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 7.0,
+        "speaker": "Host",
+        "text": "I have a provisional table for 18 people under your name."
+      },
+      {
+        "start_s": 7.0,
+        "end_s": 14.0,
+        "speaker": "Caller",
+        "text": "Let me check the final count we received this morning."
+      },
+      {
+        "start_s": 14.0,
+        "end_s": 20.0,
+        "speaker": "Caller",
+        "text": "Actually my cousin's family can't travel, so make it 14."
+      }
+    ],
+    "note": "Updated party size after cancellation distractor.",
+    "fake_solver": {
+      "answer": "14",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-08",
+    "section_no": 1,
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Dietary preference noted on registration"
+    },
+    "correct_answer": "vegan",
+    "accepted_answers": [
+      "vegan"
+    ],
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 17.0,
+      "quote": "I avoid all dairy and eggs too, so put me down as vegan."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Clerk",
+        "text": "Should I tick vegetarian for the conference lunches?"
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 11.0,
+        "speaker": "Caller",
+        "text": "Close, though I am slightly stricter than that."
+      },
+      {
+        "start_s": 11.0,
+        "end_s": 17.0,
+        "speaker": "Caller",
+        "text": "I avoid all dairy and eggs too, so put me down as vegan."
+      }
+    ],
+    "note": "Clear dietary distinction ruling out vegetarian.",
+    "fake_solver": {
+      "answer": "vegan",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-09",
+    "section_no": 2,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "It was damaged by coastal storms"
+      },
+      {
+        "key": "B",
+        "text": "Its operating costs grew too high"
+      },
+      {
+        "key": "C",
+        "text": "Visitor numbers fell sharply"
+      }
+    ],
+    "prompt": {
+      "stem": "Why did the old harbour tram stop running in 1974?"
+    },
+    "correct_answer": "B",
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Passengers stayed loyal, yet upkeep expenses outpaced ticket income."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Guide",
+        "text": "Welcome to the harbour heritage walk. The tram survived heavy winter gales."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Guide",
+        "text": "Passengers stayed loyal, yet upkeep expenses outpaced ticket income."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 25.0,
+        "speaker": "Guide",
+        "text": "As a result, the council withdrew the service in 1974."
+      }
+    ],
+    "note": "Section 2 MCQ with strong paraphrasing of operating costs.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.94,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-10",
+    "section_no": 2,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Reserve a spot online in advance"
+      },
+      {
+        "key": "B",
+        "text": "Arrive thirty minutes before opening"
+      },
+      {
+        "key": "C",
+        "text": "Pay a refundable locker deposit"
+      }
+    ],
+    "prompt": {
+      "stem": "What must visitors do to join the glasshouse tour?"
+    },
+    "correct_answer": "A",
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 16.0,
+      "quote": "Space is tight, so book your entry slot on our website beforehand."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Host",
+        "text": "The tropical glasshouse reopens at ten, and lockers are completely free."
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 16.0,
+        "speaker": "Host",
+        "text": "Space is tight, so book your entry slot on our website beforehand."
+      },
+      {
+        "start_s": 16.0,
+        "end_s": 22.0,
+        "speaker": "Host",
+        "text": "Walk-up visitors can still explore the outdoor meadows freely."
+      }
+    ],
+    "note": "Section 2 MCQ testing paraphrased online booking requirement.",
+    "fake_solver": {
+      "answer": "A",
+      "confidence": 0.95,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-11",
+    "section_no": 2,
+    "question_type": "matching",
+    "instructions": "Choose the correct letter, A, B or C, for the park facility.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Closed for roof repairs"
+      },
+      {
+        "key": "B",
+        "text": "Open with extended evening hours"
+      },
+      {
+        "key": "C",
+        "text": "Relocated to the east meadow"
+      }
+    ],
+    "prompt": {
+      "item": "Boathouse cafe"
+    },
+    "correct_answer": "B",
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 16.0,
+      "quote": "The boathouse cafe now stays open until nine on summer nights."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 9.0,
+        "speaker": "Ranger",
+        "text": "Our craft barn is shut while builders replace the roof tiles."
+      },
+      {
+        "start_s": 9.0,
+        "end_s": 16.0,
+        "speaker": "Ranger",
+        "text": "The boathouse cafe now stays open until nine on summer nights."
+      },
+      {
+        "start_s": 16.0,
+        "end_s": 23.0,
+        "speaker": "Ranger",
+        "text": "Meanwhile the archery tent moved across to the east meadow."
+      }
+    ],
+    "note": "Section 2 matching item with clean distractors.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-12",
+    "section_no": 2,
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Free protective gear lent to volunteers"
+    },
+    "correct_answer": "gloves",
+    "accepted_answers": [
+      "gloves"
+    ],
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 18.0,
+      "quote": "Wear sturdy boots from home; we hand out heavy gloves at the van."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 11.0,
+        "speaker": "Coordinator",
+        "text": "Thanks for joining the woodland clearing day this Sunday."
+      },
+      {
+        "start_s": 11.0,
+        "end_s": 18.0,
+        "speaker": "Coordinator",
+        "text": "Wear sturdy boots from home; we hand out heavy gloves at the van."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 24.0,
+        "speaker": "Coordinator",
+        "text": "Hot tea will be served once the morning shift ends."
+      }
+    ],
+    "note": "Note completion distinguishing brought vs provided items.",
+    "fake_solver": {
+      "answer": "gloves",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-13",
+    "section_no": 2,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "They reduce queueing at reception"
+      },
+      {
+        "key": "B",
+        "text": "They let members attend any branch"
+      },
+      {
+        "key": "C",
+        "text": "They include free bicycle storage"
+      }
+    ],
+    "prompt": {
+      "stem": "What is the main advantage of the new digital library cards?"
+    },
+    "correct_answer": "B",
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Best of all, one pass unlocks borrowing across all six town libraries."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Librarian",
+        "text": "This autumn we are phasing in digital passes on your phone."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Librarian",
+        "text": "Best of all, one pass unlocks borrowing across all six town libraries."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 25.0,
+        "speaker": "Librarian",
+        "text": "Paper cards remain valid until the end of December."
+      }
+    ],
+    "note": "Section 2 MCQ with paraphrased multi-branch benefit.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.95,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-14",
+    "section_no": 2,
+    "question_type": "short_answer",
+    "instructions": "Write NO MORE THAN TWO WORDS for each answer.",
+    "word_limit": {
+      "max_words": 2,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Which landmark marks the start of the lantern parade?"
+    },
+    "correct_answer": "clock tower",
+    "accepted_answers": [
+      "clock tower"
+    ],
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 15.0,
+      "quote": "Gather beneath the clock tower at dusk before the march begins."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Organiser",
+        "text": "Our winter festival ends with fireworks down by the pier."
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 15.0,
+        "speaker": "Organiser",
+        "text": "Gather beneath the clock tower at dusk before the march begins."
+      },
+      {
+        "start_s": 15.0,
+        "end_s": 21.0,
+        "speaker": "Organiser",
+        "text": "Stewards in yellow vests will guide families down Market Street."
+      }
+    ],
+    "note": "Short answer separating starting landmark from ending pier.",
+    "fake_solver": {
+      "answer": "clock tower",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-15",
+    "section_no": 2,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Photography is forbidden everywhere"
+      },
+      {
+        "key": "B",
+        "text": "Flash lighting must be switched off"
+      },
+      {
+        "key": "C",
+        "text": "Tripods require a small fee"
+      }
+    ],
+    "prompt": {
+      "stem": "What is the museum's rule regarding cameras in the textile wing?"
+    },
+    "correct_answer": "B",
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 16.0,
+      "quote": "You are welcome to take photos provided your flash stays disabled."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 9.0,
+        "speaker": "Curator",
+        "text": "These dyed silks fade rapidly under intense light bursts."
+      },
+      {
+        "start_s": 9.0,
+        "end_s": 16.0,
+        "speaker": "Curator",
+        "text": "You are welcome to take photos provided your flash stays disabled."
+      },
+      {
+        "start_s": 16.0,
+        "end_s": 22.0,
+        "speaker": "Curator",
+        "text": "Please leave large bags in the cloakroom before entering."
+      }
+    ],
+    "note": "Clean paraphrase of flash lighting rule.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-16",
+    "section_no": 2,
+    "question_type": "table_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Theme of the Saturday evening film screening"
+    },
+    "correct_answer": "aviation",
+    "accepted_answers": [
+      "aviation"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 17.0,
+      "quote": "Saturday night features three short documentaries on early aviation."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Announcer",
+        "text": "Friday's outdoor cinema focuses on deep-sea exploration."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 17.0,
+        "speaker": "Announcer",
+        "text": "Saturday night features three short documentaries on early aviation."
+      },
+      {
+        "start_s": 17.0,
+        "end_s": 24.0,
+        "speaker": "Announcer",
+        "text": "Sunday concludes with animated comedies for younger viewers."
+      }
+    ],
+    "note": "Table completion separating Saturday from Friday/Sunday.",
+    "fake_solver": {
+      "answer": "aviation",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-17",
+    "section_no": 3,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "The sample size was too small"
+      },
+      {
+        "key": "B",
+        "text": "The questionnaire wording was confusing"
+      },
+      {
+        "key": "C",
+        "text": "The interviews took place too late"
+      }
+    ],
+    "prompt": {
+      "stem": "What weakness do both students see in their pilot survey?"
+    },
+    "correct_answer": "B",
+    "evidence": {
+      "start_s": 14.0,
+      "end_s": 22.0,
+      "quote": "True, half the respondents misread question four because it was phrased badly."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 7.0,
+        "speaker": "Maya",
+        "text": "Forty replies is actually decent for a pilot study, isn't it?"
+      },
+      {
+        "start_s": 7.0,
+        "end_s": 14.0,
+        "speaker": "Dev",
+        "text": "Yes, the numbers are fine, though our phrasing tripped people up."
+      },
+      {
+        "start_s": 14.0,
+        "end_s": 22.0,
+        "speaker": "Maya",
+        "text": "True, half the respondents misread question four because it was phrased badly."
+      }
+    ],
+    "note": "Section 3 consensus MCQ with sample size distractor ruled out.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.95,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-18",
+    "section_no": 3,
+    "question_type": "matching",
+    "instructions": "Choose the correct letter, A, B or C, for each report section.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Needs fresher citations"
+      },
+      {
+        "key": "B",
+        "text": "Should be shortened"
+      },
+      {
+        "key": "C",
+        "text": "Requires clearer charts"
+      }
+    ],
+    "prompt": {
+      "item": "Literature review"
+    },
+    "correct_answer": "A",
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "For the literature review, most of your sources predate 2012, so add recent studies."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Tutor",
+        "text": "Your methodology reads well, though you could trim two paragraphs."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Tutor",
+        "text": "For the literature review, most of your sources predate 2012, so add recent studies."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 25.0,
+        "speaker": "Student",
+        "text": "Right, I will pull three papers from last year's journal."
+      }
+    ],
+    "note": "Section 3 tutor feedback matching.",
+    "fake_solver": {
+      "answer": "A",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-19",
+    "section_no": 3,
+    "question_type": "sentence_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "The pair decide to record soil ____ at noon each day."
+    },
+    "correct_answer": "moisture",
+    "accepted_answers": [
+      "moisture"
+    ],
+    "evidence": {
+      "start_s": 12.0,
+      "end_s": 19.0,
+      "quote": "Let's skip acidity for now and log soil moisture every midday."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Liam",
+        "text": "Should we measure pH and temperature on every plot?"
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 12.0,
+        "speaker": "Nadia",
+        "text": "We only have one probe, so we have to narrow our focus."
+      },
+      {
+        "start_s": 12.0,
+        "end_s": 19.0,
+        "speaker": "Liam",
+        "text": "Let's skip acidity for now and log soil moisture every midday."
+      }
+    ],
+    "note": "Section 3 fieldwork decision with distractor skipped.",
+    "fake_solver": {
+      "answer": "moisture",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-20",
+    "section_no": 3,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "She found the case studies repetitive"
+      },
+      {
+        "key": "B",
+        "text": "She was surprised by the historical detail"
+      },
+      {
+        "key": "C",
+        "text": "She disagreed with the author's conclusion"
+      }
+    ],
+    "prompt": {
+      "stem": "What was Priya's reaction to Professor Chen's textbook?"
+    },
+    "correct_answer": "B",
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 15.0,
+      "quote": "I hadn't expected such vivid archive accounts of nineteenth-century mills."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Sam",
+        "text": "Did you manage to finish the Chen chapters before seminar?"
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 15.0,
+        "speaker": "Priya",
+        "text": "I hadn't expected such vivid archive accounts of nineteenth-century mills."
+      },
+      {
+        "start_s": 15.0,
+        "end_s": 21.0,
+        "speaker": "Priya",
+        "text": "Her closing argument makes complete sense once you read them."
+      }
+    ],
+    "note": "Section 3 attitude MCQ with conclusion distractor negated.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.94,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-21",
+    "section_no": 3,
+    "question_type": "summary_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Prototype blades are printed using recycled ____."
+    },
+    "correct_answer": "nylon",
+    "accepted_answers": [
+      "nylon"
+    ],
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 18.0,
+      "quote": "Aluminium bent under load, so we print the blades in recycled nylon."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 11.0,
+        "speaker": "Tutor",
+        "text": "How are you fabricating the miniature turbine blades?"
+      },
+      {
+        "start_s": 11.0,
+        "end_s": 18.0,
+        "speaker": "Student",
+        "text": "Aluminium bent under load, so we print the blades in recycled nylon."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 24.0,
+        "speaker": "Tutor",
+        "text": "Smart choice, that keeps the weight down too."
+      }
+    ],
+    "note": "Summary completion contrasting aluminium distractor vs nylon.",
+    "fake_solver": {
+      "answer": "nylon",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-22",
+    "section_no": 3,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Submit a rough slide deck by Friday"
+      },
+      {
+        "key": "B",
+        "text": "Rehearse timing with a stopwatch"
+      },
+      {
+        "key": "C",
+        "text": "Invite a guest reviewer to the lab"
+      }
+    ],
+    "prompt": {
+      "stem": "What does the tutor advise the group to do before next week's viva?"
+    },
+    "correct_answer": "B",
+    "evidence": {
+      "start_s": 12.0,
+      "end_s": 19.0,
+      "quote": "Your slides are ready; focus on pacing your talk against a timer."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 12.0,
+        "speaker": "Student",
+        "text": "Should we email you another draft of our presentation tonight?"
+      },
+      {
+        "start_s": 12.0,
+        "end_s": 19.0,
+        "speaker": "Tutor",
+        "text": "Your slides are ready; focus on pacing your talk against a timer."
+      },
+      {
+        "start_s": 19.0,
+        "end_s": 25.0,
+        "speaker": "Tutor",
+        "text": "Panels cut speakers off strictly at twelve minutes."
+      }
+    ],
+    "note": "Section 3 tutor advice paraphrasing stopwatch.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-23",
+    "section_no": 3,
+    "question_type": "matching",
+    "instructions": "Choose the correct letter, A, B or C, for who handles each task.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Hannah only"
+      },
+      {
+        "key": "B",
+        "text": "Omar only"
+      },
+      {
+        "key": "C",
+        "text": "Both students together"
+      }
+    ],
+    "prompt": {
+      "item": "Editing the audio interviews"
+    },
+    "correct_answer": "A",
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 17.0,
+      "quote": "I already know the sound software, so leave the interview edits to me."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Omar",
+        "text": "We should split the post-production work evenly."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 11.0,
+        "speaker": "Hannah",
+        "text": "Agreed. You can format the bibliography while I tackle sound."
+      },
+      {
+        "start_s": 11.0,
+        "end_s": 17.0,
+        "speaker": "Hannah",
+        "text": "I already know the sound software, so leave the interview edits to me."
+      }
+    ],
+    "note": "Section 3 speaker assignment matching.",
+    "fake_solver": {
+      "answer": "A",
+      "confidence": 0.95,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-24",
+    "section_no": 4,
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Primary mineral strengthening parrotfish teeth"
+    },
+    "correct_answer": "fluorapatite",
+    "accepted_answers": [
+      "fluorapatite"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Their enamel owes its extreme hardness to woven crystals of fluorapatite."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Lecturer",
+        "text": "Today we examine how reef fish bite through solid coral limestone."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Lecturer",
+        "text": "Their enamel owes its extreme hardness to woven crystals of fluorapatite."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 26.0,
+        "speaker": "Lecturer",
+        "text": "Materials scientists study this microstructure to design tougher drills."
+      }
+    ],
+    "note": "Section 4 academic lecture noun completion.",
+    "fake_solver": {
+      "answer": "fluorapatite",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-25",
+    "section_no": 4,
+    "question_type": "summary_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Ancient desert builders used underground channels to reduce ____."
+    },
+    "correct_answer": "evaporation",
+    "accepted_answers": [
+      "evaporation"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Routing water below the sand cut losses from evaporation dramatically."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Lecturer",
+        "text": "Open canals in arid valleys lose huge volumes under midday heat."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Lecturer",
+        "text": "Routing water below the sand cut losses from evaporation dramatically."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 25.0,
+        "speaker": "Lecturer",
+        "text": "Gravity alone carried the supply across twenty kilometres."
+      }
+    ],
+    "note": "Section 4 hydrology summary completion.",
+    "fake_solver": {
+      "answer": "evaporation",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-26",
+    "section_no": 4,
+    "question_type": "flow_chart_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Stage 2: Harvested kelp is rinsed to remove excess ____."
+    },
+    "correct_answer": "salt",
+    "accepted_answers": [
+      "salt"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 17.0,
+      "quote": "Next, fresh water sprays wash off excess salt before milling begins."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Lecturer",
+        "text": "In biofuel processing, seaweed fronds are first trimmed on deck."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 17.0,
+        "speaker": "Lecturer",
+        "text": "Next, fresh water sprays wash off excess salt before milling begins."
+      },
+      {
+        "start_s": 17.0,
+        "end_s": 24.0,
+        "speaker": "Lecturer",
+        "text": "Warm air tunnels then dry the strips within four hours."
+      }
+    ],
+    "note": "Section 4 flow chart stage completion.",
+    "fake_solver": {
+      "answer": "salt",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-27",
+    "section_no": 4,
+    "question_type": "short_answer",
+    "instructions": "Write NO MORE THAN TWO WORDS for each answer.",
+    "word_limit": {
+      "max_words": 2,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Which insects pollinate the nocturnal cactus discussed?"
+    },
+    "correct_answer": "hawk moths",
+    "accepted_answers": [
+      "hawk moths"
+    ],
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 18.0,
+      "quote": "Its pale petals open after sunset to attract hovering hawk moths."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 11.0,
+        "speaker": "Lecturer",
+        "text": "Daytime bees rarely visit this desert bloom because it closes at dawn."
+      },
+      {
+        "start_s": 11.0,
+        "end_s": 18.0,
+        "speaker": "Lecturer",
+        "text": "Its pale petals open after sunset to attract hovering hawk moths."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 25.0,
+        "speaker": "Lecturer",
+        "text": "Their long tongues reach nectar deep inside the narrow tube."
+      }
+    ],
+    "note": "Section 4 short answer contrasting bees vs hawk moths.",
+    "fake_solver": {
+      "answer": "hawk moths",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-28",
+    "section_no": 4,
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Acoustic panels made from compressed ____ fibre"
+    },
+    "correct_answer": "hemp",
+    "accepted_answers": [
+      "hemp"
+    ],
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 16.0,
+      "quote": "Acoustic engineers now press stalks of hemp into sound-absorbing tiles."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 9.0,
+        "speaker": "Lecturer",
+        "text": "Synthetic foam boards are difficult to recycle once offices refurbish."
+      },
+      {
+        "start_s": 9.0,
+        "end_s": 16.0,
+        "speaker": "Lecturer",
+        "text": "Acoustic engineers now press stalks of hemp into sound-absorbing tiles."
+      },
+      {
+        "start_s": 16.0,
+        "end_s": 23.0,
+        "speaker": "Lecturer",
+        "text": "Field tests show comparable damping across human speech frequencies."
+      }
+    ],
+    "note": "Section 4 architecture material completion.",
+    "fake_solver": {
+      "answer": "hemp",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-29",
+    "section_no": 4,
+    "question_type": "sentence_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Arctic foxes rely heavily on ____ to detect prey beneath snow."
+    },
+    "correct_answer": "hearing",
+    "accepted_answers": [
+      "hearing"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 17.0,
+      "quote": "Because snow hides movement, the fox pinpoints voles using acute hearing."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Lecturer",
+        "text": "Winter hunting on the tundra offers very few visual cues."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 17.0,
+        "speaker": "Lecturer",
+        "text": "Because snow hides movement, the fox pinpoints voles using acute hearing."
+      },
+      {
+        "start_s": 17.0,
+        "end_s": 24.0,
+        "speaker": "Lecturer",
+        "text": "It then leaps steeply downward to break through the crust."
+      }
+    ],
+    "note": "Section 4 biology sentence completion.",
+    "fake_solver": {
+      "answer": "hearing",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-GOOD-30",
+    "section_no": 4,
+    "question_type": "summary_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Early cartographers measured longitude accurately only after reliable marine ____ appeared."
+    },
+    "correct_answer": "clocks",
+    "accepted_answers": [
+      "clocks"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Solving longitude at sea waited until craftsmen built temperature-proof clocks."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Lecturer",
+        "text": "Sailors could read latitude from the stars centuries before longitude."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Lecturer",
+        "text": "Solving longitude at sea waited until craftsmen built temperature-proof clocks."
+      },
+      {
+        "start_s": 18.0,
+        "end_s": 25.0,
+        "speaker": "Lecturer",
+        "text": "Even a drift of four seconds a day caused major plotting errors."
+      }
+    ],
+    "note": "Section 4 history of navigation summary completion.",
+    "fake_solver": {
+      "answer": "clocks",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true,
+    "label": "good",
+    "defect_type": null
+  },
+  {
+    "id": "VAL-WKEY-01",
+    "section_no": 1,
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Destination city for rail pass"
+    },
+    "correct_answer": "Bristol",
+    "accepted_answers": [
+      "Bristol"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 17.0,
+      "quote": "Wait, I meant Bath, not Bristol — our meeting moved yesterday."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Caller",
+        "text": "I'd like a return rail pass to Bristol for Monday."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 17.0,
+        "speaker": "Caller",
+        "text": "Wait, I meant Bath, not Bristol — our meeting moved yesterday."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "wrong_key",
+    "note": "Key captured the rejected distractor (Bristol) instead of Bath.",
+    "fake_solver": {
+      "answer": "Bath",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-WKEY-02",
+    "section_no": 1,
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD AND/OR A NUMBER for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": true
+    },
+    "prompt": {
+      "label": "Security deposit (pounds)"
+    },
+    "correct_answer": "150",
+    "accepted_answers": [
+      "150"
+    ],
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 18.0,
+      "quote": "Returning members pay only 75 pounds rather than 150."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 11.0,
+        "speaker": "Caller",
+        "text": "I hired a kayak here last summer, so I am already on file."
+      },
+      {
+        "start_s": 11.0,
+        "end_s": 18.0,
+        "speaker": "Clerk",
+        "text": "Returning members pay only 75 pounds rather than 150."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "wrong_key",
+    "note": "Key stored new-member deposit (150) instead of returning member (75).",
+    "fake_solver": {
+      "answer": "75",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-WKEY-03",
+    "section_no": 2,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "The main lecture hall"
+      },
+      {
+        "key": "B",
+        "text": "The rooftop conservatory"
+      },
+      {
+        "key": "C",
+        "text": "The basement gallery"
+      }
+    ],
+    "prompt": {
+      "stem": "Where will the keynote speech now be held?"
+    },
+    "correct_answer": "A",
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 16.0,
+      "quote": "Because the lecture hall projector failed, we moved to the rooftop conservatory."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 9.0,
+        "speaker": "Host",
+        "text": "A quick room update before our opening keynote begins."
+      },
+      {
+        "start_s": 9.0,
+        "end_s": 16.0,
+        "speaker": "Host",
+        "text": "Because the lecture hall projector failed, we moved to the rooftop conservatory."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "wrong_key",
+    "note": "Key points to original room A instead of relocated room B.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-WKEY-04",
+    "section_no": 2,
+    "question_type": "matching",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Free for all visitors"
+      },
+      {
+        "key": "B",
+        "text": "Discounted for local residents"
+      },
+      {
+        "key": "C",
+        "text": "Closed on Mondays"
+      }
+    ],
+    "prompt": {
+      "item": "Botanical sculpture trail"
+    },
+    "correct_answer": "C",
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 15.0,
+      "quote": "Entry to the sculpture trail costs nothing for anyone."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Guide",
+        "text": "The orchid house closes on Mondays for misting."
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 15.0,
+        "speaker": "Guide",
+        "text": "Entry to the sculpture trail costs nothing for anyone."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "wrong_key",
+    "note": "Key mapped orchid house rule (C) onto sculpture trail (A).",
+    "fake_solver": {
+      "answer": "A",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-WKEY-05",
+    "section_no": 3,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Add more historical maps"
+      },
+      {
+        "key": "B",
+        "text": "Simplify the statistical tables"
+      },
+      {
+        "key": "C",
+        "text": "Include an interview transcript"
+      }
+    ],
+    "prompt": {
+      "stem": "What change do the students agree to make first?"
+    },
+    "correct_answer": "A",
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 17.0,
+      "quote": "Let's leave the maps alone and strip down those dense tables first."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Leo",
+        "text": "The examiner might think our tables are overcrowded."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 17.0,
+        "speaker": "Sara",
+        "text": "Let's leave the maps alone and strip down those dense tables first."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "wrong_key",
+    "note": "Key picked explicitly rejected option A instead of B.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.95,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-WKEY-06",
+    "section_no": 3,
+    "question_type": "sentence_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "The experiment failed because the ____ seal leaked overnight."
+    },
+    "correct_answer": "copper",
+    "accepted_answers": [
+      "copper"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 17.0,
+      "quote": "The copper pipe held fine; it was the rubber seal that split."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Tutor",
+        "text": "Did you trace the pressure drop in the chamber?"
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 17.0,
+        "speaker": "Student",
+        "text": "The copper pipe held fine; it was the rubber seal that split."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "wrong_key",
+    "note": "Key named intact copper pipe instead of leaking rubber seal.",
+    "fake_solver": {
+      "answer": "rubber",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-WKEY-07",
+    "section_no": 4,
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Primary fuel used in the 1840s kiln"
+    },
+    "correct_answer": "coal",
+    "accepted_answers": [
+      "coal"
+    ],
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 17.0,
+      "quote": "Coal arrived a decade later; during the 1840s operators burned peat."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 9.0,
+        "speaker": "Lecturer",
+        "text": "Brickmakers in this valley relied on local resources."
+      },
+      {
+        "start_s": 9.0,
+        "end_s": 17.0,
+        "speaker": "Lecturer",
+        "text": "Coal arrived a decade later; during the 1840s operators burned peat."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "wrong_key",
+    "note": "Key captured later-era fuel (coal) instead of 1840s fuel (peat).",
+    "fake_solver": {
+      "answer": "peat",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-WKEY-08",
+    "section_no": 4,
+    "question_type": "short_answer",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Which tree species recovered fastest after the 2003 wildfire?"
+    },
+    "correct_answer": "cedar",
+    "accepted_answers": [
+      "cedar"
+    ],
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 16.0,
+      "quote": "While cedar struggled for years, aspen shoots covered the slope within months."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 9.0,
+        "speaker": "Lecturer",
+        "text": "Post-fire surveys tracked three native conifers and broadleaves."
+      },
+      {
+        "start_s": 9.0,
+        "end_s": 16.0,
+        "speaker": "Lecturer",
+        "text": "While cedar struggled for years, aspen shoots covered the slope within months."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "wrong_key",
+    "note": "Key chose slow-recovering cedar instead of fastest-recovering aspen.",
+    "fake_solver": {
+      "answer": "aspen",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-AMBG-01",
+    "section_no": 1,
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Day of appointment"
+    },
+    "correct_answer": "Monday",
+    "accepted_answers": [
+      "Monday"
+    ],
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 15.0,
+      "quote": "Either Monday or Wednesday morning works equally well for me."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Clerk",
+        "text": "When would you prefer the plumber to call?"
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 15.0,
+        "speaker": "Caller",
+        "text": "Either Monday or Wednesday morning works equally well for me."
+      },
+      {
+        "start_s": 15.0,
+        "end_s": 21.0,
+        "speaker": "Clerk",
+        "text": "Great, our office will text you whichever slot opens up."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "ambiguous",
+    "note": "Transcript never settles between Monday and Wednesday.",
+    "fake_solver": {
+      "answer": "Monday",
+      "confidence": 0.45,
+      "ambiguous": true,
+      "ambiguity_reason": "Both Monday and Wednesday are left open with no final choice."
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-AMBG-02",
+    "section_no": 1,
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Contact person"
+    },
+    "correct_answer": "Claire",
+    "accepted_answers": [
+      "Claire"
+    ],
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 15.0,
+      "quote": "You can ask for Claire or David at the front counter."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Caller",
+        "text": "Who should I speak to when I drop off the forms?"
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 15.0,
+        "speaker": "Staff",
+        "text": "You can ask for Claire or David at the front counter."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "ambiguous",
+    "note": "Two equally valid names are offered with no preference.",
+    "fake_solver": {
+      "answer": "Claire",
+      "confidence": 0.5,
+      "ambiguous": true,
+      "ambiguity_reason": "Both Claire and David are equally valid contact people."
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-AMBG-03",
+    "section_no": 2,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "It offers shaded picnic tables"
+      },
+      {
+        "key": "B",
+        "text": "It has a level paved path"
+      },
+      {
+        "key": "C",
+        "text": "It stays open after sunset"
+      }
+    ],
+    "prompt": {
+      "stem": "Why is the riverside loop popular with families?"
+    },
+    "correct_answer": "A",
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 16.0,
+      "quote": "Families love its shaded picnic benches and its flat paved track."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Ranger",
+        "text": "Our park closes at dusk, so plan to finish before dark."
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 16.0,
+        "speaker": "Ranger",
+        "text": "Families love its shaded picnic benches and its flat paved track."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "ambiguous",
+    "note": "Both options A and B are stated as reasons families like the loop.",
+    "fake_solver": {
+      "answer": "A",
+      "confidence": 0.5,
+      "ambiguous": true,
+      "ambiguity_reason": "Both option A (shaded picnic tables) and option B (paved path) are supported."
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-AMBG-04",
+    "section_no": 2,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Repairing the heating pipes"
+      },
+      {
+        "key": "B",
+        "text": "Installing brighter lamps"
+      },
+      {
+        "key": "C",
+        "text": "Repainting the reading room"
+      }
+    ],
+    "prompt": {
+      "stem": "What upgrade is planned for the community hall this winter?"
+    },
+    "correct_answer": "B",
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 16.0,
+      "quote": "This winter we will fit brighter LED lamps and also repaint the reading room."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Chair",
+        "text": "Heating work finished last October under budget."
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 16.0,
+        "speaker": "Chair",
+        "text": "This winter we will fit brighter LED lamps and also repaint the reading room."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "ambiguous",
+    "note": "Options B and C are both scheduled for this winter.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.48,
+      "ambiguous": true,
+      "ambiguity_reason": "Both B and C are planned for this winter."
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-AMBG-05",
+    "section_no": 3,
+    "question_type": "sentence_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "The students plan to interview a local ____ next week."
+    },
+    "correct_answer": "baker",
+    "accepted_answers": [
+      "baker"
+    ],
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 16.0,
+      "quote": "We will meet either the town baker or the florist depending on who replies."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 9.0,
+        "speaker": "Student A",
+        "text": "Have we confirmed our small-business interview yet?"
+      },
+      {
+        "start_s": 9.0,
+        "end_s": 16.0,
+        "speaker": "Student B",
+        "text": "We will meet either the town baker or the florist depending on who replies."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "ambiguous",
+    "note": "Baker vs florist is unresolved in the dialogue.",
+    "fake_solver": {
+      "answer": "baker",
+      "confidence": 0.45,
+      "ambiguous": true,
+      "ambiguity_reason": "Interviewee is undecided between baker and florist."
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-AMBG-06",
+    "section_no": 3,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Shorten the introduction"
+      },
+      {
+        "key": "B",
+        "text": "Rewrite the abstract"
+      },
+      {
+        "key": "C",
+        "text": "Drop the appendix"
+      }
+    ],
+    "prompt": {
+      "stem": "What does the tutor suggest?"
+    },
+    "correct_answer": "A",
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 16.0,
+      "quote": "You could shorten the introduction, or rewrite the abstract instead — your call."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Student",
+        "text": "How can we stay under the word limit?"
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 16.0,
+        "speaker": "Tutor",
+        "text": "You could shorten the introduction, or rewrite the abstract instead — your call."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "ambiguous",
+    "note": "Tutor explicitly leaves A and B equally open.",
+    "fake_solver": {
+      "answer": "A",
+      "confidence": 0.5,
+      "ambiguous": true,
+      "ambiguity_reason": "Tutor presents A and B as equal alternatives."
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-AMBG-07",
+    "section_no": 4,
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Factor influencing tidal height"
+    },
+    "correct_answer": "wind",
+    "accepted_answers": [
+      "wind"
+    ],
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 16.0,
+      "quote": "Coastal wind, atmospheric pressure, and seabed shape all alter tidal height."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Lecturer",
+        "text": "Astronomical pull is only the starting point for predicting surges."
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 16.0,
+        "speaker": "Lecturer",
+        "text": "Coastal wind, atmospheric pressure, and seabed shape all alter tidal height."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "ambiguous",
+    "note": "Prompt asks for one unspecified factor while transcript lists three equally.",
+    "fake_solver": {
+      "answer": "wind",
+      "confidence": 0.35,
+      "ambiguous": true,
+      "ambiguity_reason": "Three single-word factors (wind, pressure, shape) fit equally well."
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-AMBG-08",
+    "section_no": 4,
+    "question_type": "short_answer",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Name one crop grown in the terraced valleys."
+    },
+    "correct_answer": "barley",
+    "accepted_answers": [
+      "barley"
+    ],
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 15.0,
+      "quote": "Farmers cultivated barley, quinoa, and potatoes across those terraced valleys."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Lecturer",
+        "text": "High-altitude plots supported remarkably varied agriculture."
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 15.0,
+        "speaker": "Lecturer",
+        "text": "Farmers cultivated barley, quinoa, and potatoes across those terraced valleys."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "ambiguous",
+    "note": "Three crops satisfy the prompt while key accepts only barley.",
+    "fake_solver": {
+      "answer": "barley",
+      "confidence": 0.4,
+      "ambiguous": true,
+      "ambiguity_reason": "Barley, quinoa, and potatoes all equally answer the question."
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-LEAK-01",
+    "section_no": 1,
+    "question_type": "sentence_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Every visitor entering the lakeside campsite after nine must show a ____."
+    },
+    "correct_answer": "permit",
+    "accepted_answers": [
+      "permit"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 14.0,
+      "quote": "Every visitor entering the lakeside campsite after nine must show a permit."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Clerk",
+        "text": "Welcome to Pine Lake Campsite bookings."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 14.0,
+        "speaker": "Clerk",
+        "text": "Every visitor entering the lakeside campsite after nine must show a permit."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "leaked_wording",
+    "note": "Prompt copies 10 consecutive words verbatim from the transcript (R-GEN-03).",
+    "fake_solver": {
+      "answer": "permit",
+      "confidence": 0.99,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-LEAK-02",
+    "section_no": 1,
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Refundable deposit required for hiring a wooden rowing boat on Sunday:"
+    },
+    "correct_answer": "twenty",
+    "accepted_answers": [
+      "twenty",
+      "20"
+    ],
+    "evidence": {
+      "start_s": 7.0,
+      "end_s": 15.0,
+      "quote": "The refundable deposit required for hiring a wooden rowing boat on Sunday is twenty pounds."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 7.0,
+        "speaker": "Caller",
+        "text": "How much do I leave at the boathouse desk?"
+      },
+      {
+        "start_s": 7.0,
+        "end_s": 15.0,
+        "speaker": "Clerk",
+        "text": "The refundable deposit required for hiring a wooden rowing boat on Sunday is twenty pounds."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "leaked_wording",
+    "note": "Form label copies 11 consecutive transcript words verbatim.",
+    "fake_solver": {
+      "answer": "twenty",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-LEAK-03",
+    "section_no": 2,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Free guided walks along the northern ridge"
+      },
+      {
+        "key": "B",
+        "text": "The newly restored railway signal box overlooking the harbour"
+      },
+      {
+        "key": "C",
+        "text": "Weekend markets beside the stone bridge"
+      }
+    ],
+    "prompt": {
+      "stem": "What is opening to the public this Friday?"
+    },
+    "correct_answer": "B",
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 15.0,
+      "quote": "This Friday we open the newly restored railway signal box overlooking the harbour."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Guide",
+        "text": "We have exciting news for local heritage enthusiasts."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 15.0,
+        "speaker": "Guide",
+        "text": "This Friday we open the newly restored railway signal box overlooking the harbour."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "leaked_wording",
+    "note": "Option B copies 9 consecutive words verbatim from the transcript.",
+    "fake_solver": {
+      "answer": "B",
+      "confidence": 0.99,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-LEAK-04",
+    "section_no": 2,
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Volunteers helping to plant native hedgerows along the southern boundary receive free ____."
+    },
+    "correct_answer": "lunch",
+    "accepted_answers": [
+      "lunch"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 14.0,
+      "quote": "Volunteers helping to plant native hedgerows along the southern boundary receive free lunch."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Ranger",
+        "text": "Thank you all for signing up for our conservation morning."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 14.0,
+        "speaker": "Ranger",
+        "text": "Volunteers helping to plant native hedgerows along the southern boundary receive free lunch."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "leaked_wording",
+    "note": "Note item copies 12 consecutive words verbatim from the transcript.",
+    "fake_solver": {
+      "answer": "lunch",
+      "confidence": 0.99,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-LEAK-05",
+    "section_no": 3,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "Replace the broken sensor"
+      },
+      {
+        "key": "B",
+        "text": "Extend the observation period"
+      },
+      {
+        "key": "C",
+        "text": "Narrow the geographic scope"
+      }
+    ],
+    "prompt": {
+      "stem": "Why did the supervisor advise the students to narrow their geographic scope before collecting field data?"
+    },
+    "correct_answer": "C",
+    "evidence": {
+      "start_s": 7.0,
+      "end_s": 16.0,
+      "quote": "The supervisor advised the students to narrow their geographic scope before collecting field data."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 7.0,
+        "speaker": "Mia",
+        "text": "Our original proposal covered four separate river basins."
+      },
+      {
+        "start_s": 7.0,
+        "end_s": 16.0,
+        "speaker": "Ben",
+        "text": "The supervisor advised the students to narrow their geographic scope before collecting field data."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "leaked_wording",
+    "note": "MCQ stem copies 10 consecutive words verbatim from the transcript.",
+    "fake_solver": {
+      "answer": "C",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-LEAK-06",
+    "section_no": 4,
+    "question_type": "summary_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Deep ocean currents carry cold nutrient rich water toward the surface near ____."
+    },
+    "correct_answer": "coastlines",
+    "accepted_answers": [
+      "coastlines"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 15.0,
+      "quote": "Deep ocean currents carry cold nutrient rich water toward the surface near coastlines."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Lecturer",
+        "text": "Upwelling zones support some of the richest fisheries on Earth."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 15.0,
+        "speaker": "Lecturer",
+        "text": "Deep ocean currents carry cold nutrient rich water toward the surface near coastlines."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "leaked_wording",
+    "note": "Summary prompt copies 12 consecutive transcript words verbatim.",
+    "fake_solver": {
+      "answer": "coastlines",
+      "confidence": 0.99,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-LEAK-07",
+    "section_no": 4,
+    "question_type": "short_answer",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "What metal helped medieval bell founders produce a resonant tone across wide valleys?"
+    },
+    "correct_answer": "tin",
+    "accepted_answers": [
+      "tin"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 15.0,
+      "quote": "Adding tin helped medieval bell founders produce a resonant tone across wide valleys."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Lecturer",
+        "text": "Bronze alloys varied dramatically between statues and church bells."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 15.0,
+        "speaker": "Lecturer",
+        "text": "Adding tin helped medieval bell founders produce a resonant tone across wide valleys."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "leaked_wording",
+    "note": "Short-answer question copies 11 consecutive transcript words verbatim.",
+    "fake_solver": {
+      "answer": "tin",
+      "confidence": 0.99,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-EVID-01",
+    "section_no": 1,
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Check-in month"
+    },
+    "correct_answer": "October",
+    "accepted_answers": [
+      "October"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 12.0,
+      "quote": "We have confirmed your autumn suite reservation for early October."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Clerk",
+        "text": "Hello, Harbourview Inn, how can I assist?"
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 13.0,
+        "speaker": "Caller",
+        "text": "I'm booking a single room starting on the fourth of October."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "missing_evidence",
+    "note": "Evidence quote is fabricated and does not appear in the transcript.",
+    "fake_solver": {
+      "answer": "October",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-EVID-02",
+    "section_no": 1,
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Instrument rented for beginner lessons"
+    },
+    "correct_answer": "violin",
+    "accepted_answers": [
+      "violin"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 12.0,
+      "quote": "Your daughter will borrow a half-size classical violin from our music locker."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Teacher",
+        "text": "Which instrument would you like to hire for the term?"
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 12.0,
+        "speaker": "Parent",
+        "text": "A violin, please — she already tried piano last year."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "missing_evidence",
+    "note": "Hallucinated evidence quote not present in transcript.",
+    "fake_solver": {
+      "answer": "violin",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-EVID-03",
+    "section_no": 2,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "options": [
+      {
+        "key": "A",
+        "text": "By shuttle bus from the station"
+      },
+      {
+        "key": "B",
+        "text": "By ferry across the bay"
+      },
+      {
+        "key": "C",
+        "text": "On foot along the coastal path"
+      }
+    ],
+    "prompt": {
+      "stem": "How does the guide recommend reaching the lighthouse?"
+    },
+    "correct_answer": "A",
+    "evidence": {
+      "start_s": 5.0,
+      "end_s": 12.0,
+      "quote": "Tourists should board the electric coach outside the harbour pier."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Guide",
+        "text": "Parking near the headland fills up before nine."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 13.0,
+        "speaker": "Guide",
+        "text": "Take the free shuttle bus departing every twenty minutes from the station."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "missing_evidence",
+    "note": "Evidence quote paraphrases/invents wording absent from transcript.",
+    "fake_solver": {
+      "answer": "A",
+      "confidence": 0.96,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-EVID-04",
+    "section_no": 2,
+    "question_type": "table_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Location of first-aid station"
+    },
+    "correct_answer": "pavilion",
+    "accepted_answers": [
+      "pavilion"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 12.0,
+      "quote": "Paramedics are stationed permanently inside the northern medical tent."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Host",
+        "text": "Before the race starts, note our safety points."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 12.0,
+        "speaker": "Host",
+        "text": "First-aid staff are waiting inside the cricket pavilion."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "missing_evidence",
+    "note": "Evidence quote contradicts and does not exist in transcript.",
+    "fake_solver": {
+      "answer": "pavilion",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-EVID-05",
+    "section_no": 3,
+    "question_type": "sentence_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "The dissertation focuses on urban ____ corridors."
+    },
+    "correct_answer": "wildlife",
+    "accepted_answers": [
+      "wildlife"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 12.0,
+      "quote": "My thesis investigates green transit highways across metropolitan suburbs."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Tutor",
+        "text": "Remind me of your narrowed dissertation topic."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 12.0,
+        "speaker": "Student",
+        "text": "I'm mapping urban wildlife corridors along disused railway lines."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "missing_evidence",
+    "note": "Fabricated evidence quote fails fuzzy transcript verification.",
+    "fake_solver": {
+      "answer": "wildlife",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-EVID-06",
+    "section_no": 4,
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Pigment derived from crushed beetles"
+    },
+    "correct_answer": "carmine",
+    "accepted_answers": [
+      "carmine"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 13.0,
+      "quote": "Renaissance dyers imported scarlet powder extracted from tropical bark."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Lecturer",
+        "text": "Natural crimson dyes commanded extraordinary prices in Europe."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 13.0,
+        "speaker": "Lecturer",
+        "text": "Artisans produced vivid carmine by drying and grinding scale insects."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "missing_evidence",
+    "note": "Evidence quote missing from Section 4 transcript.",
+    "fake_solver": {
+      "answer": "carmine",
+      "confidence": 0.97,
+      "ambiguous": false
+    },
+    "synthetic": true
+  },
+  {
+    "id": "VAL-EVID-07",
+    "section_no": 4,
+    "question_type": "short_answer",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "prompt": {
+      "label": "Which gas causes the bluish glow in Uranus's atmosphere?"
+    },
+    "correct_answer": "methane",
+    "accepted_answers": [
+      "methane"
+    ],
+    "evidence": {
+      "start_s": 6.0,
+      "end_s": 13.0,
+      "quote": "Crystalline ammonia clouds scatter turquoise sunlight across the outer planets."
+    },
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 6.0,
+        "speaker": "Lecturer",
+        "text": "Ice giants look distinctly paler than Jupiter or Saturn."
+      },
+      {
+        "start_s": 6.0,
+        "end_s": 13.0,
+        "speaker": "Lecturer",
+        "text": "Methane in the upper haze absorbs red light, giving Uranus its blue hue."
+      }
+    ],
+    "label": "bad",
+    "defect_type": "missing_evidence",
+    "note": "Evidence quote completely absent from transcript.",
+    "fake_solver": {
+      "answer": "methane",
+      "confidence": 0.98,
+      "ambiguous": false
+    },
+    "synthetic": true
+  }
+]
