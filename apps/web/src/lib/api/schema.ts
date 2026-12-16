@@ -268,6 +268,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attempts/{id}/sections/{n}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transcript */
+        get: operations["transcript_api_v1_attempts__id__sections__n__transcript_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attempts/{id}/submit": {
         parameters: {
             query?: never;
@@ -1215,6 +1232,27 @@ export interface components {
             section_no: number;
         };
         /**
+         * SectionTranscript
+         * @description The full transcript of one section of a submitted attempt (§4, §7).
+         * @example {
+         *       "section_no": 1,
+         *       "segments": [
+         *         {
+         *           "end_s": 18.5,
+         *           "speaker": "Receptionist",
+         *           "start_s": 12,
+         *           "text": "The hotel is called the Greenfield, that's G-R-E-E-N-F-I-E-L-D."
+         *         }
+         *       ]
+         *     }
+         */
+        SectionTranscript: {
+            /** Section No */
+            section_no: number;
+            /** Segments */
+            segments: components["schemas"]["TranscriptLine"][];
+        };
+        /**
          * SignedAudio
          * @example {
          *       "expires_at": "2026-01-15T09:15:00Z",
@@ -1357,7 +1395,10 @@ export interface components {
             /** Access Token */
             access_token: string;
         };
-        /** TranscriptLine */
+        /**
+         * TranscriptLine
+         * @description One transcript turn (§6 ``Segment`` without word timings).
+         */
         TranscriptLine: {
             /** End S */
             end_s: number;
@@ -1898,7 +1939,10 @@ export interface operations {
     };
     feedback_api_v1_attempts__id__feedback_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Explanation language: en or bn. Defaults to FEEDBACK_DEFAULT_LANG (en). The first request in a language starts its explanations; poll until status is ready. */
+                lang?: ("en" | "bn") | null;
+            };
             header?: never;
             path: {
                 id: string;
@@ -2036,6 +2080,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttemptSection"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    transcript_api_v1_attempts__id__sections__n__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionTranscript"];
                 };
             };
             /** @description Unprocessable Entity */

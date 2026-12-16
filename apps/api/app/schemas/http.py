@@ -284,6 +284,36 @@ class Feedback(BaseModel):
     items: list[FeedbackItem]
 
 
+class TranscriptLine(BaseModel):
+    """One transcript turn (§6 ``Segment`` without word timings)."""
+
+    start_s: float
+    end_s: float
+    speaker: str
+    text: str
+
+
+class SectionTranscript(BaseModel):
+    """The full transcript of one section of a submitted attempt (§4, §7)."""
+
+    model_config = _example(
+        {
+            "section_no": 1,
+            "segments": [
+                {
+                    "start_s": 12.0,
+                    "end_s": 18.5,
+                    "speaker": "Receptionist",
+                    "text": "The hotel is called the Greenfield, that's G-R-E-E-N-F-I-E-L-D.",
+                }
+            ],
+        }
+    )
+
+    section_no: SectionNo
+    segments: list[TranscriptLine]
+
+
 class AttemptSummary(BaseModel):
     id: UUID
     mode: Mode

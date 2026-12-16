@@ -8,6 +8,8 @@ Product decisions (change them here, nowhere else):
   (env, default 120 s, like the computer-delivered test) to check answers. Answers
   are locked after that final deadline.
 - Practice: any section order, unlimited audio, no deadlines.
+- After submit (both modes): answers are locked and the attempt's sections can be replayed
+  without limit for review (feedback page). Those plays are not counted.
 """
 
 import os
@@ -80,8 +82,10 @@ def check_start(attempt: AttemptWindow, number: int) -> None:
 
 
 def can_issue_audio(attempt: AttemptWindow, number: int, now: datetime) -> None:
-    if attempt.submitted:
-        raise ApiError(409, ErrorCode.ATTEMPT_ALREADY_SUBMITTED)
+    if attempt.submitted:  # review replay: answers are locked, so nothing is left to protect
+        if number not in attempt.section_nos:
+            raise ApiError(409, ErrorCode.SECTION_NOT_STARTED)
+        return
     section = attempt.section(number)
     if number not in attempt.section_nos or section.started_at is None:
         raise ApiError(409, ErrorCode.SECTION_NOT_STARTED)
@@ -159,9 +163,11 @@ def issue_audio[T](
 ) -> T:
     """Check, sign, then count the play in the same transaction.
 
-    If signing fails the transaction rolls back and the play is not consumed.
+    If signing fails the transaction rolls back and the play is not consumed. Review plays
+    after submit are not counted.
     """
-    can_issue_audio(load_window(db, attempt), number, now)
+    window = load_window(db, attempt)
+    can_issue_audio(window, number, now)
     db.execute(
         """SELECT a.storage_key FROM sections s JOIN audios a ON a.id = s.audio_id
         WHERE s.test_id = %s AND s.section_no = %s""",
@@ -171,6 +177,8 @@ def issue_audio[T](
     if audio is None:
         raise ApiError(409, ErrorCode.SECTION_NOT_STARTED)
     grant = sign(audio["storage_key"])
+    if window.submitted:
+        return grant
     db.execute(
         """UPDATE attempt_sections SET audio_play_count = audio_play_count + 1,
         last_audio_url_issued_at = %s, updated_at = %s

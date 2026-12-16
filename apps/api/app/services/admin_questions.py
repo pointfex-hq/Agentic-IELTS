@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.deps import Cursor
 from app.errors import ApiError, ErrorCode
+from app.schemas.http import TranscriptLine
 from listening_core.schemas.question_bank import (
     Evidence,
     Option,
@@ -90,13 +91,6 @@ class AdminGroup(BaseModel):
     allow_reuse: bool
     image_key: str | None
     template: str | None
-
-
-class TranscriptLine(BaseModel):
-    start_s: float
-    end_s: float
-    speaker: str
-    text: str
 
 
 class AdminQuestionDetail(BaseModel):
