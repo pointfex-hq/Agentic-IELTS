@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import asdict
 from pathlib import Path
@@ -117,6 +118,22 @@ def _provider_from_env(env: Mapping[str, str] | None = None) -> TTSProvider:
         "No TTS provider is configured: set TTS_PROVIDER and TTS_API_KEY "
         "(or ELEVENLABS_API_KEY or GOOGLE_CLOUD_ACCESS_TOKEN)"
     )
+
+
+def audio_setup_problem(env: Mapping[str, str] | None = None) -> str | None:
+    """Say why ``synthesize_audio`` would fail before making any audio, or return None.
+
+    The CLI checks this before a real run, so a missing TTS key, audio store or ffmpeg is
+    reported before an LLM has been paid to write the script. Nothing is called remotely.
+    """
+    try:
+        _provider_from_env(env)
+        audio_store_from_env(env)
+    except (RuntimeError, ValueError) as exc:
+        return str(exc)
+    if shutil.which("ffmpeg") is None:
+        return "MP3 export needs ffmpeg on PATH"
+    return None
 
 
 def synthesize_audio[StateT: SynthesisState](

@@ -56,12 +56,22 @@ from listening_core.transcripts import load_transcript
 if TYPE_CHECKING:
     from plan_section import plan_section
     from store_transcript import store_transcript
-    from synthesize_audio import AudioTurn, SynthesizedAudio, synthesize_audio
+    from synthesize_audio import (
+        AudioTurn,
+        SynthesizedAudio,
+        audio_setup_problem,
+        synthesize_audio,
+    )
     from transcribe_align import transcribe_align
 else:
     from nodes.plan_section import plan_section
     from nodes.store_transcript import store_transcript
-    from nodes.synthesize_audio import AudioTurn, SynthesizedAudio, synthesize_audio
+    from nodes.synthesize_audio import (
+        AudioTurn,
+        SynthesizedAudio,
+        audio_setup_problem,
+        synthesize_audio,
+    )
     from nodes.transcribe_align import transcribe_align
 
 _synthesis_node = import_module("nodes.synthesize_audio")
@@ -759,3 +769,30 @@ def test_graph_hands_tts_timings_to_the_stored_transcript(
     with sessions() as session:
         assert load_transcript(session, state.audio_id) == state.transcript
         assert session.get(Audio, state.audio_id) is not None
+
+
+def test_audio_setup_problem_names_what_is_missing(monkeypatch: MonkeyPatch) -> None:
+    ready = {"TTS_PROVIDER": "elevenlabs", "TTS_API_KEY": "key-1", "AUDIO_STORE": "local"}
+    monkeypatch.setattr(_synthesis_node.shutil, "which", lambda _name: "/usr/bin/ffmpeg")
+
+    assert audio_setup_problem(ready) is None
+    assert "TTS_PROVIDER and TTS_API_KEY" in (audio_setup_problem({}) or "")
+    assert "AUDIO_STORE" in (audio_setup_problem({**ready, "AUDIO_STORE": "ftp"}) or "")
+    monkeypatch.setattr(_synthesis_node.shutil, "which", lambda _name: None)
+    assert "ffmpeg" in (audio_setup_problem(ready) or "")
+
+
+def test_cli_checks_audio_setup_before_any_real_run(
+    monkeypatch: MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import cli
+
+    def unexpected() -> None:
+        raise AssertionError("no database or LLM work may start")
+
+    monkeypatch.setattr(cli, "audio_setup_problem", lambda: "No TTS provider is configured")
+    monkeypatch.setattr(cli, "database_engine", unexpected)
+
+    for argv in (["section", "--number", "1"], ["resume", str(uuid4())], ["batch", "--tests", "1"]):
+        assert cli.main(argv) == 2
+        assert "No TTS provider is configured" in capsys.readouterr().err
