@@ -8,6 +8,8 @@ a mocked API client.
 from __future__ import annotations
 
 import importlib.util
+import json
+import re
 from contextlib import nullcontext
 from pathlib import Path
 from types import ModuleType
@@ -254,3 +256,13 @@ def test_absolute_audio_url_keeps_absolute_and_joins_relative() -> None:
         "http://api.test/api/v1/audio/a.mp3"
     )
     assert app.absolute_audio_url("http://api.test", None) is None
+
+
+def test_reject_reasons_match_the_admin_api_and_the_review_docs() -> None:
+    repo = APP_PATH.parents[2]
+    schemas = json.loads((repo / "docs/api/openapi.json").read_text(encoding="utf-8"))
+    api_reasons = schemas["components"]["schemas"]["AdminRejectReason"]["enum"]
+    doc = (repo / "docs/review/reject_reasons.md").read_text(encoding="utf-8")
+    doc_reasons = re.findall(r"^\| `([a-z_]+)` \|", doc, flags=re.MULTILINE)
+
+    assert list(load_review_app().REJECT_REASONS) == api_reasons == doc_reasons
