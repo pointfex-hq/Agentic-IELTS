@@ -8,7 +8,6 @@ import psycopg
 import pytest
 from fastapi import Depends
 from fastapi.testclient import TestClient
-from httpx2 import Response
 
 from app.deps import Cursor, get_db, require_admin, require_attempt_owner
 from app.main import create_app
@@ -16,7 +15,7 @@ from app.routers.auth import REFRESH_COOKIE, REFRESH_PATH
 from app.schemas.http import AttemptState, Token, User
 from app.services.auth import TokenKind
 
-from .conftest import SeededTest
+from .conftest import HttpResponse, SeededTest
 
 AUTH = "/api/v1/auth"
 TEST_SECRET = "disposable-test-signing-secret-0123456789"
@@ -68,8 +67,10 @@ def _register(client: TestClient) -> User:
     return user
 
 
-def _login(client: TestClient, email: str) -> Response:
-    response: Response = client.post(f"{AUTH}/login", json={"email": email, "password": PASSWORD})
+def _login(client: TestClient, email: str) -> HttpResponse:
+    response: HttpResponse = client.post(
+        f"{AUTH}/login", json={"email": email, "password": PASSWORD}
+    )
     assert response.status_code == 200
     assert set(response.json()) == {"access_token"}
     return response
@@ -93,7 +94,7 @@ def _expired_token(user_id: UUID, kind: TokenKind) -> str:
     )
 
 
-def _assert_error(response: Response, status: int, code: str) -> None:
+def _assert_error(response: HttpResponse, status: int, code: str) -> None:
     assert response.status_code == status
     assert response.json()["error"]["code"] == code
 
