@@ -48,7 +48,7 @@ test-web:
 	pnpm -C $(WEB) test
 
 eval: ## Run LLM evaluation harness in deterministic --fake mode and regenerate docs/reports/llm-evals.md
-	PYTHONPATH=apps/pipeline uv run python -m evals --fake --json-out /tmp/llm-evals.json --md-out docs/reports/llm-evals.md
+	PYTHONPATH=apps/pipeline uv run python -m evals --fake --json-out var/evals/llm-evals.json --md-out docs/reports/llm-evals.md
 
 openapi: ## Regenerate docs/api/openapi.json
 	@mkdir -p docs/api

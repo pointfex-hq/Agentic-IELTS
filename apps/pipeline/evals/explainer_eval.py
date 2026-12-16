@@ -1,4 +1,13 @@
-"""Explainer evaluation runner with programmatic checks and optional LLM judge (L-44)."""
+"""Explainer evaluation runner with programmatic checks and optional LLM judge (L-44).
+
+Note on live explainer prompt parity: because MASTER_CONTEXT §2 forbids ``apps/pipeline``
+from importing ``apps/api``, ``render_explain_prompt`` renders ``explain.v1.md`` directly
+with a simplified ``rulebook`` line (``"Reason code: <value>"``), ``marking_note="(none)"``,
+and a generic ``error_tag`` placeholder instead of calling ``apps/api``'s production
+``render_prompt`` (which injects exact Rule Book snippets and group marking notes). Live
+explainer scores therefore measure a slightly weaker prompt than learners receive until
+shared prompt rendering is moved into ``libs/core`` as a separate follow-up.
+"""
 
 import json
 import re
@@ -154,7 +163,11 @@ def build_transcript(case: ExplainerCase) -> Transcript:
 
 
 def render_explain_prompt(case: ExplainerCase) -> tuple[str, str, str]:
-    """Render ``explain.v1.md`` for one evaluation case without importing ``apps/api``."""
+    """Render ``explain.v1.md`` for one evaluation case without importing ``apps/api``.
+
+    Uses a simplified ``rulebook`` value, ``marking_note="(none)"``, and a generic
+    ``error_tag`` placeholder to preserve the MASTER_CONTEXT §2 import boundary.
+    """
     version_tag, system_tmpl, user_tmpl = _load_explain_prompt()
     transcript = build_transcript(case)
     window_segments = get_window(
