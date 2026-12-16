@@ -3,6 +3,7 @@
 import json
 import random
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, Self
 
@@ -108,30 +109,87 @@ def _non_empty_strings(value: object, what: str) -> list[str]:
     return [item.strip() for item in value]
 
 
+@dataclass(frozen=True)
+class SeedTopic:
+    """One topics.yaml entry, tagged with its section type (1-4) and accent profile."""
+
+    topic: str
+    section_no: int
+    accent_profile: str
+
+
+def topic_key(topic: str) -> str:
+    """Compare topics ignoring case and spacing, so near-identical entries count as duplicates."""
+    return " ".join(topic.casefold().split())
+
+
+def topic_library() -> tuple[list[SeedTopic], list[str]]:
+    """All seed topics, in file order, and the accent profiles they may use.
+
+    Every topic needs a section (1-4) and one of the listed accent profiles; a topic may
+    appear only once in the whole file.
+    """
+    payload = _read_seed(_TOPICS_FILE)
+    if not isinstance(payload, dict) or not isinstance(payload.get("topics"), list):
+        raise ValueError("topics.yaml must contain a topics list")
+    accents = _non_empty_strings(payload.get("accent_profiles"), "accent_profiles")
+    entries: list[SeedTopic] = []
+    seen: set[str] = set()
+    for item in payload["topics"]:
+        if not isinstance(item, dict):
+            raise ValueError("topics.yaml contains an invalid topic")
+        topic, section_no, accent = (
+            item.get("topic"),
+            item.get("section"),
+            item.get("accent_profile"),
+        )
+        if not isinstance(topic, str) or not topic.strip():
+            raise ValueError("topics.yaml topics need a non-empty topic")
+        if type(section_no) is not int or section_no not in range(1, 5):
+            raise ValueError(f"topics.yaml topic {topic!r} needs a section from 1 to 4")
+        if accent not in accents:
+            raise ValueError(f"topics.yaml topic {topic!r} needs an accent_profile from {accents}")
+        if topic_key(topic) in seen:
+            raise ValueError(f"topics.yaml lists the topic {topic.strip()!r} more than once")
+        seen.add(topic_key(topic))
+        entries.append(SeedTopic(topic.strip(), section_no, accent))
+    if not entries:
+        raise ValueError("topics.yaml must contain at least one topic")
+    return entries, accents
+
+
 def topic_choices(section_no: int) -> tuple[list[str], list[str]]:
     """Return the seed topics for one section and the accent profiles to pick from."""
     _section_no(section_no)
-    payload = _read_seed(_TOPICS_FILE)
-    if not isinstance(payload, dict) or not isinstance(payload.get("topics"), dict):
-        raise ValueError("topics.yaml must contain a topics mapping by section number")
-    topics = _non_empty_strings(
-        payload["topics"].get(str(section_no)), f"section {section_no} topics"
-    )
-    accents = _non_empty_strings(payload.get("accent_profiles"), "accent_profiles")
+    entries, accents = topic_library()
+    topics = [entry.topic for entry in entries if entry.section_no == section_no]
+    if not topics:
+        raise ValueError(f"topics.yaml has no topic for section {section_no}")
     return topics, accents
 
 
 def plan_section[StateT: PlanState](state: StateT, *, rng: random.Random | None = None) -> StateT:
     """Fill topic, accent and the question plan from the repository seed files.
 
-    A topic or accent already in the state is kept, so planning again (the graph's first
-    node after ``run_generation`` planned the run) does not change them.
+    A random seed topic brings its tagged accent. A topic or accent already in the state is
+    kept, so planning again (the graph's first node after ``run_generation`` planned the run)
+    does not change them.
     """
     _section_no(state.section_no)
     chooser = rng or _RANDOM
-    topics, accents = topic_choices(state.section_no)
-    topic = state.topic.strip() or chooser.choice(topics)
-    accent_profile = state.accent_profile.strip() or chooser.choice(accents)
+    entries, accents = topic_library()
+    choices = [entry for entry in entries if entry.section_no == state.section_no]
+    if not choices:
+        raise ValueError(f"topics.yaml has no topic for section {state.section_no}")
+    given = state.topic.strip()
+    if given:
+        # A seed topic keeps its tagged accent; any other topic gets a random accent.
+        tagged = [entry for entry in choices if topic_key(entry.topic) == topic_key(given)]
+        topic, accent = given, tagged[0].accent_profile if tagged else chooser.choice(accents)
+    else:
+        entry = chooser.choice(choices)
+        topic, accent = entry.topic, entry.accent_profile
+    accent_profile = state.accent_profile.strip() or accent
     blueprint = section_blueprint(state.section_no)
     groups = blueprint["groups"]
     if not isinstance(groups, list):
