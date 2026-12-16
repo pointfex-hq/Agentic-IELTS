@@ -11,12 +11,14 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal
 
 from evals.baseline import (
-    DEFAULT_BASELINE_PATH,
+    BaselineModeMismatchError,
+    EvalMode,
     baseline_from_report,
+    check_baseline_mode,
     compare_baseline,
+    default_baseline_path,
     load_baseline,
     render_markdown_report,
     save_baseline,
@@ -28,41 +30,68 @@ from listening_core.config import load_llm_settings
 from listening_core.llm.client import StructuredLLM, create_llm_client
 
 
+class _AutoBaselineType:
+    """Sentinel selecting the mode-specific default baseline file."""
+
+
+_AUTO_BASELINE = _AutoBaselineType()
+
+
 def run_eval(
     *,
-    mode: Literal["fake", "live"] = "fake",
+    mode: EvalMode = "fake",
     validator_data: Path = DEFAULT_VALIDATOR_DATA,
     explainer_data: Path = DEFAULT_EXPLAINER_DATA,
-    baseline_path: Path | None = DEFAULT_BASELINE_PATH,
+    baseline_path: Path | _AutoBaselineType | None = _AUTO_BASELINE,
     threshold_override: float | None = None,
     llm_judge: bool = False,
     validator_llm: StructuredLLM | None = None,
     explainer_llm: StructuredLLM | None = None,
     judge_llm: StructuredLLM | None = None,
 ) -> tuple[EvalReport, EvalBaseline | None]:
-    """Execute both validator and explainer evaluations and compare against ``baseline_path``."""
+    """Execute both validator and explainer evaluations and compare against ``baseline_path``.
+
+    When ``baseline_path`` is omitted, uses the mode-specific baseline file
+    (``baseline.fake.json`` for ``fake`` mode, ``baseline.live.json`` for ``live`` mode).
+    Raises :class:`BaselineModeMismatchError` before running any LLM calls if an existing
+    baseline file has a different ``mode`` than ``mode``.
+    """
+    resolved_baseline_path = (
+        default_baseline_path(mode)
+        if isinstance(baseline_path, _AutoBaselineType)
+        else baseline_path
+    )
+    baseline: EvalBaseline | None = None
+    if resolved_baseline_path is not None and resolved_baseline_path.exists():
+        baseline = load_baseline(resolved_baseline_path)
+        check_baseline_mode(baseline, mode)
+
     v_cases = load_validator_cases(validator_data)
     e_cases = load_explainer_cases(explainer_data)
 
-    v_model = "fake-validator"
-    e_model = "fake-explainer"
-    j_model = "fake-judge"
+    v_model = "fake-validator" if mode == "fake" else "live-validator"
+    e_model = "fake-explainer" if mode == "fake" else "live-explainer"
+    j_model = "fake-judge" if mode == "fake" else "live-judge"
 
     if mode == "live":
-        settings = load_llm_settings()
-        live_client: StructuredLLM = create_llm_client(settings)
-        v_model = settings.model_validator or settings.model_generator
-        e_model = settings.model_explainer or settings.model_generator
-        j_model = settings.model_validator or e_model
-        if not v_model or not e_model:
-            raise ValueError(
-                "Live mode requires LLM_MODEL_VALIDATOR and LLM_MODEL_EXPLAINER "
-                "(or LLM_MODEL_GENERATOR)"
-            )
-        validator_llm = validator_llm or live_client
-        explainer_llm = explainer_llm or live_client
-        if llm_judge:
-            judge_llm = judge_llm or live_client
+        needs_live_client = (
+            validator_llm is None or explainer_llm is None or (llm_judge and judge_llm is None)
+        )
+        if needs_live_client:
+            settings = load_llm_settings()
+            live_client: StructuredLLM = create_llm_client(settings)
+            v_model = settings.model_validator or settings.model_generator
+            e_model = settings.model_explainer or settings.model_generator
+            j_model = settings.model_validator or e_model
+            if not v_model or not e_model:
+                raise ValueError(
+                    "Live mode requires LLM_MODEL_VALIDATOR and LLM_MODEL_EXPLAINER "
+                    "(or LLM_MODEL_GENERATOR)"
+                )
+            validator_llm = validator_llm or live_client
+            explainer_llm = explainer_llm or live_client
+            if llm_judge:
+                judge_llm = judge_llm or live_client
 
     v_metrics = evaluate_validator(v_cases, llm=validator_llm, model=v_model)
     e_metrics = evaluate_explainer(
@@ -74,15 +103,13 @@ def run_eval(
         judge_model=j_model,
     )
 
-    baseline: EvalBaseline | None = None
     baseline_passed: bool | None = None
     regressions = []
     deltas: dict[str, float] = {}
 
-    if baseline_path is not None and baseline_path.exists():
-        baseline = load_baseline(baseline_path)
+    if baseline is not None:
         comparison = compare_baseline(
-            v_metrics, e_metrics, baseline, threshold_override=threshold_override
+            v_metrics, e_metrics, baseline, mode=mode, threshold_override=threshold_override
         )
         baseline_passed = comparison.passed
         regressions = comparison.regressions
@@ -138,8 +165,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--baseline",
         type=Path,
-        default=DEFAULT_BASELINE_PATH,
-        help="Path to stored baseline JSON for regression comparison.",
+        default=None,
+        help=(
+            "Path to stored baseline JSON (defaults to baseline.fake.json for --fake "
+            "and baseline.live.json for --live)."
+        ),
     )
     parser.add_argument(
         "--no-baseline",
@@ -176,35 +206,42 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    mode: Literal["fake", "live"] = "live" if args.live else "fake"
-    baseline_path: Path | None = None if args.no_baseline else args.baseline
-
-    report, baseline = run_eval(
-        mode=mode,
-        validator_data=args.validator_data,
-        explainer_data=args.explainer_data,
-        baseline_path=baseline_path,
-        threshold_override=args.threshold,
-        llm_judge=args.llm_judge,
+    mode: EvalMode = "live" if args.live else "fake"
+    baseline_path: Path | None = (
+        None if args.no_baseline else (args.baseline or default_baseline_path(mode))
     )
 
-    if args.update_baseline and baseline_path is not None:
-        new_baseline = baseline_from_report(report)
-        save_baseline(baseline_path, new_baseline)
-        baseline = new_baseline
-        comparison = compare_baseline(
-            report.validator,
-            report.explainer,
-            baseline,
+    try:
+        report, baseline = run_eval(
+            mode=mode,
+            validator_data=args.validator_data,
+            explainer_data=args.explainer_data,
+            baseline_path=baseline_path,
             threshold_override=args.threshold,
+            llm_judge=args.llm_judge,
         )
-        report = report.model_copy(
-            update={
-                "baseline_passed": comparison.passed,
-                "regressions": comparison.regressions,
-                "deltas": comparison.deltas,
-            }
-        )
+
+        if args.update_baseline and baseline_path is not None:
+            new_baseline = baseline_from_report(report)
+            save_baseline(baseline_path, new_baseline)
+            baseline = new_baseline
+            comparison = compare_baseline(
+                report.validator,
+                report.explainer,
+                baseline,
+                mode=mode,
+                threshold_override=args.threshold,
+            )
+            report = report.model_copy(
+                update={
+                    "baseline_passed": comparison.passed,
+                    "regressions": comparison.regressions,
+                    "deltas": comparison.deltas,
+                }
+            )
+    except BaselineModeMismatchError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
     if args.json_out is not None:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
