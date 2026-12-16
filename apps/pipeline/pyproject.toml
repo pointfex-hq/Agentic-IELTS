@@ -3,10 +3,34 @@ name = "listening-pipeline"
 version = "0.1.0"
 description = "Offline content factory (LangGraph) for the Listening module"
 requires-python = ">=3.12,<3.13"
-dependencies = ["listening-core"]
+dependencies = [
+    "listening-core",
+    "langgraph>=1.0,<2.0",
+    "langgraph-checkpoint-postgres>=3.0,<4.0",
+]
+
+[project.scripts]
+listening-gen = "cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["assemble", "batch", "cli", "models"]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["asr*", "graphs*", "nodes*", "prompts*", "seed*", "tts*", "validation*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+prompts = ["*.md"]
+seed = ["*.yaml"]
 
 [tool.uv]
-package = false
+package = true
 
 [tool.uv.sources]
 listening-core = { workspace = true }

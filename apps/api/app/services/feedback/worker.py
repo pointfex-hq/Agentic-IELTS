@@ -49,6 +49,7 @@ from app.services.feedback.explainer import (
     Lang,
     unavailable_explanation,
 )
+from app.services.feedback.tagging import tag_answers
 from app.services.sessions import owned_attempt
 from listening_core.config import load_llm_settings
 from listening_core.llm.cache import ResultCache
@@ -116,18 +117,27 @@ class FeedbackWorker:
         lang: Lang = "en",
         transaction: Transaction = database_transaction,
         now: Callable[[], datetime] = _utc_now,
+        tagger: Callable[[UUID], Any] | None = None,
     ) -> None:
         self.explainer = explainer
         self.lang = lang
         self.transaction = transaction
         self.now = now
+        self.tagger = tagger
 
     def process(self, attempt_id: UUID, stop: Callable[[], bool] = lambda: False) -> int:
-        """Explain the wrong or blank answers of a submitted attempt that no live job owns.
+        """Tag wrong answers (when ``tagger`` is set) and explain those that no live job owns.
 
         ``stop`` is checked before each answer; answers left when it is true keep their
         lease and are picked up again once it expires. Returns how many answers were claimed.
         """
+        if self.tagger is not None:
+            try:
+                self.tagger(attempt_id)
+            except Exception as exc:  # tagging failure must never block explanations
+                logger.warning(
+                    "feedback tagging failed attempt=%s error=%s", attempt_id, type(exc).__name__
+                )
         with self.transaction() as db:
             db.execute(_WRONG_ANSWERS, {"attempt": attempt_id, "lang": self.lang})
             rows = [row for row in db.fetchall() if row["feedback_status"] != "ready"]
@@ -291,7 +301,11 @@ def default_worker(lang: Lang) -> FeedbackWorker:
         except Exception as exc:  # a broken LLM setup must not break feedback
             logger.warning("feedback LLM disabled: %s: %s", type(exc).__name__, exc)
     explainer = Explainer(llm, model=settings.model_explainer, cache=ResultCache())
-    return FeedbackWorker(explainer, lang=lang)
+    return FeedbackWorker(
+        explainer,
+        lang=lang,
+        tagger=lambda attempt_id: tag_answers(attempt_id, llm=llm, model=settings.model_explainer),
+    )
 
 
 JobKey = tuple[UUID, Lang]  # one job per attempt and language
