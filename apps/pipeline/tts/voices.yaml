@@ -1,0 +1,20 @@
+{
+  "accents": {
+    "british": {
+      "language_codes": ["en-GB"],
+      "labels": ["british", "british english", "english (uk)", "uk"]
+    },
+    "australian": {
+      "language_codes": ["en-AU"],
+      "labels": ["australian", "australian english"]
+    },
+    "north_american": {
+      "language_codes": ["en-US", "en-CA"],
+      "labels": ["american", "american english", "north american", "canadian"]
+    },
+    "new_zealand": {
+      "language_codes": ["en-NZ"],
+      "labels": ["new zealand", "new zealand english"]
+    }
+  }
+}

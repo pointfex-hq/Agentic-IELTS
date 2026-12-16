@@ -6,8 +6,8 @@ Run every command from the repository root.
 
 ## Before you start
 
-- **The real run needs L-08 (audio).** Until `synthesize_audio` and `transcribe_align` are merged, `listening-gen batch` without `--fake` exits with code 2 and makes no LLM call.
-- **Keys go in `.env`, never in git.** Set `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_GENERATOR`, `LLM_MODEL_VALIDATOR`, plus the `TTS_*` and `ASR_*` keys. Load them with `set -a && . ./.env && set +a`.
+- **Audio needs ffmpeg and an audio store.** `synthesize_audio` exports MP3 with `ffmpeg`, which the pipeline image installs. Outside that image, install it and check `ffmpeg -version`. Files go to the store chosen by `AUDIO_STORE` (`local` by default; `s3` needs the `S3_*` settings), which must be the store the API serves audio from.
+- **Keys go in `.env`, never in git.** Set `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_GENERATOR` and `LLM_MODEL_VALIDATOR`, plus `TTS_PROVIDER` (`elevenlabs` or `google_cloud_text_to_speech`) and `TTS_API_KEY`. ASR keys are not needed: the transcript is timed from the TTS output. Load them with `set -a && . ./.env && set +a`.
 - **Set `LLM_DAILY_BUDGET_USD`.** Without it, nothing limits spend. With it, every model you use needs a price in `LLM_PRICES` (`libs/core/listening_core/config.py`), or each call is refused as over budget.
 - **Prepare the database.** Run `make db-up` and `make db-migrate`, then take a backup ([restore-database](restore-database.md)).
 - **Check the topics.** `apps/pipeline/seed/topics.yaml` needs at least 5 topics per section. Test *k* takes the *k*-th topic of each section, in file order. Each topic is tagged with its accent profile, and every test must mix at least two accents (R-STR-15). The batch refuses a plan that breaks either rule, or that uses a topic twice.
@@ -46,7 +46,7 @@ For each test the batch starts 4 section runs, at most `--concurrency` at a time
 |---|---|---|
 | 0 | All tests assembled | Check the report (step 4) |
 | 1 | Some sections are unfinished, or another batch holds the lock | Read the report; rerun, or fix `needs_human` sections (step 3) |
-| 2 | Bad plan (for example too few topics), or the audio nodes are missing | Read the message; nothing was generated |
+| 2 | Bad plan (for example too few topics), or TTS, audio store or ffmpeg not set up | Read the message; nothing was generated and no LLM call was made |
 | 3 | Daily LLM budget used up | Rerun the same command after the budget resets (midnight UTC) |
 
 ## 3. Stop, resume and fix
@@ -64,7 +64,7 @@ For each test the batch starts 4 section runs, at most `--concurrency` at a time
 In `docs/reports/seed-library.md`:
 
 - **Completion:** Tests assembled is 5 / 5 and Sections validated is 20 / 20.
-- **Cost:** Total LLM cost is in line with the budget. Investigate any section whose cost is far above the others.
+- **Cost:** Total LLM cost is in line with the budget. Investigate any section whose cost is far above the others. The report counts LLM calls only; check TTS usage in the TTS provider's console.
 - **Average retries:** above about 1 means the prompts struggle. Look at the sections with the most retries.
 - **Reject rate by reason:**
   - A high `solver_mismatch` or `ambiguous` rate points at question writing.

@@ -54,10 +54,9 @@ class TimedTurn(ScriptTurn, Protocol):
     def end_s(self) -> float: ...
 
 
-# TODO(L-08): replace when merged. Check that L-08's AudioArtifact matches this protocol.
-# AudioArtifact lives in apps/pipeline, which listening_core must not import.
+# The TTS result lives in apps/pipeline, which listening_core must not import.
 class AudioArtifactLike(Protocol):
-    """The TTS result: ``AudioArtifact.turns`` in the L-08 contract."""
+    """The TTS result: ``SynthesizedAudio.turns`` (apps/pipeline/nodes/synthesize_audio.py)."""
 
     @property
     def turns(self) -> Sequence[TimedTurn]: ...

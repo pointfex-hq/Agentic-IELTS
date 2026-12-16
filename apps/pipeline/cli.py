@@ -43,8 +43,10 @@ from listening_core.db.session import database_engine
 from listening_core.llm.client import create_llm_client
 
 if TYPE_CHECKING:
+    from synthesize_audio import audio_setup_problem
     from validate_solver import solver_model
 else:
+    from nodes.synthesize_audio import audio_setup_problem
     from nodes.validate_solver import solver_model
 
 
@@ -264,8 +266,8 @@ def _unavailable_message() -> str | None:
     if not UNAVAILABLE_NODES:
         return None
     return (
-        f"listening-gen: {', '.join(UNAVAILABLE_NODES)} are not available until L-08 is "
-        "merged. Nothing was generated and no LLM call was made."
+        f"listening-gen: {', '.join(UNAVAILABLE_NODES)} are not implemented yet. "
+        "Nothing was generated and no LLM call was made."
     )
 
 
@@ -282,6 +284,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         message = _unavailable_message()
         if message is not None:
             print(message, file=sys.stderr)
+            return 2
+        problem = audio_setup_problem()
+        if problem is not None:
+            print(
+                f"listening-gen: audio is not set up: {problem}. "
+                "Nothing was generated and no LLM call was made.",
+                file=sys.stderr,
+            )
             return 2
 
     logging.basicConfig(format="%(levelname)s %(name)s %(message)s")
