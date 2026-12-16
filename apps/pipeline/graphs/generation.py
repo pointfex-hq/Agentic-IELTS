@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from plan_section import plan_section, target_duration_s
     from save_to_bank import save_to_bank
     from store_transcript import store_transcript
+    from synthesize_audio import SynthesizedAudio, synthesize_audio
+    from transcribe_align import transcribe_align
     from validate_solver import SectionValidation, solver_model, validate_solver
     from verify_evidence import verify_evidence
     from write_script import write_script
@@ -38,6 +40,8 @@ else:
     from nodes.plan_section import plan_section, target_duration_s
     from nodes.save_to_bank import save_to_bank
     from nodes.store_transcript import store_transcript
+    from nodes.synthesize_audio import SynthesizedAudio, synthesize_audio
+    from nodes.transcribe_align import transcribe_align
     from nodes.validate_solver import SectionValidation, solver_model, validate_solver
     from nodes.verify_evidence import verify_evidence
     from nodes.write_script import write_script
@@ -47,8 +51,7 @@ MAX_RETRIES = 2
 
 # Nodes whose real implementation is not merged yet. A real run would pay for an LLM script
 # and then fail at the first of these, so the CLI refuses to start while any are listed.
-# TODO(L-08): empty this tuple when the L-08 audio nodes replace the stubs below.
-UNAVAILABLE_NODES: tuple[str, ...] = ("synthesize_audio", "transcribe_align")
+UNAVAILABLE_NODES: tuple[str, ...] = ()
 
 NODE_NAMES = (
     "plan_section",
@@ -75,6 +78,7 @@ class GenerationState(BaseModel):
     blueprint_slice: list[dict[str, object]] = Field(default_factory=list)
     script: Script | None = None
     audio_id: UUID | None = None
+    audio: SynthesizedAudio | None = None  # TTS duration and per-turn timings
     transcript: Transcript | None = None
     groups: list[DraftGroup | KeyedGroup] = Field(default_factory=list)
     validation: SectionValidation | None = None
@@ -165,12 +169,12 @@ def _check_script_node(state: GenerationState) -> GenerationState:
     return state.model_copy(update={"status": "needs_human"})
 
 
-def _missing_audio_node(node_name: str) -> NodeHandler:
-    def missing(_: GenerationState) -> GenerationState:
-        # TODO(L-08): replace this adapter when the L-08 node is merged into dev.
-        raise NotImplementedError(f"{node_name} is unavailable until L-08 is merged")
-
-    return missing
+def _synthesize_audio_node(
+    state: GenerationState, *, session_factory: SessionFactory | None
+) -> GenerationState:
+    if session_factory is None:
+        raise RuntimeError("synthesize_audio requires a database session factory")
+    return synthesize_audio(state, session_factory=session_factory)
 
 
 def _store_transcript_node(
@@ -267,8 +271,10 @@ def _default_nodes(
         "plan_section": lambda state: plan_section(state),
         "write_script": lambda state: _write_script_node(state, llm=llm, model=generator_model),
         "check_script": _check_script_node,
-        "synthesize_audio": _missing_audio_node("synthesize_audio"),
-        "transcribe_align": _missing_audio_node("transcribe_align"),
+        "synthesize_audio": lambda state: _synthesize_audio_node(
+            state, session_factory=session_factory
+        ),
+        "transcribe_align": transcribe_align,
         "store_transcript": lambda state: _store_transcript_node(
             state, session_factory=session_factory
         ),

@@ -138,8 +138,8 @@ def _unavailable_message() -> str | None:
     if not UNAVAILABLE_NODES:
         return None
     return (
-        f"listening-gen: {', '.join(UNAVAILABLE_NODES)} are not available until L-08 is "
-        "merged. Nothing was generated and no LLM call was made."
+        f"listening-gen: {', '.join(UNAVAILABLE_NODES)} are not implemented yet. "
+        "Nothing was generated and no LLM call was made."
     )
 
 

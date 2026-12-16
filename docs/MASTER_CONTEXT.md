@@ -307,13 +307,13 @@ Band is computed only when the attempt includes all 4 sections (40 questions). P
 
 ## §9 Content pipeline (LangGraph, `apps/pipeline`)
 
-State (`GenerationState`, Pydantic): `section_no, topic, accent_profile, blueprint_slice, script, audio_id, transcript, groups, validation, retry_count, status, cost_usd`.
+State (`GenerationState`, Pydantic): `section_no, topic, accent_profile, blueprint_slice, script, audio_id, audio, transcript, groups, validation, retry_count, status, cost_usd`. `audio` is the TTS result without file paths: `duration_s, sample_rate, speakers, turns:[{index, speaker_id, text, start_s, end_s}]`.
 
 Nodes (file in `apps/pipeline/nodes/`, owner in brackets):
 1. `plan_section` [C]: choose topic, speakers, question types from blueprint + Rule Book.
 2. `write_script` [C, L-13]: LLM writes the script, plants "answer-bearing facts" with natural distractors.
 3. `check_script` [C]: word count (about 150 words/min x target duration, +-10%), speaker count by section type, no stage directions or markup.
-4. `synthesize_audio` [C, L-08]: TTS, one voice per speaker.
+4. `synthesize_audio` [C, L-08]: TTS, one voice per speaker. Stores the MP3 through the AudioStore, creates its `audios` row (`source` `tts`, `qa_status` `pending`) and sets `audio_id` and `audio`.
 5. `transcribe_align` [C, L-08/L-11; word level = stretch L-09]: MVP builds a `script_aligned` transcript from the per-turn timings returned by TTS (turn-level timestamps, `words` empty). Word-level timestamps via ASR (L-09) are a later improvement.
 6. `store_transcript` [C, L-11]: persist transcript.
 7. `generate_questions` [B, L-14]: structured output `QuestionGroup`s from the **full section transcript** and Rule Book generation rules.
