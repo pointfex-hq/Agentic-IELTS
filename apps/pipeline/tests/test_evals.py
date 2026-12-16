@@ -6,8 +6,12 @@ from typing import Any
 import pytest
 from evals.baseline import (
     DEFAULT_BASELINE_PATH,
+    DEFAULT_FAKE_BASELINE_PATH,
+    DEFAULT_LIVE_BASELINE_PATH,
+    BaselineModeMismatchError,
     baseline_from_report,
     compare_baseline,
+    default_baseline_path,
     load_baseline,
     render_markdown_report,
     save_baseline,
@@ -283,13 +287,13 @@ def test_compare_baseline_passes_within_threshold_and_fails_on_regression() -> N
 
     # Slight drift within 2% threshold passes.
     v_ok, e_ok = _dummy_metrics(precision=0.93, recall=0.94, frr=0.07, explainer_pass_rate=0.93)
-    ok = compare_baseline(v_ok, e_ok, baseline)
+    ok = compare_baseline(v_ok, e_ok, baseline, mode="fake")
     assert ok.passed is True
     assert ok.regressions == []
 
     # Drop beyond 2% on every metric triggers all 4 regressions.
     v_bad, e_bad = _dummy_metrics(precision=0.90, recall=0.88, frr=0.10, explainer_pass_rate=0.85)
-    bad = compare_baseline(v_bad, e_bad, baseline)
+    bad = compare_baseline(v_bad, e_bad, baseline, mode="fake")
     assert bad.passed is False
     assert {r.metric for r in bad.regressions} == {
         "validator_precision",
@@ -297,6 +301,134 @@ def test_compare_baseline_passes_within_threshold_and_fails_on_regression() -> N
         "validator_false_reject_rate",
         "explainer_pass_rate",
     }
+
+
+def test_default_baseline_paths_are_separated_by_mode() -> None:
+    assert default_baseline_path("fake") == DEFAULT_FAKE_BASELINE_PATH
+    assert default_baseline_path("live") == DEFAULT_LIVE_BASELINE_PATH
+    assert DEFAULT_FAKE_BASELINE_PATH.name == "baseline.fake.json"
+    assert DEFAULT_LIVE_BASELINE_PATH.name == "baseline.live.json"
+    assert DEFAULT_FAKE_BASELINE_PATH.exists()
+    assert not DEFAULT_LIVE_BASELINE_PATH.exists()
+
+
+def test_compare_baseline_refuses_mode_mismatch() -> None:
+    v, e = _dummy_metrics()
+    fake_baseline = EvalBaseline(
+        description="fake baseline",
+        mode="fake",
+        metrics=BaselineMetrics(
+            validator_precision=1.0,
+            validator_recall=1.0,
+            validator_false_reject_rate=0.0,
+            explainer_pass_rate=1.0,
+        ),
+    )
+    live_baseline = fake_baseline.model_copy(update={"mode": "live"})
+
+    with pytest.raises(BaselineModeMismatchError, match=r"fake.*live"):
+        compare_baseline(v, e, fake_baseline, mode="live")
+    with pytest.raises(BaselineModeMismatchError, match=r"live.*fake"):
+        compare_baseline(v, e, live_baseline, mode="fake")
+
+
+def test_save_baseline_refuses_to_overwrite_other_mode(tmp_path: Path) -> None:
+    fake_file = tmp_path / "baseline.fake.json"
+    fake_baseline = load_baseline(DEFAULT_FAKE_BASELINE_PATH)
+    save_baseline(fake_file, fake_baseline)
+    original_bytes = fake_file.read_bytes()
+
+    live_baseline = fake_baseline.model_copy(update={"mode": "live"})
+    with pytest.raises(BaselineModeMismatchError):
+        save_baseline(fake_file, live_baseline)
+
+    assert fake_file.read_bytes() == original_bytes
+
+
+def test_run_eval_live_mode_refuses_fake_baseline_and_handles_absent_live_baseline(
+    tmp_path: Path,
+) -> None:
+    # Mismatched baseline fails fast before any LLM calls are made.
+    spy_llm = FakeLLMClient({})
+    with pytest.raises(BaselineModeMismatchError):
+        run_eval(
+            mode="live",
+            baseline_path=DEFAULT_FAKE_BASELINE_PATH,
+            validator_llm=spy_llm,
+            explainer_llm=spy_llm,
+        )
+    assert spy_llm.calls == []
+
+    # When no live baseline exists yet, a live run reports metrics cleanly without regressing.
+    missing_live = tmp_path / "baseline.live.json"
+    v_cases = load_validator_cases()[:1]
+    e_cases = load_explainer_cases()[:1]
+    v_path = tmp_path / "v.yaml"
+    e_path = tmp_path / "e.yaml"
+    v_path.write_text(
+        "[" + v_cases[0].model_dump_json() + "]\n",
+        encoding="utf-8",
+    )
+    e_path.write_text(
+        "[" + e_cases[0].model_dump_json() + "]\n",
+        encoding="utf-8",
+    )
+    live_stub = FakeLLMClient(
+        {
+            "SolverAnswers": {
+                "answers": [
+                    {
+                        "number": 1,
+                        "answer": v_cases[0].fake_solver.answer,
+                        "confidence": 0.95,
+                        "ambiguous": False,
+                        "ambiguity_reason": None,
+                    }
+                ]
+            },
+            "Explanation": e_cases[0].fake_explanation,
+        }
+    )
+    report, baseline = run_eval(
+        mode="live",
+        validator_data=v_path,
+        explainer_data=e_path,
+        baseline_path=missing_live,
+        validator_llm=live_stub,
+        explainer_llm=live_stub,
+    )
+    assert report.mode == "live"
+    assert baseline is None
+    assert report.baseline_passed is None
+    assert report.regressions == []
+    markdown = render_markdown_report(report, baseline)
+    assert "N/A (no baseline)" in markdown
+    assert "Live explainer prompt note" in markdown
+
+
+def test_cli_refuses_mismatched_baseline_on_update_baseline(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_copy = tmp_path / "baseline.fake.json"
+    fake_baseline = load_baseline(DEFAULT_FAKE_BASELINE_PATH)
+    save_baseline(fake_copy, fake_baseline)
+    fake_bytes = fake_copy.read_bytes()
+
+    live_copy = tmp_path / "baseline.live.json"
+    save_baseline(live_copy, fake_baseline.model_copy(update={"mode": "live"}))
+    live_bytes = live_copy.read_bytes()
+
+    # --live --update-baseline must not overwrite a fake baseline.
+    code_live = main(["--live", "--update-baseline", "--baseline", str(fake_copy)])
+    assert code_live == 2
+    assert "does not match eval mode" in capsys.readouterr().err
+    assert fake_copy.read_bytes() == fake_bytes
+
+    # --fake --update-baseline must not overwrite a live baseline.
+    code_fake = main(["--fake", "--update-baseline", "--baseline", str(live_copy)])
+    assert code_fake == 2
+    assert "does not match eval mode" in capsys.readouterr().err
+    assert live_copy.read_bytes() == live_bytes
 
 
 # --------------------------------------------------------------------------- report & CLI smoke
