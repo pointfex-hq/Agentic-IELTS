@@ -34,11 +34,13 @@ const tableCell = "px-3 py-2";
 const chartCard = "min-w-0 space-y-4 rounded-2xl border border-line/30 bg-surface p-5 sm:p-6";
 const heading = "text-lg font-semibold text-ink";
 const maxScore = 40;
+const scoreScaleId = "progress-raw-score-scale";
 
-function ChartTable({ name, columns, children }: {
+function ChartTable({ name, columns, children, descriptionId }: {
   name: string;
   columns: readonly string[];
   children: ReactNode;
+  descriptionId?: string;
 }) {
   return (
     <details className="border-t border-line/20 pt-3">
@@ -46,7 +48,7 @@ function ChartTable({ name, columns, children }: {
         View {name} data table
       </summary>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-left text-sm tabular-nums text-ink">
+        <table aria-describedby={descriptionId} className="w-full text-left text-sm tabular-nums text-ink">
           <caption className="sr-only">{name} chart data</caption>
           <thead className="bg-slate-100">
             <tr>{columns.map((column) => <th key={column} scope="col" className={tableCell}>{column}</th>)}</tr>
@@ -186,7 +188,8 @@ function ScoreLine({ attempts }: { attempts: Attempt[] }) {
           height={240}
           className="relative block h-full w-full text-brand"
           role="img"
-          aria-label="Line chart of raw scores from 0 to 40 in submission order, oldest to newest. Exact scores and available band estimates are in the attempt history data table."
+          aria-label="Line chart of raw scores in submission order, oldest to newest. Exact scores and available band estimates are in the attempt history data table."
+          aria-describedby={scoreScaleId}
         />
       </div>
       <div aria-hidden="true" className="col-start-2 flex flex-wrap justify-between gap-1 text-xs text-muted">
@@ -211,9 +214,15 @@ export function HistoryChart({ history }: { history: Attempt[] }) {
       </header>
       {attempts.length === 0 ? <p className="text-sm text-muted">No submitted attempts yet.</p> : (
         <>
-          <p className="text-sm font-medium text-muted">Raw score</p>
+          <div className="space-y-1 text-sm text-muted">
+            <p className="font-medium">Raw score</p>
+            <p id={scoreScaleId}>
+              Full tests are out of 40. Practice attempts are out of 10 per section.
+              A lower raw score can reflect fewer questions.
+            </p>
+          </div>
           <ScoreLine attempts={attempts} />
-          <ChartTable name="attempt history" columns={showBands
+          <ChartTable name="attempt history" descriptionId={scoreScaleId} columns={showBands
             ? ["Submitted (UTC)", "Mode", "Raw score", "Band estimate"]
             : ["Submitted (UTC)", "Mode", "Raw score"]}>
             {attempts.map((attempt) => (

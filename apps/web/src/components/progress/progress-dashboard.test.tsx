@@ -96,6 +96,11 @@ it("shows server accuracy and errors, raw scores in time order, and accessible d
   expect(html.match(/role="img"/g)).toHaveLength(3);
   expect(html.match(/<summary\b/g)).toHaveLength(3);
   expect(html).toContain("View attempt history data table");
+  expect(html).toContain("Full tests are out of 40. Practice attempts are out of 10 per section.");
+  expect(html).toContain("A lower raw score can reflect fewer questions.");
+  expect(html).toMatch(/<p id="progress-raw-score-scale">/);
+  expect(html).toMatch(/<canvas\b[^>]*aria-describedby="progress-raw-score-scale"/);
+  expect(html).toMatch(/<table\b[^>]*aria-describedby="progress-raw-score-scale"/);
   expect(html).toContain("View accuracy data table");
   expect(html).toContain("View error tags data table");
   expect(html).toContain("Recommended practice");
