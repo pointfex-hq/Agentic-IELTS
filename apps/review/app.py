@@ -22,8 +22,8 @@ from urllib.request import Request, urlopen
 
 import streamlit as st
 
-# Fixed reviewer reasons, mirrored from the API (L-18 requirement 1).
-# TODO(L-20): read the shared fixed list when it is published.
+# Fixed reviewer reasons: the admin API's AdminRejectReason list (docs/api/openapi.json),
+# also documented in docs/review/reject_reasons.md. A test keeps the three identical.
 REJECT_REASONS = (
     "solver_mismatch",
     "ambiguous",

@@ -5,18 +5,33 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 from assemble import assemble_sections
+from batch import (
+    GraphFactory,
+    build_report,
+    fake_graph_factory,
+    history_reader,
+    plan_batch,
+    render_report,
+    run_batch,
+    summary_lines,
+)
 from graphs.generation import (
     UNAVAILABLE_NODES,
+    CheckpointedGraph,
     GenerationState,
     RunLockedError,
+    SessionFactory,
     build_generation_graph,
     resume_generation,
     run_generation,
 )
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres import PostgresSaver
 from sqlalchemy import Engine, desc, select
 from sqlalchemy.engine import make_url
@@ -31,6 +46,14 @@ if TYPE_CHECKING:
     from validate_solver import solver_model
 else:
     from nodes.validate_solver import solver_model
+
+
+DEFAULT_REPORT = Path("docs/reports/seed-library.md")
+# Exit codes of `batch`: everything assembled, some sections unfinished, budget used up.
+BATCH_COMPLETE, BATCH_INCOMPLETE, BATCH_BUDGET_STOPPED = 0, 1, 3
+# Each running section holds a pooled connection for its run lock, and the default pool
+# has 15 (5 + 10 overflow); 8 leaves room for the batch lock and the nodes' own sessions.
+MAX_CONCURRENCY = 8
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -54,7 +77,43 @@ def _parser() -> argparse.ArgumentParser:
     )
 
     commands.add_parser("status", help="list generation runs")
+
+    batch = commands.add_parser(
+        "batch", help="generate full tests (4 sections each), assemble them and write a report"
+    )
+    batch.add_argument("--tests", type=_positive_int, required=True, help="number of full tests")
+    batch.add_argument(
+        "--concurrency",
+        type=_concurrency,
+        default=4,
+        help=f"section runs at a time, 1 to {MAX_CONCURRENCY} (default 4)",
+    )
+    batch.add_argument(
+        "--fake",
+        action="store_true",
+        help="dry run with placeholder script, audio and questions: no LLM or TTS calls",
+    )
+    batch.add_argument(
+        "--report",
+        type=Path,
+        default=DEFAULT_REPORT,
+        help=f"Markdown report to write (default {DEFAULT_REPORT})",
+    )
     return parser
+
+
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
+def _concurrency(value: str) -> int:
+    number = _positive_int(value)
+    if number > MAX_CONCURRENCY:
+        raise argparse.ArgumentTypeError(f"must be at most {MAX_CONCURRENCY}")
+    return number
 
 
 def section_ids(values: Sequence[str]) -> list[UUID]:
@@ -134,6 +193,73 @@ def _run_generation_command(
     print("\n".join(run_lines(session_factory, run_id)))
 
 
+def _real_graph_factory(
+    checkpointer: BaseCheckpointSaver[str], session_factory: SessionFactory
+) -> GraphFactory:
+    settings = load_llm_settings()
+    if not settings.model_generator:
+        raise ValueError("Set LLM_MODEL_GENERATOR before generating a section")
+    validator = solver_model(settings)
+
+    # A client per run: each run's cost is read from its own client's usage log.
+    def build() -> CheckpointedGraph:
+        return build_generation_graph(
+            checkpointer=checkpointer,
+            llm=create_llm_client(settings),
+            generator_model=settings.model_generator,
+            validator_model=validator,
+            session_factory=session_factory,
+        )
+
+    return build
+
+
+def _batch_command(args: argparse.Namespace) -> str:
+    fake = " --fake" if args.fake else ""
+    return f"listening-gen batch --tests {args.tests} --concurrency {args.concurrency}{fake}"
+
+
+def _run_batch_command(
+    args: argparse.Namespace, engine: Engine, session_factory: sessionmaker[Session]
+) -> int:
+    slots = plan_batch(args.tests, fake=args.fake)
+    with PostgresSaver.from_conn_string(_postgres_dsn()) as checkpointer:
+        checkpointer.setup()
+        graphs = (
+            fake_graph_factory(checkpointer, session_factory)
+            if args.fake
+            else _real_graph_factory(checkpointer, session_factory)
+        )
+        result = run_batch(
+            slots,
+            graph_factory=graphs,
+            session_factory=session_factory,
+            engine=engine,
+            concurrency=args.concurrency,
+            fake=args.fake,
+        )
+        report = build_report(
+            result,
+            session_factory,
+            history_reader(checkpointer),
+            fake=args.fake,
+            command=_batch_command(args),
+            now=datetime.now(UTC),
+        )
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(render_report(report), encoding="utf-8")
+    print("\n".join(summary_lines(report)))
+    print(f"report: {args.report}")
+    if result.budget_stopped:
+        print(
+            "listening-gen: stopped because the daily LLM budget is used up. Run the same "
+            "command again after the budget resets to resume.",
+            file=sys.stderr,
+        )
+        return BATCH_BUDGET_STOPPED
+    return BATCH_COMPLETE if result.complete else BATCH_INCOMPLETE
+
+
 def _unavailable_message() -> str | None:
     if not UNAVAILABLE_NODES:
         return None
@@ -152,7 +278,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             sections = section_ids(args.sections)
         except ValueError:
             parser.error("--sections needs section UUIDs")
-    if args.command in {"section", "resume"}:
+    if args.command in {"section", "resume"} or (args.command == "batch" and not args.fake):
         message = _unavailable_message()
         if message is not None:
             print(message, file=sys.stderr)
@@ -160,6 +286,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     logging.basicConfig(format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("graphs").setLevel(logging.INFO)
+    logging.getLogger("batch").setLevel(logging.INFO)
+    if args.command == "batch":
+        try:
+            plan_batch(args.tests, fake=args.fake)  # a bad plan fails before any database work
+        except ValueError as exc:
+            print(f"listening-gen: {exc}", file=sys.stderr)
+            return 2
     engine = database_engine()
     session_factory = sessionmaker(bind=engine, expire_on_commit=False)
     try:
@@ -168,6 +301,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "assemble":
             test_id = assemble_sections(session_factory, sections)
             print(f"test_id={test_id} status=draft")
+        elif args.command == "batch":
+            return _run_batch_command(args, engine, session_factory)
         else:
             _run_generation_command(args.command, args, engine, session_factory)
     except RunLockedError as exc:
