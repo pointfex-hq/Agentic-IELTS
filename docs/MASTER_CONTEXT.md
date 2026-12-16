@@ -139,6 +139,7 @@ Families: *text-answer* = the seven completion/short-answer types; *choice-answe
 **Modes**
 - *Exam*: each section's audio plays once. No pause, seek or replay. Section order is fixed and the learner cannot return to an earlier section's audio. After the last audio ends, a configurable review window (`EXAM_REVIEW_SECONDS`, default 120) allows answer edits. Server enforces all of this (§7, L-23).
 - *Practice*: pause, replay, speed 0.75/1/1.25, single-section attempts allowed, transcript available only after submit.
+- *After submit* (both modes): answers are locked. For review (feedback page) the learner can replay the audio of the attempt's sections without limit (these plays are not counted) and read each section's full transcript.
 
 **Marking**: 1 mark per correct answer. No negative marking. No partial marks. Blank = 0. Spelling must be correct. Word limit exceeded = 0. Details in §8.
 
@@ -163,7 +164,7 @@ All PKs are UUID (`gen_random_uuid()`), all tables have `created_at`, mutable on
 | `attempts` | id, user_id, test_id, mode (`exam`/`practice`), section_nos (int[]; all four for full), status (`in_progress`/`submitted`), started_at, submitted_at, raw_score, band_estimate (numeric nullable), section_scores (JSONB), current_section |
 | `attempt_sections` | attempt_id, section_no, started_at, deadline_at, audio_play_count, last_audio_url_issued_at |
 | `answers` | id, attempt_id, question_id, response (JSONB), saved_at, is_correct, reason_code, error_tags (text[]); unique (attempt_id, question_id) |
-| `feedback` | id, answer_id (unique), explanation (JSONB), lang, model, prompt_version, status (`pending`/`ready`/`failed`) |
+| `feedback` | id, answer_id, explanation (JSONB), lang (`en`/`bn`, the requested language), model, prompt_version, status (`pending`/`ready`/`failed`); unique (answer_id, lang) |
 | `user_type_stats` | user_id, question_type, attempted, correct (unique user+type) |
 | `user_error_stats` | user_id, error_tag, count (unique user+tag) |
 | `progress_processed_attempts` | attempt_id (PK) (makes progress updates idempotent) |
@@ -250,15 +251,16 @@ Errors always use `{"error":{"code":"snake_case_code","message":"human text"}}` 
 | `POST /attempts` `{test_id, mode, section_nos?}` | start, or return the existing in-progress attempt for same user+test+mode |
 | `GET /attempts/{id}` | `AttemptState`: sections, `QuestionPublic` groups, saved answers, deadlines, status |
 | `POST /attempts/{id}/sections/{n}/start` | marks the section started, sets deadline |
-| `GET /attempts/{id}/sections/{n}/audio` | returns `{url, expires_at}` signed URL. Exam: once per section else `403 audio_already_played` |
+| `GET /attempts/{id}/sections/{n}/audio` | returns `{url, expires_at}` signed URL. Exam: once per section else `403 audio_already_played`. After submit (both modes): any section of the attempt, unlimited, for review |
+| `GET /attempts/{id}/sections/{n}/transcript` | `SectionTranscript{section_no, segments:[{start_s,end_s,speaker,text}]}`: the section's full transcript. Owner only, only after submit (`409 attempt_not_submitted`), only the attempt's sections (`409 section_not_started`); `404 not_found` if the section has no readable transcript |
 | `GET /audio/files/{key}?expires&sig` | local-store audio via HMAC-signed URL (no bearer auth; `403` on bad or expired signature; supports `Range`) |
 | `PUT /attempts/{id}/answers/{question_id}` `{response}` | idempotent upsert |
 | `PUT /attempts/{id}/answers` `{answers:[...]}` | batch autosave (max 40) |
 | `POST /attempts/{id}/submit` | lock, grade, score, enqueue feedback |
 | `GET /attempts/{id}/result` | raw, accuracy_percent (0–100), band estimate, section/type scores, per-question graded rows with correct answer + evidence (only after submit) |
-| `GET /attempts/{id}/feedback` | explanations; `status: pending|ready` for polling |
+| `GET /attempts/{id}/feedback?lang=en|bn` | explanations of wrong and blank answers in `lang` (default `FEEDBACK_DEFAULT_LANG`); `status: pending|ready` for polling. When `ready`, every item has an explanation: the LLM's, or the deterministic fallback text (§11). The first request in a language starts its explanations |
 | `GET /me/progress`, `GET /me/recommendations` | progress + next practice |
-| `GET/PATCH /admin/questions`, `POST /admin/questions/{id}/approve|reject`, `POST /admin/audio` | review tool + uploads |
+| `GET /admin/questions?status&test_id`, `GET/PATCH /admin/questions/{id}`, `POST /admin/questions/{id}/approve|reject` `{reason}`, `POST /admin/tests/{id}/publish`, `POST /admin/audio` | review tool + uploads; a test publishes only when all 40 questions are approved |
 | `GET /health`, `GET /ready` | ops |
 
 `docs/api/openapi.json` is generated (`make openapi`) and committed. CI fails if it is stale. The web client is generated from it (`make gen-api`).
@@ -348,8 +350,8 @@ With LLM_DAILY_BUDGET_USD configured, API and offline workers reserve estimated 
 Flow after `POST /submit`: grade (sync) -> score -> response returns -> background job: (1) tag errors, (2) explain wrong/blank answers, (3) update progress.
 - Error tagging: rule-based first (`spelling_near_miss` -> `spelling`, `plural_mismatch` -> `plural`, `exceeds_word_limit` -> `word_limit`, `blank` -> `blank`, digit pairs like 13/30 or 15/50 -> `number_confusion`). LLM only for the rest, returning one of `distractor_trap`, `paraphrase_miss`, `missed_signpost`, `other`, with a confidence.
 - Explanation input: question, learner answer, correct answer, evidence quote, +-20 s transcript window, relevant Rule Book snippet. Output `Explanation` (§6). Check in code that the explanation does not state a different correct answer. Cache by `(question_id, normalized_response, prompt_version, lang)`.
-- Language: `lang` param, default `en`; `bn` allowed (Bangla text with English technical terms).
-- Fallback if the LLM fails: deterministic template (correct answer + evidence quote + tag).
+- Language: `lang` param, default `en` (`FEEDBACK_DEFAULT_LANG`); `bn` allowed (Bangla text with English technical terms). Submit explains the default language; another language is explained when it is first requested. Each (answer, language) is explained once.
+- Fallback if the LLM fails: deterministic template (correct answer + evidence quote + tag), stored as `ready`. If an answer's stored data cannot be read, a fixed "explanation unavailable" text is stored as `failed`. Both templates are English only for now, also for a `bn` request. Learners always get text.
 - Progress: update `user_type_stats` and `user_error_stats` once per attempt (idempotent via `progress_processed_attempts`).
 - Recommendation: weakest question type by accuracy (min 10 attempted answers, else the least-seen type) plus top error tags, choose an unseen approved practice set. LLM writes only a 2-sentence tip from structured stats.
 

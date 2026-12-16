@@ -2,10 +2,10 @@
 
 import json
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 import psycopg
@@ -21,6 +21,25 @@ from app.errors import ApiError, ErrorCode
 from app.main import create_app
 
 PRIVATE_KEYS = {"correct_answer", "accepted_answers", "evidence", "distractor_note"}
+
+
+class HttpResponse(Protocol):
+    """The parts of a TestClient response the tests read.
+
+    Starlette's TestClient is built on httpx2 when it is installed and on httpx otherwise,
+    so tests type responses structurally instead of naming either package's Response.
+    """
+
+    @property
+    def status_code(self) -> int: ...
+
+    @property
+    def text(self) -> str: ...
+
+    @property
+    def headers(self) -> Mapping[str, str]: ...
+
+    def json(self) -> Any: ...
 
 
 @pytest.fixture(scope="session")
