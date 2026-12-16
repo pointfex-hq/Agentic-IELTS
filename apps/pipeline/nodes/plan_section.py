@@ -1,20 +1,30 @@
 """Choose a section topic, accent profile and question blueprint."""
 
 import json
-from collections.abc import Mapping
+import random
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Protocol, Self
+from typing import TYPE_CHECKING, Any, Protocol, Self
 
 from listening_core.schemas.question_bank import QuestionType
+
+if TYPE_CHECKING:
+    from generate_questions import GroupRequest, group_sizes
+else:
+    from nodes.generate_questions import GroupRequest, group_sizes
 
 _SEED_DIR = Path(__file__).resolve().parents[1] / "seed"
 _TOPICS_FILE = _SEED_DIR / "topics.yaml"
 _BLUEPRINT_FILE = _SEED_DIR / "blueprint.yaml"
 
+MAX_GROUPS_PER_SECTION = 4  # R-STR-04
+_RANDOM = random.SystemRandom()
+
 
 class PlanState(Protocol):
     section_no: int
     topic: str
+    accent_profile: str
 
     def model_copy(
         self, *, update: Mapping[str, Any] | None = None, deep: bool = False
@@ -31,6 +41,11 @@ def _read_seed(path: Path) -> object:
 def _section_no(value: int) -> None:
     if value not in range(1, 5):
         raise ValueError("section_no must be between 1 and 4")
+
+
+def planned_group_count(blueprint_slice: Sequence[Mapping[str, object]]) -> int:
+    """How many question groups generate_questions will write for this slice."""
+    return sum(len(group_sizes(GroupRequest.model_validate(item))) for item in blueprint_slice)
 
 
 def section_blueprint(section_no: int) -> dict[str, object]:
@@ -69,6 +84,12 @@ def section_blueprint(section_no: int) -> dict[str, object]:
         groups.append({"type": question_type.value, "count": count})
     if total != 10:
         raise ValueError(f"section {section_no} blueprint must contain exactly 10 questions")
+    written = planned_group_count(groups)
+    if written > MAX_GROUPS_PER_SECTION:
+        raise ValueError(
+            f"section {section_no} blueprint makes {written} question groups; a section may "
+            f"have at most {MAX_GROUPS_PER_SECTION} (R-STR-04, mcq_single is one per group)"
+        )
     return {"target_duration_s": float(duration), "groups": groups}
 
 
@@ -79,30 +100,38 @@ def target_duration_s(section_no: int) -> float:
     return float(duration)
 
 
-def _topic_entry(section_no: int) -> tuple[str, str]:
+def _non_empty_strings(value: object, what: str) -> list[str]:
+    if not isinstance(value, list) or not value:
+        raise ValueError(f"topics.yaml needs a non-empty list of {what}")
+    if not all(isinstance(item, str) and item.strip() for item in value):
+        raise ValueError(f"topics.yaml {what} must be non-empty strings")
+    return [item.strip() for item in value]
+
+
+def topic_choices(section_no: int) -> tuple[list[str], list[str]]:
+    """Return the seed topics for one section and the accent profiles to pick from."""
+    _section_no(section_no)
     payload = _read_seed(_TOPICS_FILE)
-    if not isinstance(payload, dict) or not isinstance(payload.get("topics"), list):
-        raise ValueError("topics.yaml must contain a topics list")
-    topics = payload["topics"]
-    if not topics:
-        raise ValueError("topics.yaml must contain at least one topic")
-    item = topics[(section_no - 1) % len(topics)]
-    if not isinstance(item, dict):
-        raise ValueError("topics.yaml contains an invalid topic")
-    topic = item.get("topic")
-    accent = item.get("accent_profile")
-    if not isinstance(topic, str) or not topic.strip():
-        raise ValueError("topics.yaml topics need a non-empty topic")
-    if not isinstance(accent, str) or not accent.strip():
-        raise ValueError("topics.yaml topics need a non-empty accent_profile")
-    return topic.strip(), accent.strip()
+    if not isinstance(payload, dict) or not isinstance(payload.get("topics"), dict):
+        raise ValueError("topics.yaml must contain a topics mapping by section number")
+    topics = _non_empty_strings(
+        payload["topics"].get(str(section_no)), f"section {section_no} topics"
+    )
+    accents = _non_empty_strings(payload.get("accent_profiles"), "accent_profiles")
+    return topics, accents
 
 
-def plan_section[StateT: PlanState](state: StateT) -> StateT:
-    """Fill topic, accent and the question plan using the repository seed defaults."""
+def plan_section[StateT: PlanState](state: StateT, *, rng: random.Random | None = None) -> StateT:
+    """Fill topic, accent and the question plan from the repository seed files.
+
+    A topic or accent already in the state is kept, so planning again (the graph's first
+    node after ``run_generation`` planned the run) does not change them.
+    """
     _section_no(state.section_no)
-    default_topic, accent_profile = _topic_entry(state.section_no)
-    topic = state.topic.strip() or default_topic
+    chooser = rng or _RANDOM
+    topics, accents = topic_choices(state.section_no)
+    topic = state.topic.strip() or chooser.choice(topics)
+    accent_profile = state.accent_profile.strip() or chooser.choice(accents)
     blueprint = section_blueprint(state.section_no)
     groups = blueprint["groups"]
     if not isinstance(groups, list):

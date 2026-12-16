@@ -25,6 +25,10 @@ else:
     from nodes.plan_section import section_blueprint
 
 
+# Validated by the pipeline, or already approved by a reviewer (§5 question status).
+ASSEMBLABLE_STATUSES = frozenset({"validated", "approved"})
+
+
 @dataclass(frozen=True)
 class AssemblyQuestion:
     id: UUID
@@ -72,8 +76,11 @@ def assign_question_numbers(sections: Sequence[AssemblySection]) -> dict[UUID, i
         ]
         if len(questions) != 10:
             raise ValueError(f"section {section.section_no} must contain exactly 10 questions")
-        if any(question.status != "validated" for question in questions):
-            raise ValueError(f"section {section.section_no} contains unvalidated questions")
+        if any(question.status not in ASSEMBLABLE_STATUSES for question in questions):
+            raise ValueError(
+                f"section {section.section_no} contains draft or rejected questions; "
+                "only validated or approved questions can be assembled"
+            )
         first = (section.section_no - 1) * 10 + 1
         for offset, question in enumerate(questions):
             if question.id in numbered:
@@ -177,7 +184,10 @@ def assemble_sections(session_factory: Callable[[], Session], section_ids: Seque
             status="draft",
             blueprint={"sections": blueprint_sections},
         )
+        # The ORM models have no relationships, so flush each level before its children:
+        # one flush may otherwise insert questions before their groups (FK violation).
         session.add(test)
+        session.flush()
         for section in ordered_sections:
             new_section_id = section_id_map[section.id]
             session.add(
@@ -189,6 +199,7 @@ def assemble_sections(session_factory: Callable[[], Session], section_ids: Seque
                     instructions=section.instructions,
                 )
             )
+        session.flush()
         for group in group_rows:
             source_section = sections_by_id[group.section_id]
             session.add(
@@ -206,6 +217,7 @@ def assemble_sections(session_factory: Callable[[], Session], section_ids: Seque
                     template=group.template,
                 )
             )
+        session.flush()
         for question in question_rows:
             session.add(
                 QuestionRecord(
