@@ -1,0 +1,29 @@
+{
+  "accent_profiles": ["british", "australian", "north_american", "new_zealand"],
+  "topics": {
+    "1": [
+      "Community centre membership enquiry",
+      "Booking a holiday cottage",
+      "Registering for an evening cookery course",
+      "Reporting a lost bicycle"
+    ],
+    "2": [
+      "Coastal wildlife visitor orientation",
+      "Opening of a new city library",
+      "Volunteer briefing for a music festival",
+      "Guided tour of a restored railway station"
+    ],
+    "3": [
+      "University research project discussion",
+      "Planning a group presentation on urban gardens",
+      "Tutorial feedback on a work placement report",
+      "Choosing a topic for a marketing case study"
+    ],
+    "4": [
+      "Urban climate lecture",
+      "The history of paper making",
+      "How bees navigate",
+      "Water management in ancient cities"
+    ]
+  }
+}
