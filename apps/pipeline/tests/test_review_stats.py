@@ -66,8 +66,9 @@ def test_reports_review_progress_and_reasons_per_test() -> None:
         assert mixed.mean_elapsed_seconds == 150
         assert published.mean_elapsed_seconds == 0
         assert empty.mean_elapsed_seconds is None
-        assert read_stats(db, test_id=mixed_id) == [mixed]
-        assert read_stats(db, test_id=uuid4()) == []
+        assert read_stats(db, test_ids=[mixed_id]) == [mixed]
+        assert read_stats(db, test_ids=[empty_id, mixed_id]) == [mixed, empty]
+        assert read_stats(db, test_ids=[uuid4()]) == []
 
     report = format_report([mixed, published, empty])
     assert "Approved 1  Rejected 4  Pending 2" in report

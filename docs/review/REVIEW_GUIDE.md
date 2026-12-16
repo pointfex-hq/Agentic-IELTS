@@ -7,11 +7,17 @@ generation and audio problems, and the frontend owner checks what learners see.
 
 ## Prepare the queue
 
-<!-- # TODO(L-19): replace when merged -->
+Get the draft test IDs from the **Tests** table in `docs/reports/seed-library.md`,
+which `listening-gen batch` writes (see the
+[seed library runbook](../runbooks/seed-library.md#5-hand-off-to-reviewers-l-20)).
+Use the report from the real generation run. A report that opens with a
+**Fake dry run** banner, and any test titled `[FAKE] Listening Test N`, holds
+placeholder content: never review or publish it.
 
-Use the L-19 handoff report to get the draft test IDs and the section and audio
-inventory. The handoff is expected at `docs/reports/seed-library.md`. The
-examples below are for training while the library is being generated.
+Review only the assembled drafts titled `Listening Test N`. Before assembly the
+pipeline also saves each section as its own draft, titled
+`Generated Listening Section N: <topic>`. Approving those copies does not count
+toward publishing a test, so leave them alone and always filter by test ID.
 
 Open the internal Streamlit review tool using the [setup in the authoring guide](../authoring-guide.md#review-and-publish-available).
 In the sidebar, enter the draft's UUID in **Test id (optional)** and use
@@ -71,10 +77,11 @@ Run the read-only report with the review database configured in
 `DATABASE_URL`.
 
 ```sh
-uv run python apps/pipeline/scripts/review_stats.py
+uv run python apps/pipeline/scripts/review_stats.py --test-id <uuid> --test-id <uuid>
 ```
 
-Use `--test-id <uuid>` to check one draft. Pending includes both `draft` and
+Repeat `--test-id` for each test from the report. Without it, the report lists
+every test, including the per-section drafts. Pending includes both `draft` and
 `validated` questions. Elapsed time from creation to last update includes time
 in the queue and pipeline. Reviewer totals and active review time require
 metadata beyond the timestamps currently stored.
@@ -83,8 +90,8 @@ Before publishing, confirm the test has four sections, ten questions per
 section, and all 40 questions approved. Check the audio and any labelling assets.
 Select any question from that test and click **Publish test**. Confirm the test
 appears in the learner catalog. Create a new version for subsequent corrections.
-Repeat for at least three complete tests and record the published test IDs or
-link the review report in the L-20 pull request.
+Repeat for at least three complete tests and post the published test IDs, with
+the `review_stats.py` output for them, on the L-20 issue.
 
 ## Reviewer calibration
 

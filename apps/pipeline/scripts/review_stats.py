@@ -29,7 +29,7 @@ SELECT t.id AS test_id, t.title, t.status,
        )::double precision AS mean_elapsed_seconds
 FROM tests AS t
 LEFT JOIN questions AS q ON t.id = q.test_id
-WHERE %(test_id)s::uuid IS NULL OR t.id = %(test_id)s
+WHERE %(test_ids)s::uuid[] IS NULL OR t.id = ANY(%(test_ids)s::uuid[])
 GROUP BY t.id, t.title, t.status
 ORDER BY t.title, t.id
 """
@@ -47,10 +47,16 @@ class TestReviewStats:
     mean_elapsed_seconds: float | None
 
 
-def read_stats(db: Connection[TupleRow], *, test_id: UUID | None = None) -> list[TestReviewStats]:
-    """Read counts and reasons together so all fields share a database snapshot."""
+def read_stats(
+    db: Connection[TupleRow], *, test_ids: Sequence[UUID] | None = None
+) -> list[TestReviewStats]:
+    """Read counts and reasons together so all fields share a database snapshot.
+
+    ``test_ids`` limits the report to those tests; ``None`` reports every test.
+    """
     with db.cursor(row_factory=class_row(TestReviewStats)) as cursor:
-        cursor.execute(QUERY, {"test_id": test_id})
+        selected = list(test_ids) if test_ids is not None else None
+        cursor.execute(QUERY, {"test_ids": selected})
         return cursor.fetchall()
 
 
@@ -87,14 +93,21 @@ def format_report(tests: Sequence[TestReviewStats]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--test-id", type=UUID, help="Report a single test.")
+    parser.add_argument(
+        "--test-id",
+        dest="test_ids",
+        metavar="UUID",
+        type=UUID,
+        action="append",
+        help="Report this test; repeat for several. Default: every test.",
+    )
     args = parser.parse_args()
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
         parser.error("set DATABASE_URL to the Listening database")
     with psycopg.connect(database_url) as db:
         db.read_only = True
-        print(format_report(read_stats(db, test_id=args.test_id)))
+        print(format_report(read_stats(db, test_ids=args.test_ids)))
 
 
 if __name__ == "__main__":
