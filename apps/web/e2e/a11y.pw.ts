@@ -103,6 +103,18 @@ for (const { name, path, attempt, ready } of screens) {
   });
 }
 
+test("every page has its own title", async ({ page }) => {
+  await mockApi(page);
+  const titles = {
+    "/login": "Sign in", "/register": "Create an account", "/tests": "Listening tests", [`/tests/${testId}`]: "Start a test",
+    [session]: "Test session", [`${session}/result`]: "Results", [`${session}/feedback`]: "Feedback", "/progress": "Progress",
+  };
+  for (const [path, title] of Object.entries(titles)) {
+    await page.goto(path);
+    await expect(page).toHaveTitle(`${title} | Agentic IELTS`);
+  }
+});
+
 test("the skip link is the first stop and leads to the page content", async ({ page }) => {
   await mockApi(page);
   await page.goto("/tests");
