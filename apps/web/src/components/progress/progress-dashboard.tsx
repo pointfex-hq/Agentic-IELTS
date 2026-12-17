@@ -9,7 +9,7 @@ import { AccuracyChart, ErrorTagsChart, HistoryChart } from "./progress-charts";
 import { progressQuery, recommendationsQuery } from "./progress-query";
 
 const card = "rounded-2xl border border-line/30 bg-surface p-6";
-const primaryAction = "inline-flex w-fit items-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-strong";
+const primaryAction = "inline-flex min-h-11 w-fit items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-strong";
 const retryAction = "rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-slate-50 disabled:opacity-60";
 
 function PracticeRecommendations() {

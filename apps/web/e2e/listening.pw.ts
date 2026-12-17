@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function startAttempt(page: Page, mode: "Exam" | "Practice"): Promise<string> {
-  const fixture = page.getByRole("link", { name: "Open " + fixtureTitle, exact: true });
+  const fixture = page.getByRole("link", { name: "Open test " + fixtureTitle, exact: true });
   await expect(fixture, "run make seed-e2e against the database used by the API").toBeVisible();
   await fixture.click();
   await page.getByRole("radio", { name: new RegExp("^" + mode) }).check();

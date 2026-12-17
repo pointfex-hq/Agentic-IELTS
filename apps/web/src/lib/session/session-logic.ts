@@ -50,6 +50,14 @@ export function secondsUntil(deadlineAt: string | null, now = Date.now()) {
   return Math.max(0, Math.ceil((new Date(deadlineAt).getTime() - now) / 1000));
 }
 
+const deadlineMilestones = [[0, "time is up"], [10, "less than 10 seconds left"], [60, "less than 1 minute left"], [300, "less than 5 minutes left"]] as const;
+
+/** What a screen reader hears about the exam timer. It changes at four moments, not every second. */
+export function timerAnnouncement(seconds: number | null) {
+  if (seconds === null) return "";
+  return deadlineMilestones.find(([limit]) => seconds <= limit)?.[1] ?? "";
+}
+
 export function formatDuration(seconds: number | null) {
   if (seconds === null) return "No deadline";
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;

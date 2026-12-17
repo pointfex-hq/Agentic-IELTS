@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { ScrollRegion } from "@/components/scroll-region";
 import { questionTypeLabels } from "@/components/results/results-screen";
 import type { components } from "@/lib/api/schema";
 
@@ -44,10 +45,10 @@ function ChartTable({ name, columns, children, descriptionId }: {
 }) {
   return (
     <details className="border-t border-line/20 pt-3">
-      <summary className="w-fit cursor-pointer rounded-sm text-sm font-semibold text-brand-strong focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus">
+      <summary className="w-fit cursor-pointer rounded-sm py-3 text-sm font-semibold text-brand-strong focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus">
         View {name} data table
       </summary>
-      <div className="mt-3 overflow-x-auto">
+      <ScrollRegion label={`${name} data table`} className="mt-3">
         <table aria-describedby={descriptionId} className="w-full text-left text-sm tabular-nums text-ink">
           <caption className="sr-only">{name} chart data</caption>
           <thead className="bg-slate-100">
@@ -55,7 +56,7 @@ function ChartTable({ name, columns, children, descriptionId }: {
           </thead>
           <tbody className="divide-y divide-slate-200">{children}</tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </details>
   );
 }

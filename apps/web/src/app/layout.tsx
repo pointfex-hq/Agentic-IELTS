@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Agentic IELTS",
+  title: { default: "Agentic IELTS", template: "%s | Agentic IELTS" },
   description: "Focused IELTS Listening practice.",
 };
 

@@ -14,13 +14,13 @@ export function CompletionInput({ question, answers, onChange, disabled }: Compl
   const inputId = `answer-${question.id}`;
 
   return (
-    <span className="inline-flex items-center gap-2 align-middle">
+    <span className="inline-flex max-w-full items-center gap-2 align-middle">
       <QuestionBadge number={question.number} />
       <label className="sr-only" htmlFor={inputId}>Question {number}: {label}</label>
       <input
         id={inputId}
         aria-label={`Question ${number}: ${label}`}
-        className="min-w-32 rounded border border-line bg-surface px-2 py-1 text-ink"
+        className="w-56 max-w-full min-w-32 rounded border border-line bg-surface px-2 py-1 text-ink"
         disabled={disabled}
         maxLength={200}
         value={textValue(answers[question.id])}

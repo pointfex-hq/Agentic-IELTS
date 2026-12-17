@@ -22,7 +22,7 @@ export function CatalogList({ tests }: { tests: CatalogItem[] }) {
     <h2 className="text-lg font-bold text-ink">{test.title}</h2>
     <p className="text-sm text-muted">{test.section_count} {test.section_count === 1 ? "section" : "sections"}</p>
     {test.question_types.length > 0 && <p className="text-sm text-muted">Question types: {test.question_types.map((type) => questionTypeLabels[type]).join(", ")}</p>}
-    <Link href={`/tests/${encodeURIComponent(test.id)}`} className="mt-auto inline-flex w-fit items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-strong" aria-label={`Open ${test.title}`}>Open test</Link>
+    <Link href={`/tests/${encodeURIComponent(test.id)}`} className="mt-auto inline-flex w-fit items-center rounded-lg bg-brand px-4 min-h-11 text-sm font-semibold text-white hover:bg-brand-strong">Open test <span className="sr-only">{test.title}</span></Link>
   </li>)}</ul>;
 }
 
