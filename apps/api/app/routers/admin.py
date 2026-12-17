@@ -15,6 +15,7 @@ from app.deps import Db, require_admin
 from app.errors import ApiError, ErrorCode
 from app.routers.audio import Signer, audio_signer
 from app.routers.audio_files import get_audio_store
+from app.schemas.http import AdminAudioUpload
 from app.services import admin_questions
 from app.services.admin_questions import (
     AdminPublication,
@@ -107,14 +108,14 @@ def publish(id: UUID, db: Db, _authorized: Authorized) -> AdminPublication:
     return admin_questions.publish_test(db, id)
 
 
-@router.post("/admin/audio", response_model=None)
+@router.post("/admin/audio", response_model=AdminAudioUpload)
 def upload_audio(
     payload: Annotated[bytes, Body(media_type="application/octet-stream")],
     db: Db,
     store: Annotated[AudioStore, Depends(get_audio_store)],
     _authorized: Authorized,
-) -> None:
-    """Store an uploaded MP3 and create its ``audios`` row.
+) -> AdminAudioUpload:
+    """Store an uploaded MP3 and create its ``audios`` row; return its id and storage key.
 
     The body is raw audio bytes (L-04 contract), so metadata that cannot be derived
     from the bytes stays neutral: ``duration_s=0.0``, ``source='tts'``,
@@ -132,3 +133,4 @@ def upload_audio(
         VALUES (%s, %s, %s, %s, %s, %s)""",
         (audio_id, key, 0.0, "tts", json.dumps([]), "pending"),
     )
+    return AdminAudioUpload(id=audio_id, storage_key=key)
