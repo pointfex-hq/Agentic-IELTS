@@ -33,6 +33,7 @@ from graphs.generation import (
 )
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres import PostgresSaver
+from qa.audio_qa import AudioQAError, QAReport, qa_audio
 from sqlalchemy import Engine, desc, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
@@ -43,9 +44,13 @@ from listening_core.db.session import database_engine
 from listening_core.llm.client import create_llm_client
 
 if TYPE_CHECKING:
+    from audio_qa import check_stored_audio
+    from plan_section import target_duration_s
     from synthesize_audio import audio_setup_problem
     from validate_solver import solver_model
 else:
+    from nodes.audio_qa import check_stored_audio
+    from nodes.plan_section import target_duration_s
     from nodes.synthesize_audio import audio_setup_problem
     from nodes.validate_solver import solver_model
 
@@ -53,6 +58,8 @@ else:
 DEFAULT_REPORT = Path("docs/reports/seed-library.md")
 # Exit codes of `batch`: everything assembled, some sections unfinished, budget used up.
 BATCH_COMPLETE, BATCH_INCOMPLETE, BATCH_BUDGET_STOPPED = 0, 1, 3
+# Exit codes of `qa`: the clip passes, fails a check, or could not be checked at all.
+QA_PASS, QA_FAIL, QA_ERROR = 0, 1, 2
 # Each running section holds a pooled connection for its run lock, and the default pool
 # has 15 (5 + 10 overflow); 8 leaves room for the batch lock and the nodes' own sessions.
 MAX_CONCURRENCY = 8
@@ -100,6 +107,21 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         default=DEFAULT_REPORT,
         help=f"Markdown report to write (default {DEFAULT_REPORT})",
+    )
+
+    qa = commands.add_parser(
+        "qa", help="check loudness, peaks, silence, duration and pace of one audio file"
+    )
+    qa.add_argument(
+        "audio",
+        metavar="AUDIO_ID|PATH",
+        help="an audios ID (the result is saved on its row) or a local file (only printed)",
+    )
+    qa.add_argument(
+        "--section",
+        type=int,
+        choices=range(1, 5),
+        help="section number, for the target duration (default: the section using the audio)",
     )
     return parser
 
@@ -262,6 +284,36 @@ def _run_batch_command(
     return BATCH_COMPLETE if result.complete else BATCH_INCOMPLETE
 
 
+def _qa_report(audio: str, section_no: int | None) -> QAReport:
+    try:
+        audio_id = UUID(audio)
+    except ValueError:
+        path = Path(audio)
+        if not path.is_file():
+            raise LookupError(f"{audio} is neither an audio ID nor a file") from None
+        target_s = None if section_no is None else target_duration_s(section_no)
+        return qa_audio(path, target_duration_s=target_s)
+    engine = database_engine()
+    try:
+        return check_stored_audio(
+            audio_id,
+            session_factory=sessionmaker(bind=engine, expire_on_commit=False),
+            section_no=section_no,
+        )
+    finally:
+        engine.dispose()
+
+
+def _run_qa_command(args: argparse.Namespace) -> int:
+    try:
+        report = _qa_report(args.audio, args.section)
+    except (AudioQAError, FileNotFoundError, LookupError) as exc:
+        print(f"listening-gen: {exc}", file=sys.stderr)
+        return QA_ERROR
+    print("\n".join(report.lines()))
+    return QA_PASS if report.status == "pass" else QA_FAIL
+
+
 def _unavailable_message() -> str | None:
     if not UNAVAILABLE_NODES:
         return None
@@ -274,6 +326,8 @@ def _unavailable_message() -> str | None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.command == "qa":
+        return _run_qa_command(args)
     sections: list[UUID] = []
     if args.command == "assemble":
         try:
