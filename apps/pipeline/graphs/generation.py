@@ -80,6 +80,7 @@ class GenerationState(BaseModel):
     audio_id: UUID | None = None
     audio: SynthesizedAudio | None = None  # TTS duration and per-turn timings
     transcript: Transcript | None = None
+    needs_transcript_review: bool = False  # an ASR transcript of a real recording (L-09)
     groups: list[DraftGroup | KeyedGroup] = Field(default_factory=list)
     validation: SectionValidation | None = None
     retry_count: int = Field(default=0, ge=0, le=MAX_RETRIES)
