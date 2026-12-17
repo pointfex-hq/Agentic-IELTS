@@ -164,12 +164,39 @@ def test_score_explanation_catches_each_programmatic_failure() -> None:
     )
     assert "no_contradiction" in score_explanation(contradicts_key, case).failed_names()
 
+    # explain.v2: names the learner's answer, or refers to it.
+    for why in (
+        'You wrote "Greenfield" first. The correct answer is "Greenwood".',
+        'Check your spelling. The correct answer is "Greenwood".',
+    ):
+        names = case.fake_explanation.model_copy(update={"why_wrong": why})
+        assert score_explanation(names, case).failed_names() == ["no_wrong_answer_named"]
+
     # Exceeds length limits / empty field.
     too_long = case.fake_explanation.model_copy(update={"tip": "a" * 700})
     assert "within_length_limits" in score_explanation(too_long, case).failed_names()
 
     empty_tip = case.fake_explanation.model_copy(update={"tip": "   "})
     assert "within_length_limits" in score_explanation(empty_tip, case).failed_names()
+
+
+def test_no_wrong_answer_named_reads_option_letters_and_texts() -> None:
+    cases = {case.id: case for case in load_explainer_cases()}
+    letter_c = cases["EXP-07"]  # learner chose C (Passenger numbers dropped), key B
+    letter_a = cases["EXP-21"]  # learner chose A (Photography is forbidden everywhere), key B
+
+    def failed(case_id: str, why: str) -> list[str]:
+        case = cases[case_id]
+        reply = case.fake_explanation.model_copy(update={"why_wrong": why})
+        return score_explanation(reply, case).failed_names()
+
+    assert failed("EXP-07", "Option C is ruled out. The correct answer is B.") == [
+        "no_wrong_answer_named"
+    ]
+    assert failed("EXP-07", "Passenger numbers dropped is ruled out. The correct answer is B.")
+    assert failed("EXP-21", "A good way to decide is to listen. The correct answer is B.") == []
+    assert score_explanation(letter_c.fake_explanation, letter_c).passed
+    assert score_explanation(letter_a.fake_explanation, letter_a).passed
 
 
 def test_evaluate_explainer_fake_mode_default_does_not_call_llm_judge() -> None:
@@ -262,7 +289,7 @@ def _dummy_metrics(
         failed=30 - passed_count,
         pass_rate=explainer_pass_rate,
         check_pass_rates={},
-        prompt_version="explain.v1",
+        prompt_version="explain.v2",
         failures=[],
     )
     return v, e

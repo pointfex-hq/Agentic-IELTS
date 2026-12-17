@@ -187,10 +187,11 @@ def render_markdown_report(report: EvalReport, baseline: EvalBaseline | None = N
         "and marked `synthetic: true` in `apps/pipeline/evals/data/*.yaml`.",
         ">",
         "> **Live explainer prompt note:** Because MASTER_CONTEXT §2 forbids `apps/pipeline` "
-        "from importing `apps/api`, live explainer runs render `explain.v1.md` with a simplified "
-        '`rulebook` line, `marking_note="(none)"`, and generic `error_tag` placeholder rather '
-        "than the full production API renderer (moving shared prompt rendering into `libs/core` "
-        "is tracked as a separate follow-up).",
+        "from importing `apps/api`, live explainer runs render `explain.v2.md` with a simplified "
+        "`rulebook` line and generic `error_tag` placeholder rather than the full production "
+        "API renderer (moving shared prompt rendering into `libs/core` is tracked as a separate "
+        "follow-up). `no_wrong_answer_named` mirrors the production rule that throws away a "
+        "reply naming the learner's answer, so its rate approximates the live fallback rate.",
         "",
         "## Run Summary",
         "",

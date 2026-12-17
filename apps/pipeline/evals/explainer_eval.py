@@ -1,10 +1,11 @@
 """Explainer evaluation runner with programmatic checks and optional LLM judge (L-44).
 
 Note on live explainer prompt parity: because MASTER_CONTEXT §2 forbids ``apps/pipeline``
-from importing ``apps/api``, ``render_explain_prompt`` renders ``explain.v1.md`` directly
-with a simplified ``rulebook`` line (``"Reason code: <value>"``), ``marking_note="(none)"``,
-and a generic ``error_tag`` placeholder instead of calling ``apps/api``'s production
-``render_prompt`` (which injects exact Rule Book snippets and group marking notes). Live
+from importing ``apps/api``, ``render_explain_prompt`` renders ``explain.v2.md`` directly
+with a simplified ``rulebook`` line (``"Reason code: <value>"``) and a generic ``error_tag``
+placeholder instead of calling ``apps/api``'s production ``render_prompt`` (which injects
+exact Rule Book snippets). Production also never asks the LLM about a reused letter or an
+answer that is not an option (it uses its fixed template), while this eval does. Live
 explainer scores therefore measure a slightly weaker prompt than learners receive until
 shared prompt rendering is moved into ``libs/core`` as a separate follow-up.
 """
@@ -40,7 +41,7 @@ from listening_core.transcripts import DEFAULT_WINDOW_PAD_S, full_text, get_wind
 DEFAULT_EXPLAINER_DATA = Path(__file__).with_name("data") / "explainer_cases.yaml"
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _EXPLAIN_PROMPT_FILE = (
-    _REPO_ROOT / "apps" / "api" / "app" / "services" / "feedback" / "prompts" / "explain.v1.md"
+    _REPO_ROOT / "apps" / "api" / "app" / "services" / "feedback" / "prompts" / "explain.v2.md"
 )
 _NAMESPACE = UUID("31b0e1bc-53a4-4f17-9d1a-88b6d5a20044")
 
@@ -74,6 +75,15 @@ _CONTRADICTORY_AFFIRMATION = re.compile(
     r"|আপনার\s+উত্তর\s+সঠিক|আপনি\s+ঠিক\s+লিখেছেন",
     re.IGNORECASE,
 )
+_LEARNER_REFERENCE = re.compile(
+    r"\byour\s+(?:own\s+)?(?:answers?|spelling|version|choice|option|response|guess)\b"
+    r"|\bwhat\s+you\s+(?:wrote|write|chose|choose|picked|selected|put|gave|entered)\b"
+    r"|আপনার\s*(?:উত্তর|বানান|লেখা)|আপনি\s+যা\s+লিখেছেন",
+    re.IGNORECASE,
+)
+_LETTER_FOLLOWERS = frozenset(
+    {"is", "was", "are", "were", "and", "or", "also", "seems", "sounds", "would", "could"}
+)
 _LANGUAGE_INSTRUCTIONS: Mapping[str, str] = {
     "en": "Language: write in clear, simple English that a B1 learner can follow.",
     "bn": (
@@ -98,6 +108,7 @@ class CheckOutcome:
     references_evidence: bool
     no_contradiction: bool
     within_length_limits: bool
+    no_wrong_answer_named: bool
     details: tuple[str, ...]
 
     @property
@@ -107,6 +118,7 @@ class CheckOutcome:
             and self.references_evidence
             and self.no_contradiction
             and self.within_length_limits
+            and self.no_wrong_answer_named
         )
 
     def failed_names(self) -> list[str]:
@@ -119,6 +131,8 @@ class CheckOutcome:
             names.append("no_contradiction")
         if not self.within_length_limits:
             names.append("within_length_limits")
+        if not self.no_wrong_answer_named:
+            names.append("no_wrong_answer_named")
         return names
 
 
@@ -163,10 +177,10 @@ def build_transcript(case: ExplainerCase) -> Transcript:
 
 
 def render_explain_prompt(case: ExplainerCase) -> tuple[str, str, str]:
-    """Render ``explain.v1.md`` for one evaluation case without importing ``apps/api``.
+    """Render ``explain.v2.md`` for one evaluation case without importing ``apps/api``.
 
-    Uses a simplified ``rulebook`` value, ``marking_note="(none)"``, and a generic
-    ``error_tag`` placeholder to preserve the MASTER_CONTEXT §2 import boundary.
+    Uses a simplified ``rulebook`` value and a generic ``error_tag`` placeholder to preserve
+    the MASTER_CONTEXT §2 import boundary.
     """
     version_tag, system_tmpl, user_tmpl = _load_explain_prompt()
     transcript = build_transcript(case)
@@ -207,7 +221,6 @@ def render_explain_prompt(case: ExplainerCase) -> tuple[str, str, str]:
             else "(blank)"
         ),
         reason_code=case.reason_code.value,
-        marking_note="(none)",
         correct_answer=correct_display,
         accepted_answers=", ".join(json.dumps(a, ensure_ascii=False) for a in others) or "(none)",
         evidence_time=_time_range(case.evidence.start_s, case.evidence.end_s),
@@ -232,12 +245,14 @@ def score_explanation(explanation: Explanation, case: ExplainerCase) -> CheckOut
     mentions_correct = _check_mentions_correct_answer(explanation.why_wrong, case, details)
     refs_evidence = _check_references_evidence(explanation, case, details)
     no_contra = _check_no_contradiction(full, case, details)
+    no_wrong = _check_no_wrong_answer_named(full, case, details)
 
     return CheckOutcome(
         mentions_correct_answer=mentions_correct,
         references_evidence=refs_evidence,
         no_contradiction=no_contra,
         within_length_limits=within_length,
+        no_wrong_answer_named=no_wrong,
         details=tuple(details),
     )
 
@@ -338,6 +353,50 @@ def _check_no_contradiction(text: str, case: ExplainerCase, details: list[str]) 
     return True
 
 
+def _check_no_wrong_answer_named(text: str, case: ExplainerCase, details: list[str]) -> bool:
+    """explain.v2: the reply never names the learner's answer. Production rejects such a reply
+    (``names_wrong_answer``) and shows its fixed template instead, so this check is the main
+    driver of the live fallback rate. A simplified mirror of production's rule: the learner's
+    answer itself and references to it ("your answer"); production also catches near misses,
+    other numbers and every wrong option."""
+    if reference := _LEARNER_REFERENCE.search(text):
+        details.append(f"Refers to the learner's answer: {reference.group(0)!r}")
+        return False
+    answer = (case.learner_answer or "").strip()
+    if not answer:
+        return True
+    if is_text_answer(case.question_type):
+        named = re.search(rf"(?<!\w){re.escape(answer)}(?!\w)", text, re.IGNORECASE)
+    else:
+        options = {option.key.upper(): option.text for option in case.options or ()}
+        key = answer.upper()
+        named = next(
+            (
+                m
+                for m in re.finditer(rf"(?<![\w']){re.escape(key)}(?![\w'])", text)
+                if _is_letter(m)
+            ),
+            None,
+        )
+        if named is None and options.get(key):
+            named = re.search(rf"(?<!\w){re.escape(options[key])}(?!\w)", text, re.IGNORECASE)
+    if named is not None:
+        details.append(f"Names the learner's answer {answer!r}")
+        return False
+    return True
+
+
+def _is_letter(match: re.Match[str]) -> bool:
+    """ "A" and "I" are also English words ("A good way", "I think"). As option letters they
+    follow "option" or "letter", or come before a verb or a conjunction ("A is", "A and C")."""
+    if match.group(0) not in ("A", "I"):
+        return True
+    if re.search(r"\b(?:option|letter|choice|answer)\s*$", match.string[: match.start()], re.I):
+        return True
+    word = re.match(r"\s+([a-z]+)", match.string[match.end() :])
+    return word is None or word.group(1) in _LETTER_FOLLOWERS
+
+
 # --------------------------------------------------------------------------- evaluation runner
 
 
@@ -403,13 +462,14 @@ def evaluate_explainer(
         "references_evidence",
         "no_contradiction",
         "within_length_limits",
+        "no_wrong_answer_named",
     )
     check_passed: dict[str, int] = dict.fromkeys(check_names, 0)
     passed = 0
     failures: list[ExplainerCaseFailure] = []
     judge_scores: list[float] = []
     judge_passes = 0
-    prompt_version = "explain.v1"
+    prompt_version = "explain.v2"
 
     active_judge: StructuredLLM | None = None
     if llm_judge:
@@ -435,6 +495,8 @@ def evaluate_explainer(
             check_passed["no_contradiction"] += 1
         if outcome.within_length_limits:
             check_passed["within_length_limits"] += 1
+        if outcome.no_wrong_answer_named:
+            check_passed["no_wrong_answer_named"] += 1
 
         failed_checks = outcome.failed_names()
         detail_parts = list(outcome.details)
