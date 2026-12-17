@@ -21,5 +21,35 @@ body {
 }
 
 * { box-sizing: border-box; }
-a, button, input { outline-offset: 3px; }
-a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); }
+a, button, input, select, summary { outline-offset: 3px; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); }
+
+/* Focused fields stop below the sticky exam timer instead of behind it. */
+html { scroll-padding-top: 4.5rem; }
+
+@layer base {
+  /* Tap targets are at least 44 px high. A checkbox or radio gets its size from its label. */
+  button, select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem; }
+}
+
+/* A wide table scrolls inside its box. A shadow shows on each side that hides more columns. */
+@utility scroll-x {
+  position: relative; /* keeps the hidden labels inside from widening the page */
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, #fff 30%, transparent) left / 3rem 100%,
+    linear-gradient(to left, #fff 30%, transparent) right / 3rem 100%,
+    linear-gradient(to right, rgb(23 32 51 / 35%), transparent) left / 1rem 100%,
+    linear-gradient(to left, rgb(23 32 51 / 35%), transparent) right / 1rem 100%;
+  background-color: #fff;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

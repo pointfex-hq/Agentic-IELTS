@@ -34,6 +34,7 @@ export function FeedbackRoute() {
 export function FeedbackScreen({ attemptId }: { attemptId: string }) {
   const [lang, setLang] = useState<FeedbackLang>("en");
   const [selected, setSelected] = useState<string>();
+  const transcriptRef = useRef<HTMLElement>(null);
 
   const attempt = useQuery({
     queryKey: ["attempt", attemptId],
@@ -84,7 +85,7 @@ export function FeedbackScreen({ attemptId }: { attemptId: string }) {
   const switching = feedback.isPlaceholderData;
 
   return (
-    <main className="space-y-6" aria-labelledby="feedback-heading">
+    <article className="space-y-6" aria-labelledby="feedback-heading">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 id="feedback-heading" className="text-display text-ink">Feedback</h1>
@@ -95,6 +96,7 @@ export function FeedbackScreen({ attemptId }: { attemptId: string }) {
             <button
               key={value}
               type="button"
+              lang={value}
               aria-pressed={lang === value}
               onClick={() => setLang(value)}
               className="rounded border border-line px-3 py-2 aria-pressed:bg-brand-soft"
@@ -119,7 +121,12 @@ export function FeedbackScreen({ attemptId }: { attemptId: string }) {
                 item={explanations.get(row.question_id)}
                 switching={switching}
                 selected={row.question_id === selected}
-                onListen={() => setSelected(row.question_id)}
+                lang={lang}
+                onListen={() => {
+                  setSelected(row.question_id);
+                  // The transcript can be far from the card, so the keyboard goes along.
+                  transcriptRef.current?.focus();
+                }}
               />
             ))}
         </section>
@@ -129,11 +136,14 @@ export function FeedbackScreen({ attemptId }: { attemptId: string }) {
           selected={selectedResult}
           transcript={transcript.data}
           transcriptFailed={transcript.isError}
+          ref={transcriptRef}
         />
       </div>
-    </main>
+    </article>
   );
 }
+
+const listenButtonId = (questionId: string) => `listen-${questionId}`;
 
 function FeedbackCard({
   row,
@@ -141,6 +151,7 @@ function FeedbackCard({
   item,
   switching,
   selected,
+  lang,
   onListen,
 }: {
   row: QuestionResult;
@@ -148,17 +159,19 @@ function FeedbackCard({
   item: FeedbackItem | undefined;
   switching: boolean;
   selected: boolean;
+  lang: FeedbackLang;
   onListen: () => void;
 }) {
   const explanation = item?.explanation;
+  const headingId = `question-${row.question_id}`;
   return (
     <article className="rounded-xl border border-line/30 bg-surface p-5">
-      <h2 className="font-bold">{prompt}</h2>
+      <h2 id={headingId} className="font-bold">{prompt}</h2>
       <p className="mt-2 text-sm"><span className="text-muted">Your answer: </span>{answerText(row.response)}</p>
       <p className="text-sm"><span className="text-muted">Correct answer: </span>{correctText(row.correct_answer)}</p>
       {explanation ? (
-        <div className={switching ? "opacity-60" : undefined}>
-          <span className="mt-3 inline-block rounded bg-brand-soft px-2 py-1 text-sm">
+        <div lang={lang} className={switching ? "opacity-60" : undefined}>
+          <span lang="en" className="mt-3 inline-block rounded bg-brand-soft px-2 py-1 text-sm">
             {explanation.error_tag.replaceAll("_", " ")}
           </span>
           <p className="mt-3">{explanation.why_wrong}</p>
@@ -169,8 +182,10 @@ function FeedbackCard({
         <p className="mt-3 text-muted">Explanation is being prepared.</p>
       )}
       <button
+        id={listenButtonId(row.question_id)}
         type="button"
         aria-pressed={selected}
+        aria-describedby={headingId}
         onClick={onListen}
         className="mt-4 rounded border border-line px-3 py-2 font-semibold"
       >
@@ -182,10 +197,11 @@ function FeedbackCard({
 
 function FeedbackLoading() {
   return (
-    <main aria-busy="true" className="space-y-4">
+    <div className="space-y-4">
+      <p role="status" className="sr-only">Loading feedback…</p>
       <div className="h-10 w-48 animate-pulse rounded bg-slate-100" />
       <div className="h-48 animate-pulse rounded-xl bg-slate-100" />
-    </main>
+    </div>
   );
 }
 
@@ -195,24 +211,27 @@ function TranscriptViewer({
   selected,
   transcript,
   transcriptFailed,
+  ref,
 }: {
   attemptId: string;
   sectionNo: number | undefined;
   selected: QuestionResult | undefined;
   transcript: SectionTranscript | undefined;
   transcriptFailed: boolean;
+  ref: Ref<HTMLElement>;
 }) {
   const evidenceRef = useRef<HTMLParagraphElement>(null);
   const evidence = selected?.evidence;
   const evidenceIndex = transcript && evidence ? evidenceLineIndex(transcript.segments, evidence) : -1;
 
   useEffect(() => {
-    evidenceRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    evidenceRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
   }, [selected?.question_id, transcript, evidenceIndex]);
 
   if (!selected || !evidence || sectionNo === undefined) {
     return (
-      <aside className="rounded-xl border border-line/30 p-5 text-muted">
+      <aside ref={ref} tabIndex={-1} aria-label="Transcript" className="rounded-xl border border-line/30 p-5 text-muted">
         Choose an answer to see its transcript evidence.
       </aside>
     );
@@ -220,7 +239,7 @@ function TranscriptViewer({
 
   const playWindow = evidenceWindow(evidence);
   return (
-    <aside className="space-y-4 rounded-xl border border-line/30 bg-surface p-5" aria-label="Transcript">
+    <aside ref={ref} tabIndex={-1} className="space-y-4 rounded-xl border border-line/30 bg-surface p-5" aria-label="Transcript">
       <h2 className="text-lg font-bold">Transcript</h2>
       {transcriptFailed && <p role="alert">We couldn’t load the transcript. Please try again.</p>}
       {!transcript && !transcriptFailed && <p role="status">Loading transcript…</p>}
@@ -248,6 +267,13 @@ function TranscriptViewer({
           return data;
         }}
       />
+      <button
+        type="button"
+        onClick={() => document.getElementById(listenButtonId(selected.question_id))?.focus()}
+        className="rounded border border-line px-3 py-2 font-semibold"
+      >
+        Back to the answer
+      </button>
     </aside>
   );
 }

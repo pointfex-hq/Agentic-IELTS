@@ -36,3 +36,7 @@ the browser and checks that an edit is saved after reconnecting.
 Failed cases retain a trace and screenshot under `var/playwright`. To inspect
 a trace, run `pnpm -C apps/web exec playwright show-trace <path-to-trace.zip>`
 with the trace path relative to `apps/web` or an absolute path.
+
+`a11y.pw.ts` is different: it mocks the API in the browser, so it needs neither the API nor a
+database. Run it alone with `pnpm -C apps/web exec playwright test a11y` after a build. See
+`docs/a11y.md`.
