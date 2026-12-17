@@ -350,6 +350,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     logging.basicConfig(format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("graphs").setLevel(logging.INFO)
+    logging.getLogger("asr").setLevel(logging.INFO)  # alignment coverage
     logging.getLogger("batch").setLevel(logging.INFO)
     if args.command == "batch":
         try:

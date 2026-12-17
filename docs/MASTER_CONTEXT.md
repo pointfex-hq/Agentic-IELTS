@@ -307,14 +307,14 @@ Band is computed only when the attempt includes all 4 sections (40 questions). P
 
 ## §9 Content pipeline (LangGraph, `apps/pipeline`)
 
-State (`GenerationState`, Pydantic): `section_no, topic, accent_profile, blueprint_slice, script, audio_id, audio, transcript, groups, validation, retry_count, status, cost_usd`. `audio` is the TTS result without file paths: `duration_s, sample_rate, speakers, turns:[{index, speaker_id, text, start_s, end_s}]`.
+State (`GenerationState`, Pydantic): `section_no, topic, accent_profile, blueprint_slice, script, audio_id, audio, transcript, needs_transcript_review, groups, validation, retry_count, status, cost_usd`. `audio` is the TTS result without file paths: `duration_s, sample_rate, speakers, turns:[{index, speaker_id, text, start_s, end_s}]`.
 
 Nodes (file in `apps/pipeline/nodes/`, owner in brackets):
 1. `plan_section` [C]: choose topic, speakers, question types from blueprint + Rule Book.
 2. `write_script` [C, L-13]: LLM writes the script, plants "answer-bearing facts" with natural distractors.
 3. `check_script` [C]: word count (about 150 words/min x target duration, +-10%), speaker count by section type, no stage directions or markup.
 4. `synthesize_audio` [C, L-08]: TTS, one voice per speaker. Stores the MP3 through the AudioStore, creates its `audios` row (`source` `tts`, `qa_status` `pending`) and sets `audio_id` and `audio`.
-5. `transcribe_align` [C, L-08/L-11; word level = stretch L-09]: MVP builds a `script_aligned` transcript from the per-turn timings returned by TTS (turn-level timestamps, `words` empty). Word-level timestamps via ASR (L-09) are a later improvement.
+5. `transcribe_align` [C, L-08/L-11; word level = stretch L-09]: builds a `script_aligned` transcript from the per-turn timings returned by TTS (turn-level timestamps, `words` empty). With `ASR_PROVIDER` set, the audio is also transcribed and every script word gets its ASR time (L-09); coverage below 95% is a warning. Audio without a script (a real recording) is only transcribed (`asr`) and sets `needs_transcript_review`.
 6. `store_transcript` [C, L-11]: persist transcript.
 7. `generate_questions` [B, L-14]: structured output `QuestionGroup`s from the **full section transcript** and Rule Book generation rules.
 8. `extract_keys_evidence` [B, L-15]: for each question: `correct_answer`, `accepted_answers`, exact `quote`, timestamps (via `find_quote`), `distractor_note`, `difficulty`.
@@ -325,7 +325,7 @@ Nodes (file in `apps/pipeline/nodes/`, owner in brackets):
 Edges: `validate_solver` fail and `retry_count < 2` -> back to `generate_questions` with the validator's feedback in the prompt. Fail after retries -> `needs_human`. Checkpointer: PostgreSQL (`langgraph-checkpoint-postgres`) so a run can resume.
 Assembly: `listening-gen assemble` combines four validated sections into one `tests` row, numbers questions 1..40, status `draft`. A test becomes `published` only when all 40 questions are `approved`.
 
-Audio source rule: default is TTS (script is known, transcript is exact). Real recordings (later) go through ASR (stretch task L-09) and need human transcript review. In the MVP, evidence timestamps are turn-level (start/end of the turn that contains the quote).
+Audio source rule: default is TTS (script is known, transcript is exact). Real recordings (later) go through ASR (stretch task L-09) and need human transcript review. Without word timings, evidence timestamps are turn-level (start/end of the turn that contains the quote).
 
 ---
 
