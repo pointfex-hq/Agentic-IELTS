@@ -414,7 +414,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Recommendations */
+        /**
+         * Recommendations
+         * @description Up to 3 practice sets (single sections) the learner has not attempted, for their
+         *     weakest question type, with a short tip. Empty when every published set is attempted.
+         */
         get: operations["recommendations_api_v1_me_recommendations_get"];
         put?: never;
         post?: never;
@@ -1125,13 +1129,42 @@ export interface components {
         ReasonCode: "correct" | "blank" | "wrong" | "spelling_near_miss" | "plural_mismatch" | "exceeds_word_limit" | "invalid_option";
         /**
          * Recommendation
+         * @description One practice set (a single section of a published test) the learner has not attempted
+         *     yet, chosen by code (§11). All recommendations of one response share ``question_type``,
+         *     ``reason`` and ``tip``.
          * @example {
          *       "question_type": "mcq_single",
+         *       "question_types": [
+         *         "mcq_single",
+         *         "matching"
+         *       ],
+         *       "reason": "weakest_type",
+         *       "section_no": 3,
+         *       "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
          *       "tip": "Read all options before the audio starts. Listen for the speaker correcting themselves."
          *     }
          */
         Recommendation: {
+            /** @description The type this set is recommended for. */
             question_type: components["schemas"]["QuestionType"];
+            /**
+             * Question Types
+             * @description Every question type in the set, in question order.
+             */
+            question_types: components["schemas"]["QuestionType"][];
+            /**
+             * Reason
+             * @description weakest_type: lowest accuracy among types with at least 10 answers. least_practiced: no type has 10 answers yet, so the type with the fewest.
+             * @enum {string}
+             */
+            reason: "weakest_type" | "least_practiced";
+            /** Section No */
+            section_no: number;
+            /**
+             * Test Id
+             * Format: uuid
+             */
+            test_id: string;
             /** Tip */
             tip: string | null;
         };

@@ -372,16 +372,36 @@ class ProgressSummary(BaseModel):
     )
 
 
+RecommendationReason = Literal["weakest_type", "least_practiced"]
+
+
 class Recommendation(BaseModel):
+    """One practice set (a single section of a published test) the learner has not attempted
+    yet, chosen by code (§11). All recommendations of one response share ``question_type``,
+    ``reason`` and ``tip``."""
+
     model_config = _example(
         {
+            "test_id": _TEST_ID,
+            "section_no": 3,
             "question_type": "mcq_single",
+            "question_types": ["mcq_single", "matching"],
+            "reason": "weakest_type",
             "tip": "Read all options before the audio starts. Listen for the speaker "
             "correcting themselves.",
         }
     )
 
-    question_type: QuestionType
+    test_id: UUID
+    section_no: SectionNo
+    question_type: QuestionType = Field(description="The type this set is recommended for.")
+    question_types: list[QuestionType] = Field(
+        description="Every question type in the set, in question order."
+    )
+    reason: RecommendationReason = Field(
+        description="weakest_type: lowest accuracy among types with at least 10 answers. "
+        "least_practiced: no type has 10 answers yet, so the type with the fewest."
+    )
     tip: str | None
 
 

@@ -259,7 +259,7 @@ Errors always use `{"error":{"code":"snake_case_code","message":"human text"}}` 
 | `POST /attempts/{id}/submit` | lock, grade, score, enqueue feedback |
 | `GET /attempts/{id}/result` | raw, accuracy_percent (0–100), band estimate, section/type scores, per-question graded rows with correct answer + evidence (only after submit) |
 | `GET /attempts/{id}/feedback?lang=en|bn` | explanations of wrong and blank answers in `lang` (default `FEEDBACK_DEFAULT_LANG`); `status: pending|ready` for polling. When `ready`, every item has an explanation: the LLM's, or the deterministic fallback text (§11). The first request in a language starts its explanations |
-| `GET /me/progress`, `GET /me/recommendations` | progress + next practice |
+| `GET /me/progress`, `GET /me/recommendations` | progress + next practice: up to 3 `Recommendation{test_id, section_no, question_type, question_types, reason, tip}`, one practice set (single section) each; `reason` is `weakest_type` or `least_practiced` |
 | `GET /admin/questions?status&test_id`, `GET/PATCH /admin/questions/{id}`, `POST /admin/questions/{id}/approve|reject` `{reason}`, `POST /admin/tests/{id}/publish`, `POST /admin/audio` (raw MP3 body, returns `{id, storage_key}` of the new `audios` row) | review tool + uploads; a test publishes only when all 40 questions are approved |
 | `GET /health`, `GET /ready` | ops |
 
@@ -354,6 +354,7 @@ Flow after `POST /submit`: grade (sync) -> score -> response returns -> backgrou
 - Fallback if the LLM fails: deterministic template (correct answer + evidence quote + tag), stored as `ready`. If an answer's stored data cannot be read, a fixed "explanation unavailable" text is stored as `failed`. Both templates are English only for now, also for a `bn` request. Learners always get text.
 - Progress: update `user_type_stats` and `user_error_stats` once per attempt (idempotent via `progress_processed_attempts`).
 - Recommendation: weakest question type by accuracy (min 10 attempted answers, else the least-seen type) plus top error tags, choose an unseen approved practice set. LLM writes only a 2-sentence tip from structured stats.
+  A practice set is one section of a published test that no attempt of the learner includes. The type is chosen among the types of those sets; up to 3 sets of it, newest test first; ties follow the `QuestionType` order. The tip input is the type, the accuracy rounded to 10 % and the type's top error tag; if the LLM fails, a fixed tip per error tag.
 
 ---
 
