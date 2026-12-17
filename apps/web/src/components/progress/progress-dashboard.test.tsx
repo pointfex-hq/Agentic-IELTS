@@ -38,7 +38,11 @@ const recordedProgress = {
 } satisfies components["schemas"]["ProgressSummary"];
 
 const nextPractice = [{
+  test_id: "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+  section_no: 1,
   question_type: "form_completion",
+  question_types: ["form_completion", "mcq_single"],
+  reason: "weakest_type",
   tip: "Check how many words you may use before you listen.",
 }] satisfies components["schemas"]["Recommendation"][];
 

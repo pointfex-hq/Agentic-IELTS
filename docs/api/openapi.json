@@ -1432,15 +1432,52 @@
         "type": "string"
       },
       "Recommendation": {
+        "description": "One practice set (a single section of a published test) the learner has not attempted\nyet, chosen by code (\u00a711). All recommendations of one response share ``question_type``,\n``reason`` and ``tip``.",
         "examples": [
           {
             "question_type": "mcq_single",
+            "question_types": [
+              "mcq_single",
+              "matching"
+            ],
+            "reason": "weakest_type",
+            "section_no": 3,
+            "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
             "tip": "Read all options before the audio starts. Listen for the speaker correcting themselves."
           }
         ],
         "properties": {
           "question_type": {
-            "$ref": "#/components/schemas/QuestionType"
+            "$ref": "#/components/schemas/QuestionType",
+            "description": "The type this set is recommended for."
+          },
+          "question_types": {
+            "description": "Every question type in the set, in question order.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionType"
+            },
+            "title": "Question Types",
+            "type": "array"
+          },
+          "reason": {
+            "description": "weakest_type: lowest accuracy among types with at least 10 answers. least_practiced: no type has 10 answers yet, so the type with the fewest.",
+            "enum": [
+              "weakest_type",
+              "least_practiced"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "section_no": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Section No",
+            "type": "integer"
+          },
+          "test_id": {
+            "format": "uuid",
+            "title": "Test Id",
+            "type": "string"
           },
           "tip": {
             "anyOf": [
@@ -1455,7 +1492,11 @@
           }
         },
         "required": [
+          "test_id",
+          "section_no",
           "question_type",
+          "question_types",
+          "reason",
           "tip"
         ],
         "title": "Recommendation",
@@ -3798,6 +3839,7 @@
     },
     "/api/v1/me/recommendations": {
       "get": {
+        "description": "Up to 3 practice sets (single sections) the learner has not attempted, for their\nweakest question type, with a short tip. Empty when every published set is attempted.",
         "operationId": "recommendations_api_v1_me_recommendations_get",
         "responses": {
           "200": {
