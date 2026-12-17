@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Audio
-         * @description Store an uploaded MP3 and create its ``audios`` row.
+         * @description Store an uploaded MP3 and create its ``audios`` row; return its id and storage key.
          *
          *     The body is raw audio bytes (L-04 contract), so metadata that cannot be derived
          *     from the bytes stays neutral: ``duration_s=0.0``, ``source='tts'``,
@@ -496,6 +496,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdminAudioUpload
+         * @description The ``audios`` row created by ``POST /admin/audio``, so the caller can link it.
+         * @example {
+         *       "id": "7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7",
+         *       "storage_key": "audio/7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7.mp3"
+         *     }
+         */
+        AdminAudioUpload: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Storage Key */
+            storage_key: string;
+        };
         /** AdminGroup */
         AdminGroup: {
             /** Allow Reuse */
@@ -1482,7 +1499,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AdminAudioUpload"];
                 };
             };
             /** @description Unprocessable Entity */

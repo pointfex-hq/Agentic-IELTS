@@ -217,6 +217,20 @@ class SignedAudio(BaseModel):
     expires_at: datetime
 
 
+class AdminAudioUpload(BaseModel):
+    """The ``audios`` row created by ``POST /admin/audio``, so the caller can link it."""
+
+    model_config = _example(
+        {
+            "id": "7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7",
+            "storage_key": "audio/7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7.mp3",
+        }
+    )
+
+    id: UUID
+    storage_key: str
+
+
 class SectionScore(BaseModel):
     section_no: SectionNo
     raw_score: int

@@ -1,6 +1,32 @@
 {
   "components": {
     "schemas": {
+      "AdminAudioUpload": {
+        "description": "The ``audios`` row created by ``POST /admin/audio``, so the caller can link it.",
+        "examples": [
+          {
+            "id": "7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7",
+            "storage_key": "audio/7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7.mp3"
+          }
+        ],
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "storage_key": {
+            "title": "Storage Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "storage_key"
+        ],
+        "title": "AdminAudioUpload",
+        "type": "object"
+      },
       "AdminGroup": {
         "properties": {
           "allow_reuse": {
@@ -2062,7 +2088,7 @@
   "paths": {
     "/api/v1/admin/audio": {
       "post": {
-        "description": "Store an uploaded MP3 and create its ``audios`` row.\n\nThe body is raw audio bytes (L-04 contract), so metadata that cannot be derived\nfrom the bytes stays neutral: ``duration_s=0.0``, ``source='tts'``,\n``qa_status='pending'``. The content pipeline later fills the real values.",
+        "description": "Store an uploaded MP3 and create its ``audios`` row; return its id and storage key.\n\nThe body is raw audio bytes (L-04 contract), so metadata that cannot be derived\nfrom the bytes stays neutral: ``duration_s=0.0``, ``source='tts'``,\n``qa_status='pending'``. The content pipeline later fills the real values.",
         "operationId": "upload_audio_api_v1_admin_audio_post",
         "parameters": [
           {
@@ -2098,7 +2124,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAudioUpload"
+                }
               }
             },
             "description": "Successful Response"
