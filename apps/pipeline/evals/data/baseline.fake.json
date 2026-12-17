@@ -1,0 +1,16 @@
+{
+  "description": "Stored golden-set baseline for validator and explainer evaluations.",
+  "mode": "fake",
+  "metrics": {
+    "validator_precision": 1.0,
+    "validator_recall": 1.0,
+    "validator_false_reject_rate": 0.0,
+    "explainer_pass_rate": 1.0
+  },
+  "thresholds": {
+    "max_precision_drop": 0.02,
+    "max_recall_drop": 0.02,
+    "max_false_reject_increase": 0.02,
+    "max_explainer_pass_rate_drop": 0.02
+  }
+}
