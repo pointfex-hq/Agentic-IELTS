@@ -166,6 +166,32 @@ def align_words(texts: Sequence[str], heard: Sequence[Word]) -> Alignment:
     return Alignment(words, matched / len(known))
 
 
+def share_time(words: Sequence[Word]) -> list[Word]:
+    """Give every word a duration: evidence needs ``start_s < end_s``.
+
+    Words without one (ASR returns some, and clamping can make more) share the time of the
+    word before them, or of the next one at the start. Empty when no word has a duration.
+    """
+    groups: list[list[Word]] = []
+    waiting: list[Word] = []  # words without a duration before the first one that has it
+    for word in words:
+        if word.start_s < word.end_s:
+            groups.append([*waiting, word])
+            waiting = []
+        elif groups:
+            groups[-1].append(word)
+        else:
+            waiting.append(word)
+    shared: list[Word] = []
+    for group in groups:
+        spans = _spread([len(word.w) for word in group], group[0].start_s, group[-1].end_s)
+        shared += [
+            Word(w=word.w, start_s=start_s, end_s=end_s)
+            for word, (start_s, end_s) in zip(group, spans, strict=True)
+        ]
+    return shared
+
+
 def timed_segments(
     speakers: Sequence[str], texts: Sequence[str], words: Sequence[list[Word]]
 ) -> list[Segment]:
@@ -179,7 +205,7 @@ def timed_segments(
                 end_s=timed[-1].end_s if timed else before_s,
                 speaker=speaker,
                 text=text,
-                words=timed,
+                words=share_time(timed),
             )
         )
     return segments

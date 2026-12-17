@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, BinaryIO
 from uuid import UUID, uuid4
 
 import pytest
-from asr.align import align_to_script, align_words
+from asr.align import align_to_script, align_words, share_time
 from asr.base import ASRProviderError, GoogleCloudSpeechToTextProvider, OpenAIWhisperProvider
 from asr.transcribe import _convert_to_wav, asr_provider_from_env, transcribe
 from asr.transcribe import main as transcribe_main
@@ -179,6 +179,20 @@ def test_words_missed_at_the_edges_stay_next_to_the_heard_ones() -> None:
     ]
 
 
+def test_words_without_a_duration_share_their_neighbours_time() -> None:
+    words = [
+        Word(w=w, start_s=start, end_s=end)
+        for w, start, end in (("so", 1, 1), ("ab", 1, 3), ("cd", 3, 3), ("ef", 4, 5))
+    ]
+    assert _times(share_time(words)) == [
+        ("so", 1, 1.667),
+        ("ab", 1.667, 2.333),
+        ("cd", 2.333, 3),
+        ("ef", 4, 5),
+    ]
+    assert share_time(words[:1]) == []
+
+
 def test_times_never_go_backwards_whatever_was_heard() -> None:
     script = "the quick brown fox jumps over the lazy dog and the cat sat on the mat"
     for heard in (
@@ -273,10 +287,11 @@ def test_transcribe_repairs_overlapping_times_and_rejects_bad_ones(tmp_path: Pat
         Word(w="two", start_s=0.8, end_s=0.9),
     ]
     result = transcribe(audio, provider=FakeASR(_reply("One two", words)))
-    assert _times(result.segments[0].words) == [("One", 0, 1), ("two", 1, 1)]
+    assert _times(result.segments[0].words) == [("One", 0, 0.5), ("two", 0.5, 1)]
     for text, bad in (
         ("", []),
         ("Words but no times", []),
+        ("\u2014", _spoken("words")),
         ("x", [Word(w="x", start_s=math.nan, end_s=1)]),
     ):
         with pytest.raises(ASRProviderError, match="fake_asr returned"):
@@ -404,6 +419,23 @@ def test_node_adds_word_times_inside_the_measured_turns() -> None:
     assert _times(transcript.segments[1].words)[0] == ("Is", 1.5, 1.8)
     # Evidence is now found at word level.
     assert find_quote(transcript, "Greenwood") == (2.0, 2.9, 100)
+
+
+def test_node_gives_every_word_a_time_inside_its_turn() -> None:
+    """A one-word quote must not lose its evidence because the ASR time drifted."""
+    late = [word.model_copy(update={"start_s": 3.2, "end_s": 3.4}) for word in HEARD[4:]]
+    asr = FakeASR(_reply("Hello there. Is it Greenwood?", HEARD[:4] + late))
+    transcript = transcribe_align(_tts_state(), asr=asr, store=STORE).transcript
+    assert transcript is not None
+    found = find_quote(transcript, "Greenwood")
+    assert found is not None and 1.5 <= found[0] < found[1] <= 3.0
+
+    # Nothing was heard during the second turn: it keeps its turn timing.
+    early = [word.model_copy(update={"start_s": 1.2, "end_s": 1.4}) for word in HEARD[2:]]
+    asr = FakeASR(_reply("Hello there. Is it Greenwood?", HEARD[:2] + early))
+    transcript = transcribe_align(_tts_state(), asr=asr, store=STORE).transcript
+    assert transcript is not None and transcript.segments[1].words == []
+    assert find_quote(transcript, "Greenwood") == (1.5, 3.0, 100)
 
 
 def test_node_keeps_turn_timings_when_the_asr_fails(caplog: pytest.LogCaptureFixture) -> None:

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, Self
 from uuid import UUID
 
-from asr.align import align_to_script
+from asr.align import align_to_script, share_time
 from asr.base import ASRProvider, ASRProviderError
 from asr.transcribe import asr_provider_from_env, transcribe
 from models import Script
@@ -111,9 +111,11 @@ def _with_word_timings(
 
 
 def _inside(words: list[Word], turn: Segment) -> list[Word]:
-    """Keep word times within their turn."""
+    """Keep word times within their turn. Empty (turn timing) when none of them fall in it."""
 
     def clamp(seconds: float) -> float:
         return min(max(seconds, turn.start_s), turn.end_s)
 
-    return [Word(w=word.w, start_s=clamp(word.start_s), end_s=clamp(word.end_s)) for word in words]
+    return share_time(
+        [Word(w=word.w, start_s=clamp(word.start_s), end_s=clamp(word.end_s)) for word in words]
+    )

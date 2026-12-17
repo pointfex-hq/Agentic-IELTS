@@ -121,7 +121,7 @@ def _clean(raw: Transcript, audio_id: UUID, provider: str) -> Transcript:
         speakers += [segment.speaker.strip() or "unknown"] * len(sentences)
         heard += segment.words
     heard = _ordered(heard, provider)
-    if not texts or not heard:
+    if not heard or not any(char.isalnum() for text in texts for char in text):
         raise ASRProviderError(f"{provider} returned no words with timestamps")
     return Transcript(
         audio_id=audio_id,
