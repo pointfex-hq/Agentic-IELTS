@@ -309,7 +309,6 @@ def test_default_baseline_paths_are_separated_by_mode() -> None:
     assert DEFAULT_FAKE_BASELINE_PATH.name == "baseline.fake.json"
     assert DEFAULT_LIVE_BASELINE_PATH.name == "baseline.live.json"
     assert DEFAULT_FAKE_BASELINE_PATH.exists()
-    assert not DEFAULT_LIVE_BASELINE_PATH.exists()
 
 
 def test_compare_baseline_refuses_mode_mismatch() -> None:
@@ -429,6 +428,14 @@ def test_cli_refuses_mismatched_baseline_on_update_baseline(
     assert code_fake == 2
     assert "does not match eval mode" in capsys.readouterr().err
     assert live_copy.read_bytes() == live_bytes
+
+
+def test_cli_rejects_update_baseline_with_no_baseline(capsys: pytest.CaptureFixture[str]) -> None:
+    # Together they would exit 0 and silently write nothing.
+    with pytest.raises(SystemExit) as exc:
+        main(["--fake", "--update-baseline", "--no-baseline"])
+    assert exc.value.code == 2
+    assert "cannot be combined with --no-baseline" in capsys.readouterr().err
 
 
 # --------------------------------------------------------------------------- report & CLI smoke

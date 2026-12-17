@@ -205,7 +205,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.update_baseline and args.no_baseline:
+        parser.error("--update-baseline cannot be combined with --no-baseline")
     mode: EvalMode = "live" if args.live else "fake"
     baseline_path: Path | None = (
         None if args.no_baseline else (args.baseline or default_baseline_path(mode))
