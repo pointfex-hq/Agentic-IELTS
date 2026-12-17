@@ -47,7 +47,7 @@ DEFAULT_PATCH_DIR = Path("var/calibration")
 class Answer:
     attempt_id: UUID
     question_id: UUID
-    test_title: str
+    test_title: str  # unique label, see _LABELLED_TESTS
     section_no: int
     number: int
     question_type: str
@@ -59,7 +59,7 @@ class Answer:
 class Attempt:
     attempt_id: UUID
     user_id: UUID
-    test_title: str
+    test_title: str  # unique label, see _LABELLED_TESTS
     full: bool  # all four sections: raw score and band estimate apply to the whole test
     raw_score: int
     band_estimate: float | None
@@ -70,18 +70,23 @@ class Cursor(Protocol):
     def fetchall(self) -> list[tuple[Any, ...]]: ...
 
 
-ATTEMPTS_QUERY = """
+# Titles are not unique (a new version of a published test may keep its title, §5), and the
+# report groups by this label: a shared title gets the start of the test id.
+_LABELLED_TESTS = """(SELECT id, CASE WHEN count(*) OVER (PARTITION BY title) > 1
+  THEN title || ' (' || left(id::text, 8) || ')' ELSE title END AS title FROM tests)"""
+
+ATTEMPTS_QUERY = f"""
 SELECT a.id, a.user_id, t.title, cardinality(a.section_nos)=4, coalesce(a.raw_score,0),
   a.band_estimate
-FROM attempts a JOIN tests t ON t.id=a.test_id
+FROM attempts a JOIN {_LABELLED_TESTS} t ON t.id=a.test_id
 WHERE a.status='submitted' AND (%(cohort)s::uuid[] IS NULL OR a.user_id=ANY(%(cohort)s::uuid[]))
 ORDER BY t.title, a.id
 """
 
-ANSWERS_QUERY = """
+ANSWERS_QUERY = f"""
 SELECT a.id, q.id, t.title, s.section_no, q.number, g.type, q.difficulty,
   coalesce(r.is_correct,false)
-FROM attempts a JOIN tests t ON t.id=a.test_id JOIN answers r ON r.attempt_id=a.id
+FROM attempts a JOIN {_LABELLED_TESTS} t ON t.id=a.test_id JOIN answers r ON r.attempt_id=a.id
 JOIN questions q ON q.id=r.question_id JOIN question_groups g ON g.id=q.group_id
 JOIN sections s ON s.id=g.section_id
 WHERE a.status='submitted' AND (%(cohort)s::uuid[] IS NULL OR a.user_id=ANY(%(cohort)s::uuid[]))
@@ -142,7 +147,7 @@ def point_biserial(item: Sequence[int], rest: Sequence[float]) -> float | None:
 @dataclass(frozen=True)
 class QuestionStats:
     question_id: UUID
-    test_title: str
+    test_title: str  # unique label, see _LABELLED_TESTS
     number: int
     question_type: str
     difficulty: int
@@ -205,7 +210,7 @@ def suggested_difficulty(p: float) -> int:
 @dataclass(frozen=True)
 class DifficultyUpdate:
     question_id: UUID
-    test_title: str
+    test_title: str  # unique label, see _LABELLED_TESTS
     number: int
     current: int
     suggested: int

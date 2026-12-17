@@ -286,6 +286,19 @@ def test_load_reads_only_submitted_attempts_of_the_cohort() -> None:
                 everyone, _ = cal.load(db, None)
                 assert {item.attempt_id for item in everyone} == {submitted, other}
                 assert {item.full for item in everyone} == {True, False}
+
+                # A second version with the same title is a separate test in the report.
+                version2 = uuid4()
+                db.execute("INSERT INTO tests VALUES (%s,'Test 1')", (version2,))
+                db.execute("UPDATE attempts SET test_id=%s WHERE id=%s", (version2, other))
+                everyone, rows = cal.load(db, None)
+                labels = {
+                    submitted: f"Test 1 ({str(test)[:8]})",
+                    other: f"Test 1 ({str(version2)[:8]})",
+                }
+                assert {item.attempt_id: item.test_title for item in everyone} == labels
+                assert {row.attempt_id: row.test_title for row in rows} == labels
+                assert len(cal.section_scores(rows)) == 2
         finally:
             connection.rollback()
 
