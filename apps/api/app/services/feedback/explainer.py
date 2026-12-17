@@ -6,13 +6,16 @@
 * The LLM gets the question, the learner's answer, the correct answer, the evidence quote,
   the transcript window (20 s either side of the evidence) and the Rule Book rule for the
   reason code. Temperature 0.3 (§10). It returns an ``Explanation`` (§6).
-* Code checks every reply (``check_explanation``). The reply must say which answer is
-  correct ("The correct answer is ...", or the same claim in Bangla), and the real grader
-  must accept every answer it calls correct. Every quote of 4+ words must come from the
-  transcript window or the task text (P5). Otherwise the reply is thrown away.
+* Code checks every reply (``check_explanation``) with closed rules. The reply must never
+  name a wrong answer (``wrong_answer_mentions``): not the learner's answer, not a near miss
+  of the key, not a wrong option. It must say which answer is correct ("The correct answer
+  is ...", or the same claim in Bangla), and the real grader must accept every answer it
+  calls correct. Every quote of 4+ words must come from the transcript window or the task
+  text (P5). Otherwise the reply is thrown away.
 * If the LLM is off, fails, or its reply is thrown away, the learner gets
   ``fallback_explanation``: a fixed template with the correct answer, the evidence quote and
-  the reason (§11).
+  the reason (§11). A reused or repeated letter and an answer that is not an option never go
+  to the LLM: the mark comes from a marking rule that the template states exactly.
 * Only replies that pass the checks are cached in ``llm_cache`` (the L-33 ``ResultCache``),
   by question, normalized response, prompt version and language.
 * The LLM may only choose the tags §11 gives it; the other tags come from rules in code.
@@ -229,62 +232,8 @@ _QUOTED_ANSWER_FIRST = re.compile(
     rf"(?P<claim>{_QUOTED_CLAIM})(?:{_EN_ANSWER_FIRST}|{_BN_ANSWER_FIRST})",
     re.IGNORECASE | re.MULTILINE,
 )
-# Bangla negates after the value: "সঠিক উত্তর \"X\" নয়" (the correct answer is not X).
-_BN_NEGATED_AFTER = re.compile(rf"\s*{_BN_NOT}")
-_BN_ENDS_NEGATED = re.compile(rf"(?:^|\s){_BN_NOT}\s*$")
-# The learner's belief, "you may have thought ..." / "আপনি হয়তো ভেবেছিলেন ...", reports a
-# mistake. The LLM's own hedging ("we can assume", "it seems") does not: it still claims.
-_LEARNER = r"\b(?:you|learners?|students?|listeners?|people|many|some)\b"
-_BELIEF_VERB = (
-    r"(?:think|thinks|thinking|thought|believe[ds]?|believing|assume[ds]?|assuming"
-    r"|guess(?:ed|es)?|expect(?:s|ed)?|feel|feels|felt)\b"
-)
-_BN_LEARNER_BELIEF = rf"(?:আপনি|আপনার|অনেকে|শিক্ষার্থীরা)[^।\n]{{0,40}}?(?:ভেবে|মনে\s*কর)[{_BN}]*"
-_LEARNER_BELIEF = re.compile(
-    rf"{_LEARNER}(?:\s+[\w']+){{0,3}}?\s+{_BELIEF_VERB}|{_BN_LEARNER_BELIEF}", re.IGNORECASE
-)
-_REPORTED_BELIEF = re.compile(
-    rf"(?:{_LEARNER}(?:\s+[\w']+){{0,3}}?\s+{_BELIEF_VERB}(?:\s+(?:that|the))*"
-    rf"|{_BN_LEARNER_BELIEF}[^।\n]{{0,20}}?)\s*$",
-    re.IGNORECASE,
-)
-# The clause rule (``_affirms_a_wrong_answer``). Words that call something right: "correct",
-# "is fine", "the answer is", "also works", "gets the mark", "is not wrong", "So is X",
-# "সঠিক", "নম্বর পাবেন", "ভুল নয়" ...
-_DOUBLE_NEGATIVE = (
-    r"(?:\b(?:not|never|hardly|barely|scarcely)|n't)\s+"
-    r"(?:(?:be|been|considered|marked|counted|seen)\s+(?:as\s+)?)?"
-    r"(?:incorrect|wrong|an?\s+(?:error|mistake))\b"
-    r"|\bnothing\s+wrong\b|\bno\s+(?:problem|issue)\s+with\b"
-    r"|(?:\b(?:not|never)|n't)\s+(?:lose|cost)\s+(?:you\s+)?(?:(?:a|any|the)\s+)?(?:marks?|points?)\b"
-)
-_MODIFIER = r"(?:also|still|equally|exactly|just|perfectly|totally|completely|quite|absolutely)"
-_AFFIRMS = re.compile(
-    r"\b(?:correct|accepted|acceptable|valid|accepts?|allowed)\b"  # not "the instructions allow"
-    r"|\b(?:right|correct)\s+answers?\b"
-    rf"|(?:\b(?:is|are|was|were|be|been)|['\u2019](?:re|s))\s+(?:{_MODIFIER}\s+){{0,2}}"
-    rf"(?:{_PREDICATE})"
-    r"|\b(?:can|could|may)\s+(?:(?:also|still|just)\s+)?"
-    r"(?:write|put|choose|pick|select|use|enter|give|spell)\b"
-    r"|\bmatch(?:es|ed)?\s+the\s+(?:answer\s+)?key\b"
-    r"|\b(?:is|are|was|were)\s+(?:also\s+)?(?:in|on)\s+the\s+(?:answer\s+)?key\b"
-    r"|\bthe\s+answers?\b(?!\s+key)|\banswers?\s+(?:is|are|was|were)\b"
-    rf"|{_DOUBLE_NEGATIVE}"
-    r"|\bworks?\b(?!\s+(?:at|in|for|with|on|as)\b)"
-    r"|\b(?:gets?|got|earns?|earned|scores?|scored|wins?|receives?|gives?|deserves?|deserved)"
-    r"\s+(?:you\s+)?(?:(?:the|a|full|one|1)\s+)?(?:marks?|points?|credit)\b"
-    r"|\b(?:also|still)\s+scores?\b|\bscores?\s+(?:too|as\s+well)\b|\bscores?\s*$"
-    r"|\b(?:got|had|get|did)\s+(?:it|that|this)\s+right\b|\bcorrectly\b"
-    r"|\b(?:also|still|would|will)\s+count\b|\bcounts?\s+(?:too|as\s+well)\b"
-    r"|\bmarked\s+(?:as\s+)?right\b"
-    r"|\bso\s+(?:is|was|are|were|does|do|would|will)\b"
-    rf"|সঠিক|গ্রহণযোগ্য|(?<![{_BN}])ঠিক\s*উত্তর|উত্তর(?:টি|টা)?\s*(?:হলো|হল|:)"
-    rf"|(?<![{_BN}])ভুল\s*{_BN_NOT}|গ্রহণ\s*করা\s*হবে|(?<![{_BN}])চলবে"
-    rf"|(?<![{_BN}])ঠিক(?![{_BN}])(?!\s*(?:পরে|আগে|তখন|সময়|সেই|যেমন|মতো|কী|কি)(?![{_BN}]))"
-    rf"|(?:নম্বর|মার্ক)\s*(?:পাবেন|পাবে|পান|পাওয়া\s*যাবে|দেওয়া\s*হবে)",
-    re.IGNORECASE,
-)
-# ... the learner's answer counts as a wrong answer also when it is not spelled out: "your
+# The closed rule (``wrong_answer_mentions``): a reply may never name a wrong answer.
+# The learner's answer counts as a wrong answer also when it is not spelled out: "your
 # answer", "what you wrote", "you were right", "আপনার উত্তর" ...
 _LEARNER_ANSWER = re.compile(
     r"\byour\s+(?:own\s+)?(?:answers?|spelling|version|choice|option|response|guess)\b"
@@ -297,27 +246,12 @@ _LEARNER_ANSWER = re.compile(
     rf"|আপনার\s*(?:উত্তর|বানান|লেখা)[{_BN}]*|আপনি\s+যা\s+লিখেছেন",
     re.IGNORECASE,
 )
-# ... "check that your answer is correct" is advice, not a verdict ...
-_HYPOTHETICAL = re.compile(
-    r"\b(?:check|checking|make\s+sure|ensure|verify|confirm|whether|if)\s+(?:that\s+)?$",
-    re.IGNORECASE,
-)
 # ... "both are correct" names every answer, the wrong one too, when only one is right ...
 _ALL_OF_THEM = re.compile(
     r"\b(?:both|either|any)(?:\s+(?:of\s+(?:them|these|those)|two|names?|spellings?|answers?"
     r"|options?|words?|forms?|versions?|ones?))?"
     r"(?=\s+(?:is|are|was|were|would|will|could|can|may|might|works?|counts?|gets?|scores?)\b)",
     re.IGNORECASE,
-)
-# ... a reused letter is a correct letter: there, calling the reuse right is the contradiction
-# ("choosing B twice is fine"), unless it is asked as a question ("check whether you may") ...
-_REUSE = re.compile(
-    r"\b(?:twice|again|more\s+than\s+once|re-?us(?:e|es|ed|ing)|repeat(?:s|ed|ing)?"
-    r"|second\s+time|same\s+letter)\b",
-    re.IGNORECASE,
-)
-_ASKS_WHETHER = re.compile(
-    r"\b(?:whether|if)\s+(?:you|a\s+letter|letters|the\s+instructions)\b[^,;:]*$", re.IGNORECASE
 )
 # ... option texts named loosely ("Lobby", "the dining room") count by their own words ...
 _STOPWORDS = frozenset(
@@ -358,60 +292,7 @@ _STOPWORDS = frozenset(
 _TIME = re.compile(r"\b\d{1,2}:\d{2}(?:\s*[-\u2013]\s*\d{1,2}:\d{2})?\b")
 _NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?(?![\w]|[.,]\d)")
 _MAX_OPTION_WORDS = 3  # longer options share too many ordinary words to tell them apart
-# ... and praise ("well done") says the learner's answer was right.
-_PRAISE = re.compile(
-    r"\b(?:well\s+done|nicely\s+done|good\s+(?:job|work)|great\s+(?:job|work)|nice\s+work"
-    r"|congratulations|bravo)\b|শাবাশ|ভালো\s*করেছেন|চমৎকার",
-    re.IGNORECASE,
-)
-# ... a sentence splits into clauses at its end, at ";" and at contrast words, but an aside
-# between a subject and its verb ("X, though rare, is also correct") is cut out first ...
-_SENTENCE_END = re.compile(r"(?<!\d)[.!?;\u0964]+|[.!?;\u0964]+(?!\d)|\n")  # not in 7.50
-_CONTRAST_WORD = r"(?:but|however|whereas|while|yet|although|though)\b"
-_CONTRAST = re.compile(
-    rf"\b{_CONTRAST_WORD}|(?<![{_BN}])(?:কিন্তু|তবে|বরং)(?![{_BN}])", re.IGNORECASE
-)
-_PREDICATE_NEXT = (
-    r"(?=\s*(?:is|was|are|were|would|will|could|can|might|may|should|must|also|still|too"
-    r"|equally|seems?|sounds?|looks?|appears?|works?|gets?|scores?|counts?|earns?|remains?"
-    rf"|{_PREDICATE})\b)"
-)
-_ASIDE = re.compile(
-    rf"(?:,\s*\b{_CONTRAST_WORD}[^,;:.!?()\u0964\u2013\u2014]*,"
-    rf"|\(\s*\b{_CONTRAST_WORD}[^()]*\)"
-    rf"|[\u2013\u2014]\s*\b{_CONTRAST_WORD}[^\u2013\u2014]*[\u2013\u2014]){_PREDICATE_NEXT}",
-    re.IGNORECASE,
-)
-# ... "It is also correct" after a sentence that named a wrong answer refers back to it ...
-_REFERS_BACK = re.compile(
-    r"^\W*(?:(?:and|so|then|yes|well|also|still|actually|indeed|now|in\s+fact|of\s+course)\W+)?"
-    r"(?:it|that|this|which|they|these|those|both|either)\b"
-    rf"|^\W*(?:এটি|এটা|ওটা|সেটা|সেটি|তা)[{_BN}]*",
-    re.IGNORECASE,
-)
-# ... and a mention or an affirmation counts only when it is negated on the spot, with
-# nothing but a space, a quote mark or one small word between: "not X", "unlike X", "instead
-# of X", "don't write X", "not the correct answer", "X is not ...", "বেঠিক উত্তর", and Bangla's
-# negation or belief after the value ("\"X\" সঠিক নয়", "... ভেবে"). "Don't worry, X ..."
-# negates the worrying, not X; "is not wrong" and "ভুল নয়" call X right.
-_EN_NEGATOR = r"(?:\b(?:not|never|unlike|except)\b|n't\b|\binstead\s+of\b|\brather\s+than\b)"
-_SMALL_WORD = (
-    r"(?:the|a|an|even|just|only|simply|be|been|write|choose|pick|select|use|put|enter|spell)"
-)
-_NEGATED_BEFORE = re.compile(
-    rf"(?:{_EN_NEGATOR}|\bno\s+longer\b|(?<![{_BN}])বেঠিক)"
-    rf"(?:[\s\"'\u201c\u2018]+{_SMALL_WORD}\b)?[\s\"'\u201c\u2018]*$",
-    re.IGNORECASE,
-)
-_NOT_WRONG = r"(?!\s+(?:incorrect|wrong|an?\s+(?:error|mistake))\b)"
-_NEGATED_AFTER = re.compile(
-    r"^[\s\"'\u201d\u2019]*(?:is|was|are|were)"
-    rf"(?:\s+(?:not|never)\b{_NOT_WRONG}|n't\b{_NOT_WRONG}|\s+(?:wrong|incorrect)\b)",
-    re.IGNORECASE,
-)
-_BN_NEGATED_WITHIN = re.compile(rf"{_BN_NOT}|(?<![{_BN}])(?:ভুল|বেঠিক)|ভেবে|মনে\s*কর")
-_BN_NOT_WRONG = re.compile(rf"(?<![{_BN}])ভুল\s*{_BN_NOT}")
-_CLAUSE_PUNCTUATION = re.compile(r"[,;:\u2013\u2014()]")
+
 # Option letters: "A" and "I" are also English words ("A good way", "I think"). As option
 # letters they are followed by a verb or a conjunction ("A is", "A and C") or punctuation.
 _OPTION_FOLLOWERS = frozenset(
@@ -476,7 +357,7 @@ _NAMES_AN_OPTION = re.compile(r"\b(?:option|letter|answer|choice|box)\s*$", re.I
 
 # --------------------------------------------------------------------------- prompt file
 
-_PROMPT_FILE = Path(__file__).with_name("prompts") / "explain.v1.md"
+_PROMPT_FILE = Path(__file__).with_name("prompts") / "explain.v2.md"
 _FRONT_MATTER = re.compile(r"\A---\s*\n(?P<header>.*?)\n---\s*\n(?P<body>.*)\Z", re.DOTALL)
 _HEADER_FIELD = re.compile(r"(?m)^(name|version|inputs):\s*(.+?)\s*$")
 _USER_MARKER = "<!-- user-prompt -->"
@@ -636,34 +517,13 @@ def _context_rule(context: ExplainContext) -> tuple[str, str]:
     )
 
 
-def marking_note(context: ExplainContext) -> str | None:
-    """Why a correct letter scored 0, for the prompt. None for every other answer."""
-    if not context.reused_letter:
-        return None
-    letter = context.normalized_response
-    if context.question_type == QuestionType.MCQ_MULTI:
-        note = (
-            f"The learner chose {letter} more than once. {letter} is one of the correct "
-            "letters, but a repeated letter counts only once, so this answer scores 0."
-        )
-        if context.missing_letters:
-            missing = ", ".join(context.missing_letters)
-            note += f" Correct letters the learner did not choose: {missing}."
-        return note
-    return (
-        f"The learner also chose {letter} for an earlier question. When a letter may be used "
-        "only once, only the first question that uses it can score, so this answer scores 0 "
-        f"even though {letter} is its key."
-    )
-
-
 def cache_key(context: ExplainContext, lang: Lang) -> str:
     """Cache input (§11): question, normalized response, prompt version and language.
 
     Everything else in the prompt that can differ between two learners with the same
     normalized answer is added too, so a cached reply is never shown to a learner it was not
-    written for: the reason code, the marking note (it names the correct letters this learner
-    missed in the group) and the required error tag (stored tags can differ per answer).
+    written for: the reason code and the required error tag (stored tags can differ per
+    answer).
     ``test_cache_key_covers_every_learner_input`` keeps this list complete.
     """
     known_tag = context.known_tag
@@ -675,7 +535,6 @@ def cache_key(context: ExplainContext, lang: Lang) -> str:
             context.normalized_response,
             lang,
             context.reason_code.value,
-            marking_note(context),
             known_tag.value if known_tag else None,
         ],
         ensure_ascii=False,
@@ -704,7 +563,6 @@ def render_prompt(context: ExplainContext, lang: Lang) -> RenderedPrompt:
         options="\n".join(f"{o.key}: {o.text}" for o in context.options) or "(none)",
         learner_answer=_quoted(context.response) if context.normalized_response else "(blank)",
         reason_code=context.reason_code.value,
-        marking_note=marking_note(context) or "(none)",
         correct_answer=display_correct(context),
         accepted_answers=", ".join(_quoted(a) for a in others) or "(none)",
         evidence_time=_time_range(context.evidence),
@@ -769,7 +627,24 @@ def _time_range(evidence: Evidence) -> str:
 
 
 def check_explanation(explanation: Explanation, context: ExplainContext) -> str | None:
-    """Return why an LLM explanation must be discarded, or None when it can be shown."""
+    """Return why an LLM explanation must be discarded, or None when it can be shown.
+
+    Closed rules, none of which reads the wording around an answer:
+
+    * ``empty_field`` / ``too_long``: every field has text, and all of it fits.
+    * ``missing_correct_answer``: the reply states the correct answer ("The correct answer is
+      ...", or the same claim in Bangla), as the prompt asks.
+    * ``contradicts_answer_key``: every answer the reply states that way is one the grader
+      accepts (§11).
+    * ``names_wrong_answer``: the reply never names a wrong answer, in any field, quotes
+      included (``wrong_answer_mentions``). A reply that never names one cannot tell the
+      learner that a wrong answer is right, however it is worded.
+    * ``quote_not_in_transcript``: every quote of 4+ words is word for word from the
+      transcript window or the task text (P5).
+
+    Deliberately strict: a false alarm only costs the LLM wording (the fallback is always
+    right), a miss could tell the learner a wrong answer is right.
+    """
     parts = (explanation.why_wrong, explanation.where_in_audio, explanation.tip)
     if any(not part.strip() for part in parts):
         return "empty_field"
@@ -781,11 +656,75 @@ def check_explanation(explanation: Explanation, context: ExplainContext) -> str 
         return "missing_correct_answer"
     if not all(_claim_matches_key(claim, context) for claim in claims):
         return "contradicts_answer_key"
-    if _affirms_a_wrong_answer(text, context):
-        return "contradicts_answer_key"
+    if wrong_answer_mentions(text, context):
+        return "names_wrong_answer"
     if not _quotes_allowed(text, context, claims):
         return "quote_not_in_transcript"
     return None
+
+
+def wrong_answer_mentions(text: str, context: ExplainContext) -> list[str]:
+    """Every wrong answer ``text`` names, as the words found. Empty when it names none.
+
+    A wrong answer is named by:
+
+    * a reference to the learner's answer ("your answer", "your spelling", "what you wrote",
+      "you were right", "আপনার উত্তর"), and "both" or "either" before a verb when only one
+      answer is right;
+    * text questions: the learner's answer itself, a near miss or a plural of the key or a
+      variant of the learner's answer, as the grader sees them ("Grenwood", "Greenwoods"),
+      and, when the key is a number, any other number (times such as 00:41 excepted);
+    * choice questions: a wrong option, by its letter, by its text, or by the own words of a
+      short option ("lobby" for "the lobby").
+
+    Longest first: "Mrs Greenwood" is one wrong answer, not a wrong "Mrs" plus a correct
+    "Greenwood"; the wrong option "garden" is not found inside the correct "garden room".
+    Quotes are not exempt: a transcript quote with the learner's answer in it names it too.
+    """
+    found = [match.group(0) for match in _LEARNER_ANSWER.finditer(text)]
+    if _one_right_answer(context):
+        found += [match.group(0) for match in _ALL_OF_THEM.finditer(text)]
+    if context.is_text:
+        return found + _wrong_text_answers(text, context)
+    return found + _wrong_options(text, context)
+
+
+def _wrong_text_answers(text: str, context: ExplainContext) -> list[str]:
+    phrases = [(answer, False) for answer in (*context.correct_answers, *context.accepted_answers)]
+    response = (context.response or "").strip(" .,;!?")
+    if response and not _claim_matches_key(response, context):
+        phrases.append((response, True))
+    mentions = _phrase_mentions(text, phrases)
+    rest = text
+    for start, end, _ in mentions:
+        rest = rest[:start] + " " * (end - start) + rest[end:]
+    # A number inside a time ("14" in 00:14) is part of the time, not an answer; a whole time
+    # still counts ("8:30" when the learner wrote 8:30).
+    times = [match.span() for match in _TIME.finditer(text)]
+
+    def in_a_time(start: int, end: int) -> bool:
+        return any(a <= start and end <= b and (start, end) != (a, b) for a, b in times)
+
+    found = [
+        text[start:end]
+        for start, end, is_wrong in mentions
+        if is_wrong and not in_a_time(start, end)
+    ]
+    # "Twelve" for the learner's "12" is both a variant of it and another number: once.
+    loose = {(start, end) for start, end, _ in _near_variants(rest, context)}
+    loose |= {(start, end) for start, end, _ in _other_numbers(rest, context)}
+    return found + [rest[start:end] for start, end in sorted(loose) if not in_a_time(start, end)]
+
+
+def _wrong_options(text: str, context: ExplainContext) -> list[str]:
+    correct = {key.upper() for key in context.correct_answers}
+    options = _option_mentions(text, context)
+    rest = text
+    for start, end, _ in options:
+        rest = rest[:start] + " " * (end - start) + rest[end:]
+    found = [text[start:end] for start, end, key in options if key not in correct]
+    words = [(word, True) for word in _wrong_option_words(context)]
+    return found + [rest[start:end] for start, end, _ in _phrase_mentions(rest, words)]
 
 
 def find_claims(text: str, context: ExplainContext) -> list[str]:
@@ -795,29 +734,19 @@ def find_claims(text: str, context: ExplainContext) -> list[str]:
     one only when it looks like an answer to this question (the learner's own answer, an
     option, or for text questions at most one word longer than the longest accepted answer),
     so "the correct answer is given at 00:41" is not read as the answer "given at 00:41".
-    "X is the correct answer" / "X সঠিক উত্তর": X must be quoted or be one of this
-    question's possible answers. Negations and reported beliefs are never claims.
+    "X is the correct answer" / "X সঠিক উত্তর": X must be quoted or be one of this question's
+    possible answers. Whatever else a reply says about an answer is left to
+    ``wrong_answer_mentions``.
     """
     claims: list[str] = []
     for pattern in _CLAIMS:
         for match in pattern.finditer(text):
             claim = match.group("claim").strip()
-            if _not_a_claim(text, match) or _BN_ENDS_NEGATED.search(claim):
-                continue
             if claim[:1] in '"\u201c' or _looks_like_answer(claim, context):
                 claims.append(claim)
     for pattern in (_QUOTED_ANSWER_FIRST, _candidates_first(context)):
-        for match in pattern.finditer(text):
-            if not _not_a_claim(text, match):
-                claims.append(match.group("claim").strip())
+        claims += [match.group("claim").strip() for match in pattern.finditer(text)]
     return claims
-
-
-def _not_a_claim(text: str, match: re.Match[str]) -> bool:
-    return bool(
-        _REPORTED_BELIEF.search(text, 0, match.start())
-        or _BN_NEGATED_AFTER.match(text, match.end())
-    )
 
 
 def _candidates_first(context: ExplainContext) -> re.Pattern[str]:
@@ -923,135 +852,6 @@ def _claim_matches_key(claim: str, context: ExplainContext) -> bool:
     return bool(named) and named <= {key.upper() for key in context.correct_answers}
 
 
-def _affirms_a_wrong_answer(text: str, context: ExplainContext) -> bool:
-    """True when a clause names a known wrong answer and calls it right.
-
-    Free text can state an answer in endless ways, so this is a rule, not a list of
-    phrasings. The text is cut into clauses (sentence ends, ";", "but", "however", "কিন্তু",
-    ...). A clause is a contradiction when it still holds, after dropping what is negated on
-    the spot ("not X", "unlike X", "X is not", "not the correct answer", "\"X\" সঠিক নয়"),
-    both a wrong answer (the learner's own, a wrong option, or a quoted value that is not a
-    correct answer) and an affirming word ("correct", "the answer is", "is fine", "সঠিক"),
-    unless the learner's belief comes straight before them ("you may have thought ...").
-    The learner's answer also counts when it is only referred to ("your answer", "what you
-    wrote", "you were right"), and so does "both" or "either" when only one answer is right;
-    so do unquoted near misses of the key or of the learner's answer as the grader sees them
-    ("Grenwood"), other numbers when the key is a number, and the own words of short wrong
-    options ("Lobby"). For a reused letter, calling the reuse right is the contradiction.
-    An aside between a subject and its verb ("X, though rare, is also correct") is cut out
-    before the split; "That is also correct" refers back to the last clause that named an
-    answer; praise ("well done") is always a contradiction. Naming the correct answer in the
-    same clause excuses nothing ("both X and Y are correct"). Quotes of the transcript or the
-    task that could not fill the gap are the speaker's words and are left out. Deliberately
-    strict: a false alarm only costs the LLM wording (the fallback is always right), a miss
-    would tell the learner a wrong answer is right.
-    """
-    text = _QUOTE.sub(lambda match: _drop_grounded(match, context), text)
-    text = _blank(_NOT_AN_OPTION, text)  # "e.g." is neither a sentence end nor option E
-    invented = _invented_answers(text, context)
-    previous: list[int] = []  # wrong answers the last clause with an answer in it still named
-    reused_before = False  # the last clause spoke of reusing a letter
-    for sentence in _SENTENCE_END.split(text):
-        sentence = _ASIDE.sub(lambda match: " " * len(match.group(0)), sentence)
-        for clause in _CONTRAST.split(sentence):
-            if _PRAISE.search(clause):
-                return True  # the explanation is only ever for a wrong answer
-            mentions = _answer_mentions(clause, context, invented)
-            learner = [match.span() for match in _LEARNER_ANSWER.finditer(clause)]
-            affirms = [
-                match.start()
-                for match in _AFFIRMS.finditer(clause)
-                if not _negated_affirmation(clause, match)
-                and not any(start <= match.start() < end for start, end in learner)
-            ]
-            wrong = [
-                start
-                for start, end, is_wrong in mentions
-                if is_wrong and not _negated_mention(clause, start, end)
-            ]
-            if affirms and wrong and not _belief_before(clause, min(*affirms, *wrong)):
-                return True
-            reuse = context.reused_letter and _REUSE.search(clause) is not None
-            refers_to_reuse = reused_before and _REFERS_BACK.search(clause) is not None
-            if (
-                (reuse or refers_to_reuse)
-                and affirms
-                and not _ASKS_WHETHER.search(clause, 0, affirms[0])
-            ):
-                return True  # "Choosing B twice is fine." / "You chose B twice; that is allowed."
-            reused_before = reuse
-            if affirms and not mentions and previous and _REFERS_BACK.search(clause):
-                return True  # "You wrote X. That is also correct."
-            if mentions:  # negated ones too: "..., not X. It is also correct, though."
-                previous = [start for start, _, is_wrong in mentions if is_wrong]
-    return False
-
-
-def _negated_affirmation(clause: str, match: re.Match[str]) -> bool:
-    """Negated on the spot: "not correct", "not the correct answer", "বেঠিক উত্তর", and in
-    Bangla after the word, before any comma: "সঠিক নয়"."""
-    if _NEGATED_BEFORE.search(clause, 0, match.start()):
-        return True
-    after = _CLAUSE_PUNCTUATION.split(clause[match.end() :], maxsplit=1)[0]
-    return re.search(_BN_NOT, " ".join(_tokens(after)[:2])) is not None
-
-
-def _negated_mention(clause: str, start: int, end: int) -> bool:
-    if _NEGATED_BEFORE.search(clause, 0, start) or _NEGATED_AFTER.search(clause[end:]):
-        return True
-    # Bangla negates after the value, before any comma: "\"X\" সঠিক নয়", but not "X সঠিক,
-    # ভুল নয়" (X is right, not wrong), and "X ভুল নয়" (X is not wrong) calls X right.
-    after = _CLAUSE_PUNCTUATION.split(clause[end:], maxsplit=1)[0]
-    following = _BN_NOT_WRONG.sub(" ", " ".join(_tokens(after)[:3]))
-    return _BN_NEGATED_WITHIN.search(following) is not None
-
-
-def _belief_before(clause: str, position: int) -> bool:
-    """A learner's belief ("you may have thought", "আপনি হয়তো ভেবেছিলেন") straight before
-    ``position``, with no comma or colon between them."""
-    before = clause[:position]
-    beliefs = list(_LEARNER_BELIEF.finditer(before))
-    return bool(beliefs) and not re.search(r"[,;:]", before[beliefs[-1].end() :])
-
-
-def _answer_mentions(
-    text: str, context: ExplainContext, invented: Iterable[str]
-) -> list[tuple[int, int, bool]]:
-    """Where ``text`` names an answer, as (start, end, is_wrong).
-
-    Longest first: "Mrs Greenwood" is one wrong answer, not a wrong "Mrs" plus a correct
-    "Greenwood"; the wrong answer "garden" is not found inside the correct "garden room".
-    """
-    # The learner's answer referred to ("your answer"), unless in advice ("check that your
-    # answer ..."); "both"/"either" includes the wrong answer when only one answer is right.
-    implied = [
-        (match.start(), match.end(), True)
-        for match in _LEARNER_ANSWER.finditer(text)
-        if not _HYPOTHETICAL.search(text, 0, match.start())
-    ]
-    if _one_right_answer(context):
-        implied += [(match.start(), match.end(), True) for match in _ALL_OF_THEM.finditer(text)]
-    if not context.is_text:
-        # Options first; a quoted value that names an option is already one of them.
-        correct = {key.upper() for key in context.correct_answers}
-        options = _option_mentions(text, context)
-        rest = text
-        for start, end, _ in options:
-            rest = rest[:start] + " " * (end - start) + rest[end:]
-        others = [(phrase, True) for phrase in invented if not _options_named(phrase, context)]
-        named = [(start, end, key not in correct) for start, end, key in options]
-        loose = _phrase_mentions(rest, [(word, True) for word in _wrong_option_words(context)])
-        return implied + named + _phrase_mentions(rest, others) + loose
-    phrases = [(answer, False) for answer in (*context.correct_answers, *context.accepted_answers)]
-    phrases += [(phrase, True) for phrase in invented]
-    rest = text
-    for phrase, _ in phrases:
-        if phrase.strip():
-            rest = _blank(re.compile(rf"(?<!\w){_phrase(phrase)}(?!\w)", re.IGNORECASE), rest)
-    numbers = _other_numbers(rest, context)
-    return implied + _phrase_mentions(text, phrases) + _near_variants(rest, context) + numbers
-
-
 def _other_numbers(text: str, context: ExplainContext) -> list[tuple[int, int, bool]]:
     """When the key is a number, the numbers ``text`` names that the grader would not accept
     ("13", "thirteen"); times ("00:41") are evidence, not answers. ``text`` has the known
@@ -1145,39 +945,6 @@ def _phrase_mentions(text: str, phrases: list[tuple[str, bool]]) -> list[tuple[i
     return mentions
 
 
-def _drop_grounded(match: re.Match[str], context: ExplainContext) -> str:
-    """A quote of the transcript or the task is the speaker's words, not a claim, unless it
-    could itself be an answer to this question ("Greenfield" in a one-word gap)."""
-    quote = (match.group("a") or match.group("b")).strip()
-    if not quote or not _is_grounded(quote, context) or _could_be_answer(quote, context):
-        return match.group(0)
-    return " " * len(match.group(0))
-
-
-def _could_be_answer(value: str, context: ExplainContext) -> bool:
-    """Fits the gap (text questions: within the word limit) or names an option."""
-    if not context.is_text:
-        return bool(_options_named(value, context))
-    if context.word_limit is not None:  # "... AND/OR A NUMBER" allows one more token
-        limit = context.word_limit.max_words + (1 if context.word_limit.allow_number else 0)
-        return len(value.split()) <= limit
-    return _looks_like_answer(value, context)
-
-
-def _invented_answers(text: str, context: ExplainContext) -> list[str]:
-    """Wrong answers the explanation could call right: quoted values that are not a correct
-    answer, and (text questions) the learner's own answer."""
-    phrases = {
-        quote.strip()
-        for match in _QUOTE.finditer(text)
-        if (quote := match.group("a") or match.group("b")).strip()
-        and not _claim_matches_key(quote, context)
-    }
-    if context.is_text and context.response and not _claim_matches_key(context.response, context):
-        phrases.add(context.response.strip(" .,;!?"))
-    return sorted(phrase for phrase in phrases if phrase)
-
-
 def _task_sources(context: ExplainContext) -> list[str]:
     """The task's own text: what may be quoted besides the transcript."""
     values = (
@@ -1199,14 +966,11 @@ def _tokens(text: str) -> list[str]:
     return _TOKEN.findall(folded)
 
 
-def _quoted_from(quote: str, source: list[str], *, elided: bool) -> bool:
-    """``quote`` appears word for word in ``source`` (tokens). With ``elided``, "..." in the
-    quote marks a few words left out (at most ``MAX_ELIDED_WORDS``): each part must appear,
-    in order, close to the one before. Without it the whole quote must appear in one piece
-    (an ellipsis the speaker's own transcript has, "Greenfield... no", still matches)."""
-    if not elided:
-        whole = _tokens(quote)
-        return bool(whole) and _find(whole, source, 0, len(source)) is not None
+def _quoted_from(quote: str, source: list[str]) -> bool:
+    """``quote`` appears word for word in ``source`` (tokens). "..." in the quote marks a few
+    words left out (at most ``MAX_ELIDED_WORDS``): each part must appear, in order, close to
+    the one before (an ellipsis the speaker's own transcript has, "Greenfield... no", still
+    matches)."""
     parts = [tokens for part in _ELISION.split(quote) if (tokens := _tokens(part))]
     return bool(parts) and _parts_follow(parts, source, 0, len(source))
 
@@ -1231,37 +995,22 @@ def _find(part: list[str], source: list[str], start: int, stop: int) -> int | No
 
 
 def _is_grounded(quote: str, context: ExplainContext) -> bool:
-    """Word for word from the transcript window or the task. A quote with a wrong answer in
-    it must be copied in one piece: "..." cannot join it to words said elsewhere."""
-    elided = not _names_wrong_answer(quote, context)
+    """Word for word from the transcript window or the task."""
     window = context.window()
     spoken = " ".join(segment.text for segment in window.segments) if window else ""
-    if spoken and _quoted_from(quote, _tokens(spoken), elided=elided):  # no "[00:41] Caller:"
+    if spoken and _quoted_from(quote, _tokens(spoken)):  # no "[00:41] Caller:" labels
         return True
-    return any(
-        _quoted_from(quote, _tokens(source), elided=elided) for source in _task_sources(context)
-    )
-
-
-def _names_wrong_answer(text: str, context: ExplainContext) -> bool:
-    mentions = _answer_mentions(text, context, _invented_answers(text, context))
-    return any(wrong for _, _, wrong in mentions)
+    return any(_quoted_from(quote, _tokens(source)) for source in _task_sources(context))
 
 
 def _quotes_allowed(text: str, context: ExplainContext, claims: Iterable[str]) -> bool:
-    """Quotes come word for word from the transcript window or the task (P5).
-
-    Checked: every quote of 4+ words, and every quote, however short, that contains a wrong
-    answer ("It's Greenfield" must really be in the transcript). Quoted claim values are left
-    to the claim check, which already compared them with the answer key.
-    """
+    """Every quote of 4+ words comes word for word from the transcript window or the task
+    (P5). Shorter quoted bits are answers or labels. Quoted claim values are left to the
+    claim check, which already compared them with the answer key."""
     claimed = {normalize(claim.strip(_QUOTE_MARKS)) for claim in claims}
     for match in _QUOTE.finditer(text):
         quote = match.group("a") or match.group("b")
-        if normalize(quote) in claimed:
-            continue
-        short = len(quote.split()) < MIN_CHECKED_QUOTE_WORDS
-        if short and not _names_wrong_answer(quote, context):
+        if normalize(quote) in claimed or len(quote.split()) < MIN_CHECKED_QUOTE_WORDS:
             continue
         if not _is_grounded(quote, context):
             return False
@@ -1269,6 +1018,13 @@ def _quotes_allowed(text: str, context: ExplainContext, claims: Iterable[str]) -
 
 
 # --------------------------------------------------------------------------- fallback
+
+
+def rule_only(context: ExplainContext) -> bool:
+    """A reused or repeated letter, or an answer that is not an option: the mark comes from a
+    marking rule (R-GRD-31, R-GRD-32, R-GRD-30) that the template states exactly. The LLM is
+    not asked, because explaining it means naming the learner's answer."""
+    return context.reused_letter or context.reason_code == ReasonCode.INVALID_OPTION
 
 
 def _fallback_case(context: ExplainContext) -> str:
@@ -1365,6 +1121,8 @@ class Explainer:
             raise ValueError(f"unsupported feedback language {lang!r}")
         if self.llm is None:
             return self._fallback(context, "llm_disabled")
+        if rule_only(context):
+            return self._fallback(context, "marking_rule")
         if context.window() is None:
             return self._fallback(context, "no_transcript_window")
         try:

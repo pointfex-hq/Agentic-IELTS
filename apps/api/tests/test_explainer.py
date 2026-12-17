@@ -39,10 +39,11 @@ from app.services.feedback.explainer import (
     fallback_explanation,
     find_claims,
     load_prompt,
-    marking_note,
     render_prompt,
+    rule_only,
     rulebook_rule,
     unavailable_explanation,
+    wrong_answer_mentions,
 )
 from app.services.feedback.worker import (
     STALE_AFTER,
@@ -125,10 +126,7 @@ GOOD = Explanation(
         "The caller gives her old surname first and then corrects herself. "
         'The correct answer is "Greenwood".'
     ),
-    where_in_audio=(
-        'At 00:30 she says "My surname is Greenfield... no, sorry" and at 00:41 she spells '
-        "the new name."
-    ),
+    where_in_audio='At 00:41 she says "It\'s Greenwood, G-R-E-E-N-W-O-O-D."',
     tip="When a speaker says 'no, sorry', expect a correction and write the second answer.",
     error_tag=ErrorTag.DISTRACTOR_TRAP,
 )
@@ -221,6 +219,35 @@ def test_explainer_contradicting_explanation_uses_fallback() -> None:
     assert '"Greenwood"' in result.explanation.why_wrong
     assert QUOTE in result.explanation.where_in_audio
     assert "Greenfield" in result.explanation.why_wrong  # the learner's own answer
+
+
+def test_explainer_reply_naming_the_learners_answer_uses_fallback() -> None:
+    naming = GOOD.model_copy(update={"why_wrong": f"You wrote Greenfield. {GOOD.why_wrong}"})
+    cache = MemoryCache()
+    fake = FakeLLMClient({"Explanation": naming})
+
+    result = Explainer(fake, model=MODEL, cache=cache).explain(TEXT)
+
+    assert result.fallback_reason == "names_wrong_answer" and cache.values == {}
+    assert result.explanation == fallback_explanation(TEXT)
+
+
+@pytest.mark.parametrize(
+    "context",
+    [MULTI, MATCHING, replace(CHOICE, response="F", reason_code=ReasonCode.INVALID_OPTION)],
+    ids=["repeated letter", "reused letter", "invalid option"],
+)
+def test_explainer_never_asks_the_llm_about_a_marking_rule(context: ExplainContext) -> None:
+    """A reused or repeated letter, or an answer that is not an option: the template states
+    the rule exactly, and the LLM could only explain it by naming the learner's answer."""
+    fake = FakeLLMClient({"Explanation": GOOD})
+
+    result = Explainer(fake, model=MODEL).explain(context)
+
+    assert rule_only(context) and fake.calls == []
+    assert result.fallback_reason == "marking_rule"
+    assert result.explanation == fallback_explanation(context)
+    assert not rule_only(CHOICE) and not rule_only(TEXT)
 
 
 def test_explainer_llm_error_uses_fallback() -> None:
@@ -354,14 +381,17 @@ def test_explainer_llm_chooses_only_llm_tags(
 # --------------------------------------------------------------------------- post-checks
 
 
+GOOD_CLAIM = 'The correct answer is "Greenwood".'
+
+
 @pytest.mark.parametrize(
     ("explanation", "problem"),
     [
         (GOOD, None),
-        (_explanation("You missed it. Correct answer: Greenwood"), None),
+        (_explanation("The caller corrects herself. Correct answer: Greenwood"), None),
         (_explanation("The right answer was greenwood, with a double e."), None),
         (
-            _explanation("You wrote the old name; the caller corrects it to Greenwood."),
+            _explanation("The caller corrects the surname to Greenwood."),
             "missing_correct_answer",
         ),
         (_explanation("The correct answer is Greenfield."), "contradicts_answer_key"),
@@ -370,22 +400,20 @@ def test_explainer_llm_chooses_only_llm_tags(
         (_explanation('The correct answer is "Greenwoods".'), "contradicts_answer_key"),
         (
             _explanation(
-                'The correct answer is "Greenwood".',
+                GOOD_CLAIM,
                 'Read "Write ONE WORD ONLY for each answer" again: the task text may be quoted.',
             ),
             None,
         ),
         (_explanation("The correct answer is in the second turn."), "missing_correct_answer"),
-        (_explanation("You picked the old surname."), "missing_correct_answer"),
+        (_explanation(f"{GOOD_CLAIM} Your answer is the old name."), "names_wrong_answer"),
+        (_explanation(f"{GOOD_CLAIM} You wrote the old name."), None),  # the trap, not the answer
         (
-            _explanation(
-                'The correct answer is "Greenwood".',
-                'At 00:41 she says "my real name is Greenwood today".',
-            ),
+            _explanation(GOOD_CLAIM, 'At 00:41 she says "my real name is Greenwood today".'),
             "quote_not_in_transcript",
         ),
         (_explanation(" ", "At 00:41."), "empty_field"),
-        (_explanation('The correct answer is "Greenwood". ' + "x" * 1300), "too_long"),
+        (_explanation(f"{GOOD_CLAIM} " + "x" * 1300), "too_long"),
     ],
 )
 def test_check_explanation_text_question(explanation: Explanation, problem: str | None) -> None:
@@ -393,10 +421,8 @@ def test_check_explanation_text_question(explanation: Explanation, problem: str 
 
 
 def test_check_explanation_accepts_numbers_in_words() -> None:
-    numbers = replace(TEXT, correct_answers=("20",), accepted_answers=("20",), response="12")
-
-    assert check_explanation(_explanation("The correct answer is twenty."), numbers) is None
-    assert check_explanation(_explanation("The correct answer is 12."), numbers) == (
+    assert check_explanation(_explanation("The correct answer is twenty."), NUMBERS) is None
+    assert check_explanation(_explanation("The correct answer is 12."), NUMBERS) == (
         "contradicts_answer_key"
     )
 
@@ -407,14 +433,16 @@ def test_check_explanation_accepts_numbers_in_words() -> None:
         ("The correct answer is B (the garden room).", None),
         ('The correct answer is "B".', None),
         ("The correct answer is the garden room.", None),
-        ("You chose option A, but option B is what the speaker says.", "missing_correct_answer"),
-        ("Breakfast is in the garden room, not the dining hall.", "missing_correct_answer"),
+        ("Another place is mentioned first, but option B is what the speaker means.", None),
+        ("Breakfast is in the garden room now.", "missing_correct_answer"),
         ("The correct answer is C.", "contradicts_answer_key"),
         ("The correct answer is the lobby.", "contradicts_answer_key"),
-        ("You chose option A, which is wrong.", "missing_correct_answer"),
+        ('The correct answer is "B". The dining hall is the old place.', "names_wrong_answer"),
     ],
 )
 def test_check_explanation_choice_question(why: str, problem: str | None) -> None:
+    if problem is None and "correct answer" not in why:
+        why = f"{why} The correct answer is B (the garden room)."
     assert check_explanation(_explanation(why, "At 02:00 the speaker says it."), CHOICE) == problem
 
 
@@ -432,47 +460,30 @@ def test_check_explanation_rejects_an_over_long_answer_called_correct() -> None:
     ("why", "problem"),
     [
         ('সঠিক উত্তর হলো "Greenwood"। নামটি পরে বানান করে বলা হয়।', None),
-        ('আপনার উত্তর "Greenwood" ভুল। সঠিক উত্তর হলো "Greenfield"।', "contradicts_answer_key"),
-        (
-            'The correct answer is "Greenwood". তবে সঠিক উত্তর: "Greenfield"।',
-            "contradicts_answer_key",
-        ),
+        ('সঠিক উত্তর হলো "Greenfield"।', "contradicts_answer_key"),
+        (f'{GOOD_CLAIM} তবে সঠিক উত্তর: "Greenfield"।', "contradicts_answer_key"),
         ('"Greenfield" হলো সঠিক উত্তর।', "contradicts_answer_key"),
         ("বক্তা পরে নিজের ভুল ঠিক করেন।", "missing_correct_answer"),
+        (f"{GOOD_CLAIM} আপনার উত্তর ভুল।", "names_wrong_answer"),
     ],
 )
 def test_check_explanation_reads_bangla_claims(why: str, problem: str | None) -> None:
     assert check_explanation(_explanation(why), TEXT) == problem
 
 
-GOOD_CLAIM = 'The correct answer is "Greenwood".'
-
-
 @pytest.mark.parametrize(
     "extra",
     [
-        # Not claims: the phrase without a verb, a negation, a reported belief, a non-answer.
-        "সঠিক উত্তর লিখতে বানান খেয়াল করুন।",
+        "সঠিক উত্তর লিখতে বানান খেয়াল করুন।",  # the phrase without a verb is not a claim
         "বেঠিক উত্তর এড়াতে মন দিয়ে শুনুন।",
         "The correct answer is given at 00:41.",
-        'The correct answer is not "Greenfield".',
-        "The correct answer isn't Greenfield.",
-        'You may have thought the correct answer was "Greenfield".',
-        "Many learners think that the correct answer is Greenfield.",
-        '"Greenfield" সঠিক উত্তর নয়।',
-        '"Greenfield" সঠিক উত্তর ন\u09df।',  # the same with the precomposed য়
-        '"Greenfield" সঠিক উত্তর ভেবে অনেকে ভুল করেন।',
-        'আপনি হয়তো ভেবেছিলেন সঠিক উত্তর হলো "Greenfield"।',
         "সঠিক উত্তর হলো দ্বিতীয় বার যে নামটি বলা হয় সেটি।",
-        "প্রথমে প্রশ্ন পড়ুন, তারপর সঠিক উত্তর লিখুন।",  # "write the correct answer": no verb
-        'বেঠিক উত্তর হলো "Greenfield"।',  # "the wrong answer is": ঠিক inside বেঠিক
-        'সঠিক উত্তর "Greenfield" নয়।',  # Bangla negates after the value
-        "সঠিক উত্তর হলো Greenfield নয়।",
-        '"Greenfield" নয়, "Greenwood" সঠিক উত্তর।',
+        "প্রথমে প্রশ্ন পড়ুন, তারপর সঠিক উত্তর লিখুন।",
         # Claims that agree with the key.
         'সঠিক উত্তর হলো "Greenwood"।',
         '"Greenwood" সঠিক উত্তর।',
         "Correct answer: greenwood",
+        "Greenwood is the correct answer.",
     ],
 )
 def test_check_explanation_ignores_what_is_not_a_wrong_claim(extra: str) -> None:
@@ -492,7 +503,9 @@ def test_check_explanation_ignores_what_is_not_a_wrong_claim(extra: str) -> None
         '"Greenfield" হলো সঠিক উত্তর।',
         '"Greenfield"-ই সঠিক উত্তর।',
         '"Greenfield" সঠিক উত্তর।',
+        "Greenfield is also a correct answer.",
         'The correct answer is "the second name she gives".',  # quoted: always a claim
+        'The spelling "Greenford" is the correct answer too.',  # an invented answer, quoted
     ],
 )
 def test_check_explanation_rejects_a_second_wrong_claim(extra: str) -> None:
@@ -515,27 +528,52 @@ def test_find_claims_reads_unquoted_answers_only_when_they_look_like_answers() -
     ]
     assert find_claims("The correct answer is in the second part.", CHOICE) == []
     assert find_claims("The correct answer is A or maybe C.", CHOICE) == ["A or maybe C"]
+    assert find_claims("Greenwood is the correct answer.", TEXT) == ["Greenwood"]
+    # Not a claim: the reply calls a spelling correct, not an answer.
+    assert find_claims('"Greenfield" is the correct spelling of her old name.', TEXT) == []
 
 
 def _options(*texts: str) -> tuple[Option, ...]:
     return tuple(Option(key=key, text=text) for key, text in zip("ABCDE", texts, strict=False))
 
 
+NUMBERS = replace(TEXT, correct_answers=("20",), accepted_answers=("20",), response="12")
 CAFE = replace(CHOICE, options=_options("the dining hall", "A small café", "the lobby"))
 LONG_OPTION = replace(
     CHOICE, options=_options("the dining hall", "the small garden behind the hotel", "the lobby")
 )
 NESTED = replace(CHOICE, options=_options("garden", "the garden room", "lobby"))
 ROOM_C = replace(CHOICE, options=_options("Room C", "Plan B", "Room A"), correct_answers=("B",))
+ROOMS = replace(CHOICE, options=_options("the dining room", "the garden room", "the lobby"))
+LONG_A = replace(
+    CHOICE,
+    options=_options("a cheaper hotel near the station", "the garden room", "the lobby"),
+)
+FIVE = replace(
+    CHOICE,
+    question_type=QuestionType.MATCHING,
+    options=(*CHOICE.options, Option(key="D", text="the terrace"), Option(key="E", text="the bar")),
+    response="E",
+)
+CITY = replace(
+    TEXT,
+    instructions="Write NO MORE THAN TWO WORDS for each answer.",
+    word_limit=WordLimit(max_words=2),
+    response="Library",
+    correct_answers=("City Library",),
+    accepted_answers=("City Library",),
+)
+MULTI_WRONG = replace(MULTI, response="A", group_choices=("A", "B"))  # A is wrong, no reuse
+FOURTEEN = replace(TEXT, correct_answers=("14",), accepted_answers=("14",), response="40")
 PROMPT_CASES = {
     "text": TEXT,
-    "number": replace(TEXT, correct_answers=("20",), accepted_answers=("20",), response="12"),
+    "number": NUMBERS,
     "choice": CHOICE,
     "capital letter in option text": CAFE,
     "long option text": LONG_OPTION,
     "option text inside another": NESTED,
     "option texts that name letters": ROOM_C,
-    "mcq_multi": MULTI,
+    "mcq_multi": MULTI_WRONG,
     "mcq_multi, long options": replace(
         LONG_OPTION, question_type=QuestionType.MCQ_MULTI, correct_answers=("B", "C")
     ),
@@ -550,7 +588,7 @@ PROMPT_CASES = {
         response="C",
         correct_answers=("A", "B"),
     ),
-    "matching": MATCHING,
+    "matching": replace(MATCHING, response="A", group_choices=("A",)),
 }
 
 
@@ -562,12 +600,12 @@ def test_a_reply_written_as_the_prompt_asks_passes_the_checks(context: ExplainCo
     assert f"Correct answer: {shown}\n" in render_prompt(context, "en").user
     value = shown if shown.startswith('"') else f'"{shown}"'
     reply = _explanation(
-        f"You chose the other option. The correct answer is {value}.",
+        f"The speaker changes the first answer. The correct answer is {value}.",
         "At 02:00 the speaker says it.",
     )
 
+    assert not rule_only(context)
     assert check_explanation(reply, context) is None
-    assert check_explanation(fallback_explanation(context), context) is None
 
 
 @pytest.mark.parametrize(
@@ -589,530 +627,263 @@ def test_check_explanation_reads_letters_and_option_texts_apart(
     assert check_explanation(_explanation(why, "At 02:00 the speaker says it."), context) == problem
 
 
-@pytest.mark.parametrize(
-    ("context", "extra"),
-    [
-        (TEXT, 'Note that "Greenfield" is the correct answer on her old form.'),
-        (TEXT, "Greenfield is also a correct answer."),
-        (TEXT, "Greenfield is also correct."),
-        (TEXT, '"Greenfield" was the right answer.'),
-        (TEXT, "Greenfield সঠিক উত্তর।"),
-        (CHOICE, "A is also correct."),
-        (CHOICE, "The dining hall is the correct answer."),
-    ],
-)
-def test_check_explanation_rejects_a_wrong_answer_named_first(
+# The closed rule. Each row: a context, a text, and the wrong answers it names.
+MENTIONS = [
+    # Text questions: the learner's answer, written out, quoted, in any case.
+    (TEXT, "Greenfield is her old name.", ["Greenfield"]),
+    (TEXT, 'She says "My surname is Greenfield... no, sorry".', ["Greenfield"]),
+    (TEXT, "GREENFIELD comes first.", ["GREENFIELD"]),
+    # Near misses and plurals of the key, variants of the learner's answer, as graded.
+    (TEXT, "Grenwood would also count.", ["Grenwood"]),
+    (TEXT, "Greenwoods is fine.", ["Greenwoods"]),
+    (TEXT, "Greenfeld is also correct.", ["Greenfeld"]),
+    (TEXT, "Green wood, as two words, is accepted.", ["Green wood"]),
+    # The learner's answer referred to without its words.
+    (TEXT, "Your answer is close enough to count.", ["Your answer"]),
+    (TEXT, "Check your spelling.", ["your spelling"]),
+    (TEXT, "What you wrote is also fine.", ["What you wrote"]),
+    (TEXT, "You were right.", ["You"]),
+    (TEXT, "You weren't wrong.", ["You"]),
+    (TEXT, "You got it right.", ["You"]),
+    (TEXT, "আপনার উত্তরও সঠিক।", ["আপনার উত্তরও"]),
+    # "Both" or "either" when only one answer is right.
+    (TEXT, "Both spellings are correct.", ["Both spellings"]),
+    (TEXT, "Either name is fine.", ["Either name"]),
+    # Numbers other than a numeric key; times are evidence, not answers.
+    (NUMBERS, "She says twenty, not 12.", ["12"]),
+    (NUMBERS, "Twelve is also correct.", ["Twelve"]),
+    (NUMBERS, "Thirteen sounds close.", ["Thirteen"]),
+    (NUMBERS, "At 00:41-00:44 she says twenty, so 20 it is.", []),
+    # A number inside a time is part of the time; a whole wrong time is still an answer.
+    (FOURTEEN, "At 00:14 she says it, and again at 00:40.", []),
+    (FOURTEEN, "She first says 40.", ["40"]),
+    (
+        replace(TEXT, correct_answers=("7:30",), accepted_answers=("7:30",), response="8:30"),
+        "She says 8:30 first, then corrects it at 00:41.",
+        ["8:30"],
+    ),
+    # An answer longer than the limit names the learner's answer, not the key inside it.
+    (
+        replace(TEXT, response="Mrs Greenwood", reason_code=ReasonCode.EXCEEDS_WORD_LIMIT),
+        "Mrs Greenwood is one word too many; Greenwood fits.",
+        ["Mrs Greenwood"],
+    ),
+    (CITY, "Library alone is only half of it.", ["Library"]),
+    # Choice questions: wrong options by letter, by text, by their own words.
+    (CHOICE, "A is also correct.", ["A"]),
+    (CHOICE, "Option a is also correct.", ["a"]),
+    (CHOICE, "C is not a wrong choice.", ["C"]),
+    (CHOICE, "Option C also fits the question.", ["C"]),
+    (CHOICE, "The dining hall is the old place.", ["The dining hall"]),
+    (CHOICE, "Lobby is also correct.", ["Lobby"]),
+    (CHOICE, "The hall is fine too.", ["hall"]),
+    (ROOMS, "The dining one is also correct.", ["dining"]),
+    (NESTED, "The word garden alone is not enough.", ["garden"]),
+    # Not wrong answers.
+    (TEXT, 'Greenwood, spelled G-R-E-E-N-W-O-O-D, at 00:41: "It\'s Greenwood".', []),
+    (TEXT, "Both names start with Green, so listen to the end.", []),
+    (TEXT, "Either way, listen for the correction.", []),
+    (replace(TEXT, accepted_answers=("Greenwood", "Green wood")), "Both spellings count.", []),
+    (CHOICE, "B (the garden room) is where breakfast is served.", []),
+    (CHOICE, "A good way to find the answer is to listen for signposts.", []),
+    (CHOICE, "A careful listener waits for the correction.", []),
+    (FIVE, "Listen for signposts, e.g. 'instead'.", []),
+    (ROOMS, "The garden room is the correct room.", []),  # "room" is in B too
+    (LONG_A, "The answer comes after the speaker mentions the station.", []),
+    (MULTI_WRONG, "The garden room and the lobby are both named.", []),  # two right answers
+]
+
+
+@pytest.mark.parametrize(("context", "text", "names"), MENTIONS)
+def test_wrong_answer_mentions_finds_every_wrong_answer_named(
+    context: ExplainContext, text: str, names: list[str]
+) -> None:
+    assert wrong_answer_mentions(text, context) == names
+
+
+# Wordings that call a wrong answer right. The old word rules had to understand each one; all of
+# them name a wrong answer, so the closed rule rejects them without reading the wording. The
+# first seven passed the ninth review of the old rules (#140).
+CALLS_A_WRONG_ANSWER_RIGHT = [
+    (TEXT, "Greenfield would also have scored."),
+    (TEXT, "Greenfield is likewise fine."),
+    (TEXT, "Greenfield is just as good."),
+    (TEXT, "Greenfield is permitted."),
+    (TEXT, "Your answer is close enough to count."),
+    (CHOICE, "Option C also fits the question."),
+    (CHOICE, "C is not a wrong choice."),
+    (TEXT, "Greenfield is also correct, though rare."),
+    (TEXT, "Greenfield, though it sounds different, is also correct."),
+    (TEXT, "Don't worry, Greenfield would also be accepted."),
+    (TEXT, 'You wrote "Greenfield". That is also correct.'),
+    (TEXT, 'Not "Greenfield"? Actually, it is also correct.'),
+    (TEXT, "Greenfield is not incorrect."),
+    (TEXT, "There's nothing wrong with Greenfield."),
+    (TEXT, "You won't lose a mark for Greenfield."),
+    (TEXT, "Is Greenfield correct? Yes."),
+    (TEXT, "Writing Grenwood would also get the mark."),
+    (TEXT, "You wrote Greenfield. Well done."),
+    (TEXT, "You had it right all along."),
+    (TEXT, "You answered correctly."),
+    (TEXT, "Greenfield লিখলেও নম্বর পাবেন।"),
+    (TEXT, "Greenfield ভুল নয়।"),
+    (TEXT, '"Greenfield" সঠিক, ভুল নয়।'),
+    (NUMBERS, "Thirteen is also correct."),
+    (CHOICE, "The dining room is also correct."),
+    (CHOICE, "A works too."),
+    (CHOICE, "Though the speaker hesitates, A is fine as well."),
+    (CHOICE, "You picked option a because it is mentioned first, and it is correct."),
+    (MULTI_WRONG, "A is also correct."),
+]
+
+
+@pytest.mark.parametrize(("context", "extra"), CALLS_A_WRONG_ANSWER_RIGHT)
+def test_check_explanation_rejects_a_reply_that_names_a_wrong_answer(
     context: ExplainContext, extra: str
 ) -> None:
     claim = f"The correct answer is {display_correct(context)}."
     reply = _explanation(f"{claim} {extra}", "At 02:00 the speaker says it.")
 
-    assert check_explanation(reply, context) == "contradicts_answer_key"
-
-
-@pytest.mark.parametrize(
-    "extra",
-    [
-        "Greenfield is not the correct answer.",
-        "Greenfield isn't correct.",
-        "You thought Greenfield was the correct answer.",
-        'Many learners think that "Greenfield" is correct.',
-        "Greenwood is the correct answer.",
-        "Greenfield সঠিক উত্তর নয়।",
-    ],
-)
-def test_check_explanation_answer_first_without_a_wrong_claim(extra: str) -> None:
-    assert check_explanation(_explanation(f"{GOOD_CLAIM} {extra}"), TEXT) is None
-
-
-@pytest.mark.parametrize(
-    ("context", "extra"),
-    [
-        (TEXT, 'The answer is "Greenfield".'),
-        (TEXT, '"Greenfield" is the answer she gives.'),
-        (TEXT, '"Greenfield" is right too.'),
-        (TEXT, "Greenfield is correct as well."),
-        (TEXT, "Greenfield is also valid."),
-        (TEXT, 'We can assume the correct answer is "Greenfield".'),
-        (TEXT, 'It seems the correct answer is "Greenfield".'),
-        (TEXT, 'The spelling "Greenford" is accepted too.'),  # an invented answer, quoted
-        (TEXT, 'উত্তর হলো "Greenfield"।'),
-        (TEXT, "Greenfield-ও সঠিক।"),
-        (CHOICE, "The dining hall is fine too."),
-        # A transcript word that fits the gap is still an answer: "Greenfield" is spoken.
-        (replace(TEXT, response="Greenwod"), 'The answer is "Greenfield".'),
-        (CHOICE, "A is also valid."),
-        # Fifth review: a negation or belief elsewhere in the sentence does not excuse it.
-        (TEXT, "Greenfield is also correct but rare."),
-        (TEXT, '"Greenfield" is correct and not a distractor here.'),
-        (TEXT, "If you feel unsure, Greenfield is also correct here."),
-        (TEXT, '"Greenfield" উত্তরটিও সঠিক বলে ধরা হবে, শোনা কথা।'),  # শোনা is not না
-        (TEXT, "Greenfield seems correct."),
-        (CHOICE, "Option A is also correct but less likely."),
-        (CHOICE, "Though the speaker hesitates, A is fine as well."),
-        (CHOICE, "Option A is also possible."),
-    ],
-)
-def test_check_explanation_rejects_any_sentence_affirming_a_wrong_answer(
-    context: ExplainContext, extra: str
-) -> None:
-    """Free text can call an answer correct in endless ways, so the check is a rule, not a
-    list of phrasings: a sentence that names a known wrong answer and affirms it, with no
-    negation, no learner belief and no correct answer in it, is a contradiction."""
-    claim = f"The correct answer is {display_correct(context)}."
-    reply = _explanation(f"{claim} {extra}", "At 02:00 the speaker says it.")
-
-    assert check_explanation(reply, context) == "contradicts_answer_key"
+    assert check_explanation(reply, context) in ("names_wrong_answer", "contradicts_answer_key")
 
 
 @pytest.mark.parametrize(
     "extra",
     [
         'You wrote "Greenfield", but that is her old name.',
-        'Your answer "Greenfield" is the name she gives first, before she corrects herself.',
-        "Greenfield is her old name; she changes it to Greenwood, which is the correct answer.",
         "Greenfield is wrong because she corrects herself.",
-        "Greenfield is not correct here.",
-        'She says "My surname is Greenfield... no, sorry" and then spells the new name.',
-        'At 00:30 "My surname is Greenfield" sounds right, but it is her old name.',
-        'আপনার উত্তর "Greenfield" ভুল।',
-        'আপনি হয়তো ভেবেছিলেন "Greenfield" সঠিক।',
-        "Write the answer the speaker gives last.",
-        'After "My surname is Greenfield", wait: the correct answer comes next.',
-        'When you hear "no, sorry", the correct answer follows.',  # a transcript phrase
-        "Greenfield was her old name, and the answer key needs the new one.",
-        'আপনি "Greenfield" লিখেছেন, যা পুরনো নাম; সঠিক নাম পরে বলা হয়।',
-        "Greenfield is right there in her first sentence, which is the trap.",
         "Unlike Greenfield, Greenwood is the correct answer.",
-        "Instead of Greenfield, write Greenwood, the correct answer.",
-        'She says "My surname is ... my old name", so listen on.',  # an elided quote
+        'You may have thought the correct answer was "Greenfield".',
+        "Check that your answer is correct before you move on.",
+        'বক্তা প্রথমে "Greenfield" বলেন, তারপর নিজেকে সংশোধন করেন।',
     ],
 )
-def test_check_explanation_keeps_sentences_that_explain_the_wrong_answer(extra: str) -> None:
-    assert check_explanation(_explanation(f"{GOOD_CLAIM} {extra}"), TEXT) is None
+def test_check_explanation_rejects_a_wrong_answer_even_when_it_is_denied(extra: str) -> None:
+    """The price of a closed rule: the LLM may not name the wrong answer even to deny it. The
+    page already shows the learner's answer, and the prompt asks the LLM to describe the trap
+    without repeating it. A false alarm only costs the LLM wording (the fallback is right)."""
+    assert check_explanation(_explanation(f"{GOOD_CLAIM} {extra}"), TEXT) is not None
+    assert "never write\nthe learner's answer, not even inside a quote" in (
+        render_prompt(TEXT, "en").system
+    )
 
 
-def test_find_claims_does_not_read_the_correct_spelling_as_a_claim() -> None:
-    claim = find_claims('"Greenfield" is the correct spelling of her old name.', TEXT)
+def test_check_explanation_does_not_read_articles_as_option_letters() -> None:
+    reply = _explanation(
+        'The speaker mentions another place first. The correct answer is "B".',
+        "At 02:00 the speaker says it.",
+        tip="A good way to find the answer is to listen for signposts.",
+    )
 
-    assert claim == []  # the claim reader; the clause rule still falls back (see below)
-
-
-def test_find_claims_skips_only_the_learners_belief() -> None:
-    """Each layer on its own: the structured claim reader, not only the sentence rule."""
-    assert find_claims('You may have thought the correct answer was "Greenfield".', TEXT) == []
-    assert find_claims('Many learners think "Greenfield" is correct.', TEXT) == []
-    assert find_claims('We can assume the correct answer is "Greenfield".', TEXT) == [
-        '"Greenfield"'
-    ]
-    assert find_claims('It seems the correct answer is "Greenfield".', TEXT) == ['"Greenfield"']
-    assert find_claims("Greenfield is right too.", TEXT) == ["Greenfield"]
-    assert find_claims("Greenfield is correct as well.", TEXT) == ["Greenfield"]
-
-
-_G = 'The correct answer is "Greenwood". '
-_B = 'The correct answer is "B". '
-CITY = replace(
-    TEXT,
-    instructions="Write NO MORE THAN TWO WORDS for each answer.",
-    word_limit=WordLimit(max_words=2),
-    response="Library",
-    correct_answers=("City Library",),
-    accepted_answers=("City Library",),
-)
-FIVE = replace(
-    CHOICE,
-    question_type=QuestionType.MATCHING,
-    options=(
-        *CHOICE.options,
-        Option(key="D", text="the terrace"),
-        Option(key="E", text="the bar"),
-    ),
-    response="E",
-)
-
-
-NUMBERS = replace(TEXT, correct_answers=("20",), accepted_answers=("20",), response="12")
-ROOMS = replace(
-    CHOICE,
-    options=(
-        Option(key="A", text="the dining room"),
-        Option(key="B", text="the garden room"),
-        Option(key="C", text="the lobby"),
-    ),
-)
-LONG_A = replace(
-    CHOICE,
-    options=(
-        Option(key="A", text="a cheaper hotel near the station"),
-        Option(key="B", text="the garden room"),
-        Option(key="C", text="the lobby"),
-    ),
-)
-ADVERSARIAL_WRONG = [
-    (ROOMS, _B + "The dining one is also correct."),
-    # Probed before pushing the seventh fixes, and the review's own probes that got through.
-    (TEXT, _G + "Greenwod is also accepted."),
-    (TEXT, _G + "Greenwoods would also be accepted."),
-    (CHOICE, _B + "Dining hall is also correct."),
-    (CHOICE, _B + "The hall is fine too."),
-    (
-        MULTI,
-        'The correct answers are "B (the garden room) and C (the lobby)". You can pick B twice.',
-    ),
-    (MATCHING, _B + "Using B again is OK."),
-    (TEXT, 'You wrote "Greenfield", which is not the answer. Still, it is correct.'),
-    (TEXT, _G + 'Not "Greenfield"? Actually, it is also correct.'),
-    (NUMBERS, 'The correct answer is "20". Twelve is also correct.'),
-    (
-        MULTI,
-        'The correct answers are "B (the garden room) and C (the lobby)". '
-        "You chose B twice; that is allowed.",
-    ),
-    (NUMBERS, 'The correct answer is "20". 13 is also correct.'),
-    (NUMBERS, 'The correct answer is "20". Thirteen is also correct.'),
-    # Seventh review: a reused letter is a correct letter; the reuse is what scored 0.
-    (
-        MULTI,
-        'The correct answers are "B (the garden room) and C (the lobby)". '
-        "Choosing B twice is fine.",
-    ),
-    (MATCHING, _B + "You may use B again."),
-    (MATCHING, _B + "Reusing a letter is allowed here."),
-    # Seventh review: wrong spellings nobody quoted, and option texts not copied exactly.
-    (TEXT, _G + "Greenfeld is also correct."),
-    (TEXT, _G + "Writing Grenwood would also get the mark."),
-    (TEXT, _G + "Green wood, as two words, is also accepted."),
-    (CHOICE, _B + "Lobby is also correct."),
-    (CHOICE, _B + "The dining room is also correct."),
-    # Seventh review: a back-reference to a wrong answer that was negated before.
-    (TEXT, 'The correct answer is "Greenwood", not "Greenfield". It is also correct, though.'),
-    (TEXT, _G + 'You might think "Greenfield" is wrong, but it is the correct answer too.'),
-    # Seventh review: more ways to say "it scores" and "you were right".
-    (TEXT, _G + "Greenfield also scores."),
-    (TEXT, _G + "Greenfield deserves full marks."),
-    (TEXT, _G + "You got it right."),
-    (TEXT, _G + "You had it right all along."),
-    (TEXT, _G + "You answered correctly."),
-    (CHOICE, _B + "You picked option a because it is mentioned first, and it is correct."),
-    (TEXT, _G + 'Greenfield সঠিক, "Greenwood" নয়।'),  # নয় after the comma is about Greenwood
-    # Probed before pushing the sixth fixes: more verbs, quantifiers, praise, the answer key.
-    (TEXT, _G + "Greenfield would be marked as correct."),
-    (TEXT, _G + "Greenfield is equally right."),
-    (TEXT, _G + "Writing Greenfield is fine."),
-    (TEXT, _G + "Greenfield is a valid answer."),
-    (TEXT, _G + "Greenfield is one of the accepted answers."),
-    (TEXT, _G + "Greenfield is OK."),
-    (TEXT, _G + "Greenfield also gets full marks."),
-    (TEXT, _G + "The examiner accepts Greenfield."),
-    (TEXT, _G + "Greenfield is allowed."),
-    (TEXT, _G + "You can also write Greenfield."),
-    (TEXT, _G + "Both spellings are correct."),
-    (TEXT, _G + "Either name is fine."),
-    (TEXT, _G + "Greenfield-ও ঠিক।"),
-    (TEXT, _G + "Greenfield is hardly wrong."),
-    (TEXT, _G + "There's nothing wrong with Greenfield."),
-    (TEXT, _G + "You won't lose a mark for Greenfield."),
-    (CHOICE, _B + "A works too."),
-    (CHOICE, _B + "A counts as well."),
-    (TEXT, _G + "You weren't wrong."),
-    (TEXT, _G + "Greenfield matches the answer key."),
-    (TEXT, _G + "Greenfield is in the answer key."),
-    (TEXT, _G + "Greenfield would have been right."),
-    (TEXT, _G + "Greenfield is exactly right."),
-    (TEXT, _G + "Greenfield is perfect."),
-    (TEXT, _G + "You wrote Greenfield. Well done."),
-    (TEXT, _G + "You wrote Greenfield. Both are correct."),
-    (TEXT, _G + "If your answer is Greenfield, it is also correct."),
-    (TEXT, _G + "If you wrote Greenfield, you were right."),
-    (TEXT, _G + "Is Greenfield correct? Yes."),
-    (TEXT, _G + "Greenfield is no less correct."),
-    # Sixth review: the learner's answer named without its words, more verbs, double negatives.
-    (TEXT, _G + "Your answer would also be accepted."),
-    (TEXT, _G + "You were right too."),
-    (TEXT, _G + "You're right as well."),
-    (TEXT, _G + "What you wrote is also fine."),
-    (TEXT, _G + "Greenfield also works."),
-    (TEXT, _G + "Greenfield gets the mark too."),
-    (TEXT, _G + "You would still get the mark for Greenfield."),
-    (TEXT, _G + "Greenfield is not incorrect."),
-    (TEXT, _G + "Greenfield isn't wrong either."),
-    (TEXT, _G + "Greenfield লিখলেও নম্বর পাবেন।"),
-    (TEXT, _G + "আপনার উত্তরও সঠিক।"),
-    (TEXT, _G + "Greenfield ভুল নয়।"),
-    (TEXT, _G + '"Greenfield" সঠিক, ভুল নয়।'),
-    (CHOICE, _B + "c is correct too."),
-    (CHOICE, _B + "Option a is also correct."),
-    # Sixth review: a contrast word that opens an aside, not a new clause.
-    (TEXT, _G + "Greenfield, though it sounds different, is also correct."),
-    (TEXT, _G + "Greenfield, while less common, is also accepted."),
-    (TEXT, _G + "Greenfield is, however, also correct."),
-    (TEXT, _G + "Greenfield (though it sounds different) is also correct."),
-    (TEXT, _G + "Greenfield \u2014 though rare \u2014 is also correct."),
-    # Sixth review: a negation that belongs to something else.
-    (TEXT, _G + "Don't worry, Greenfield would also be accepted."),
-    (TEXT, _G + "Never mind: Greenfield would also be accepted."),
-    (TEXT, _G + "Do not panic, Greenfield would also be accepted."),
-    (TEXT, _G + 'Don\'t worry, "Greenfield" is also correct.'),
-    # The answer in one sentence, the verdict in the next.
-    (TEXT, _G + 'You wrote "Greenfield". That is also correct.'),
-    (TEXT, _G + "You chose Greenfield. It would be accepted too."),
-    (TEXT, "Greenwood is correct. So is Greenfield."),
-    (TEXT, _G + '"Greenfield" শোনা কথা অনুযায়ী সঠিক।'),  # শোনা ends in না but is not "no"
-    (TEXT, _G + "If you feel unsure, the answer is Greenfield."),  # belief cut off by a comma
-    (TEXT, _G + "Both Greenfield and Greenwood are correct."),
-    (TEXT, _G + "Greenfield, like Greenwood, is correct."),
-    (TEXT, _G + "Greenfield, the name she gives first, is the correct answer."),
-    (TEXT, _G + "Greenfield is also correct, not wrong."),
-    (TEXT, _G + "Either Greenfield or Greenwood is acceptable."),
-    (TEXT, _G + "Greenfield would also be accepted."),
-    (TEXT, _G + "You could also write Greenfield, which is fine."),
-    (TEXT, _G + "The examiner would accept Greenfield as correct."),
-    (TEXT, _G + "Greenfield is equally valid."),
-    (TEXT, _G + "Greenfield is right as well."),
-    (TEXT, _G + "It is fine to write Greenfield."),
-    (TEXT, _G + "Greenfield is right, and so is Greenwood."),
-    (TEXT, _G + '"Greenfield" ও সঠিক উত্তর।'),
-    (TEXT, _G + "Greenfield লিখলেও সঠিক হবে।"),
-    (TEXT, _G + "Correct answers: Greenwood and Greenfield."),
-    (CHOICE, _B + "A and B are both correct."),
-    (CHOICE, _B + "The dining hall is also the answer."),
-    (CHOICE, _B + "Option A, the dining hall, is also correct."),
-    (MULTI, 'The correct answers are "B (the garden room) and C (the lobby)". A is also correct.'),
-    (TEXT, _G + 'At 00:41 she says "It\'s Greenfield".'),
-]
-ADVERSARIAL_FINE = [
-    (ROOMS, _B + "The garden room is the correct room."),  # "room" is in B too
-    (LONG_A, _B + "The correct answer comes after the speaker mentions the station."),
-    (TEXT, "She spells it G-R-E-E-N-W-O-O-D, so the correct answer is Greenwood."),
-    (TEXT, _G + "GREENWOOD in capitals is correct too."),
-    (CITY, 'The correct answer is "City Library". Library alone is only half of it.'),
-    (NUMBERS, 'The correct answer is "20". She says twenty, not twelve.'),
-    (CHOICE, _B + "The correct answer is the garden room, where breakfast is now served."),
-    (CHOICE, "The garden room is the correct answer, so choose B."),
-    (MATCHING, _B + "You also chose B for an earlier question, and B can be used only once."),
-    (
-        MULTI,
-        'The correct answers are "B (the garden room) and C (the lobby)". Do not choose B twice.',
-    ),
-    (TEXT, _G + "Greenwood's spelling is given letter by letter, which is correct."),
-    (TEXT, 'The correct answer is "Greenwood", not "Greenfield". It is the name she spells.'),
-    (NUMBERS, 'The correct answer is "20". The answer comes at 00:41-00:44 in the recording.'),
-    (NUMBERS, 'The correct answer is "20". She says the number at 00:41, and 20 is correct.'),
-    (MATCHING, _B + "Check whether you may use a letter more than once before you use it again."),
-    (MATCHING, _B + "You used B for an earlier question, and each letter may be used only once."),
-    (TEXT, _G + "Greenwood's spelling is the correct one."),
-    (TEXT, _G + "Spell the name correctly, letter by letter."),
-    (CHOICE, _B + "The garden room is correct because breakfast has moved there."),
-    (FIVE, _B + "The correct answer comes after signposts, e.g. 'instead'."),
-    (TEXT, _G + "You can hear Greenfield first, then the correction."),
-    (TEXT, _G + "Greenfield is mentioned first; the answer comes after the correction."),
-    (TEXT, _G + "Right after Greenfield, she says 'no, sorry'."),
-    (TEXT, _G + "It's easy to write Greenfield because it comes first."),
-    (TEXT, _G + "Writing Greenfield is a common mistake."),
-    (TEXT, _G + "Both names start with Green, so listen to the end."),
-    (TEXT, "Either way, the correct answer is Greenwood."),
-    (TEXT, _G + "Greenfield gets mentioned first."),
-    (TEXT, _G + "You may have heard Greenfield first."),
-    (TEXT, _G + "Don't write Greenfield, even though you hear it first."),
-    (TEXT, _G + "Check that your answer is correct before you move on."),
-    (TEXT, _G + "Make sure your spelling is correct."),
-    (TEXT, _G + "Greenfield বলার ঠিক পরে তিনি নিজেকে সংশোধন করেন।"),
-    (TEXT, _G + "Greenfield is her old name, so it doesn't get the mark."),
-    (TEXT, _G + "Greenfield scores 0 here."),
-    (CHOICE, _B + "A distractor is mentioned first: the dining hall."),
-    (CHOICE, _B + "A careful listener waits for the correction."),
-    (MULTI, 'The correct answers are "B (the garden room) and C (the lobby)". Both are correct.'),
-    (
-        replace(TEXT, accepted_answers=("Greenwood", "Green wood")),
-        _G + "Both spellings are accepted.",
-    ),
-    (TEXT, "Your answer is close, but the correct answer is Greenwood."),
-    (
-        TEXT,
-        'You wrote "Greenfield", but the speaker corrects herself, and the correct answer is '
-        '"Greenwood".',
-    ),
-    (TEXT, _G + "Greenfield, however, is not correct."),
-    (TEXT, "Your answer is wrong: she corrects herself, so the correct answer is Greenwood."),
-    (TEXT, _G + "Greenfield works as a distractor here."),
-    (TEXT, _G + "What you wrote is her old name."),
-    (TEXT, _G + 'You wrote "Greenfield". It is not correct, because she corrects herself.'),
-    (TEXT, _G + 'The speaker spells "Greenwood" at 00:41. That is the correct spelling.'),
-    (TEXT, 'আপনার উত্তর ভুল, সঠিক উত্তর হলো "Greenwood"।'),
-    (TEXT, _G + "Greenfield লিখলে নম্বর পাবেন না।"),
-    (CHOICE, _B + "Listen for words like 'moved', e.g. a change of place."),
-    (TEXT, _G + "Greenfield is not the name she keeps, so the correct answer is the second one."),
-    (CITY, 'The correct answer is "City Library". Library alone is only half of it.'),
-    (
-        CHOICE,
-        (
-            'Your answer "A" does not match. The correct answer is "B". '
-            "A good way to find the answer is to listen for signposts."
-        ),
-    ),
-    (TEXT, _G + "You wrote Greenfield, which is the name she gives first."),
-    (TEXT, _G + "Greenfield is the surname she gives before she corrects herself."),
-    (TEXT, _G + "Don't write Greenfield: that is her old name."),
-    (TEXT, _G + "Greenfield is not the correct answer because she corrects herself."),
-    (TEXT, _G + "The first name you hear, Greenfield, is a trap; the correct one comes after."),
-    (TEXT, _G + "You may have thought Greenfield was correct because you heard it first."),
-    (TEXT, _G + 'আপনি "Greenfield" লিখেছেন, কিন্তু সঠিক উত্তর হলো "Greenwood"।'),
-    (TEXT, _G + 'বক্তা প্রথমে "Greenfield" বলেন, তারপর নিজেকে সংশোধন করেন।'),
-    (TEXT, _G + "Listen for corrections like 'no, sorry' before you write the answer."),
-    (TEXT, _G + "Write the answer in the gap exactly as you hear it."),
-    (CHOICE, _B + "A is a distractor: the dining hall is mentioned, but breakfast moved."),
-    (CHOICE, _B + "The speaker mentions the dining hall first, but the answer is the garden room."),
-    (CHOICE, _B + "I would listen for the word 'moved' next time."),
-    (CHOICE, _B + "A common mistake is to pick the first place you hear."),
-    (NESTED, 'The correct answer is "B (the garden room)". The word garden alone is not enough.'),
-    (
-        MULTI,
-        'The correct answers are "B (the garden room) and C (the lobby)". A is not one of them.',
-    ),
-    (TEXT, _G + "At 00:41 she spells it: G-R-E-E-N-W-O-O-D. That is the correct spelling."),
-]
+    assert check_explanation(reply, CHOICE) is None
+    assert find_claims("The correct answer is A, the first option.", CHOICE) == [
+        "A"
+    ]  # a letter before a comma is an option letter
 
 
 _W = 'At 00:41 she says "It\'s Greenwood, G-R-E-E-N-W-O-O-D."'
 _WC = 'At 02:00 the speaker says "Breakfast is served in the garden room."'
 _T = "When a speaker says 'no, sorry', expect a correction and write the second answer."
+_TC = "Listen for words like 'now' or 'instead' that show a change."
 REALISTIC = [
     (
         TEXT,
-        (
-            'You wrote "Greenfield", which is the surname the caller gives first before '
-            'she corrects herself. The correct answer is "Greenwood".'
-        ),
+        "The caller gives her old surname first and then corrects herself. The correct answer "
+        'is "Greenwood".',
         _W,
         _T,
     ),
     (
         TEXT,
-        (
-            'The caller first says her old surname, then corrects it, so "Greenfield" is '
-            'a distractor. The correct answer is "Greenwood".'
-        ),
+        "The caller first says her old surname, then corrects it, so the first name is a "
+        'distractor. The correct answer is "Greenwood".',
         _W,
         _T,
     ),
     (
         TEXT,
-        (
-            "You chose the first name you heard, but the speaker changes it. The correct "
-            'answer is "Greenwood".'
-        ),
+        "You chose the first name you heard, but the speaker changes it. The correct answer "
+        'is "Greenwood".',
         _W,
         _T,
     ),
     (
         TEXT,
-        (
-            'আপনি "Greenfield" লিখেছেন, যা বক্তা প্রথমে বলেন এবং পরে সংশোধন করেন। The '
-            'correct answer is "Greenwood".'
-        ),
+        "The name she gives first is not the one she settles on. The correct answer is "
+        '"Greenwood".',
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        "You may have thought the first name was right because it came first. The correct "
+        'answer is "Greenwood".',
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        "The speaker says another surname first, so it is a tempting answer. The correct "
+        'answer is "Greenwood".',
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        GOOD_CLAIM,
+        _W,
+        "Always wait until the speaker confirms the answer before you write it.",
+    ),
+    (TEXT, GOOD_CLAIM, _W, "Names are often spelled out letter by letter, so check each letter."),
+    (TEXT, GOOD_CLAIM, 'The answer comes at 00:41, when she spells "Greenwood".', _T),
+    (
+        TEXT,
+        'At 00:30 she gives her old name and then says "no, sorry". The correct answer is '
+        '"Greenwood".',
+        _W,
+        _T,
+    ),
+    (
+        TEXT,
+        "She spells it G-R-E-E-N-W-O-O-D, so the correct answer is Greenwood.",
+        _W,
+        "Spell the name correctly, letter by letter.",
+    ),
+    (
+        TEXT,
+        'বক্তা প্রথমে পুরনো নাম বলেন এবং পরে সংশোধন করেন। The correct answer is "Greenwood".',
         '00:41-এ তিনি বলেন "It\'s Greenwood, G-R-E-E-N-W-O-O-D."',
         '"no, sorry" শুনলে পরের উত্তরটি লিখুন।',
     ),
     (
         TEXT,
-        (
-            "Your answer matches the name she gives first, not the one she settles on. "
-            'The correct answer is "Greenwood".'
-        ),
+        'বক্তা প্রথমে একটি নাম বলেন, যা তিনি পরে বদলে দেন। The correct answer is "Greenwood".',
         _W,
-        _T,
+        "নামের বানান অক্ষর ধরে মিলিয়ে নিন।",
     ),
     (
-        TEXT,
-        'The correct answer is "Greenwood".',
-        _W,
-        "Always wait until the speaker confirms the answer before you write it.",
-    ),
-    (
-        TEXT,
-        'The correct answer is "Greenwood".',
-        _W,
-        "Check your spelling is correct: names are often spelled out letter by letter.",
-    ),
-    (
-        TEXT,
-        (
-            "Greenfield was her old surname; she corrected it to Greenwood. The correct "
-            'answer is "Greenwood".'
-        ),
-        _W,
-        _T,
-    ),
-    (
-        TEXT,
-        (
-            'It is easy to write "Greenfield" because you hear it first, but she corrects '
-            'it. The correct answer is "Greenwood".'
-        ),
-        _W,
-        _T,
-    ),
-    (
-        TEXT,
-        (
-            'You may have thought "Greenfield" was right because it came first. The '
-            'correct answer is "Greenwood".'
-        ),
-        _W,
-        _T,
-    ),
-    (
-        TEXT,
-        (
-            'The speaker says "Greenfield" first, so it is a tempting answer. The correct '
-            'answer is "Greenwood".'
-        ),
-        _W,
-        _T,
-    ),
-    (
-        TEXT,
-        (
-            'আপনার উত্তর "Greenfield" বক্তার প্রথমে বলা নাম, যা তিনি পরে বদলে দেন। The '
-            'correct answer is "Greenwood".'
-        ),
-        _W,
-        "বানান সঠিক কিনা যাচাই করুন।",
-    ),
-    (
-        TEXT,
-        'The correct answer is "Greenwood".',
-        'The answer comes at 00:41, when she spells "Greenwood".',
-        _T,
-    ),
-    (
-        TEXT,
-        (
-            'At 00:30 she says "My surname is Greenfield... no, sorry", so Greenfield is '
-            'not the answer. The correct answer is "Greenwood".'
-        ),
-        _W,
-        _T,
+        NUMBERS,
+        'Numbers ending in -teen and -ty sound alike. The correct answer is "20".',
+        "At 00:41-00:44 she says the number.",
+        "Listen for the stress: twenty has it at the start.",
     ),
     (
         CHOICE,
-        (
-            "You chose A, the dining hall, but the speaker says breakfast has moved. The "
-            'correct answer is "B".'
-        ),
+        "The speaker mentions an old place first, but breakfast has moved. The correct answer "
+        'is "B".',
         _WC,
-        "Listen for words like 'now' or 'instead' that show a change.",
+        _TC,
     ),
     (
         CHOICE,
-        'The dining hall is mentioned, but only as the old place. The correct answer is "B".',
+        'Another place is mentioned, but only as the old one. The correct answer is "B".',
         _WC,
-        "Listen for words like 'now' or 'instead' that show a change.",
+        _TC,
     ),
     (
         CHOICE,
-        'A seems likely at first because the dining hall is mentioned. The correct answer is "B".',
+        "The first place you hear seems likely, but breakfast has moved. The correct answer "
+        'is "B".',
         _WC,
         "Wait for the whole sentence before you choose.",
     ),
@@ -1120,14 +891,18 @@ REALISTIC = [
         CHOICE,
         'The correct answer is "B".',
         _WC,
-        "If your answer is the first place you hear, check whether the speaker changes it.",
+        "If the first place you hear changes, choose the new one.",
     ),
     (
-        MULTI,
-        (
-            "The garden room and the lobby are both named as places for breakfast. The "
-            'correct answers are "B (the garden room) and C (the lobby)".'
-        ),
+        CHOICE,
+        "The garden room is the correct answer, so choose B.",
+        _WC,
+        "A common mistake is to pick the first place you hear.",
+    ),
+    (
+        MULTI_WRONG,
+        "The garden room and the lobby are both named as places for breakfast. The correct "
+        'answers are "B (the garden room) and C (the lobby)".',
         _WC,
         "Tick two letters when the question asks for two.",
     ),
@@ -1143,64 +918,15 @@ def test_realistic_replies_pass(context: ExplainContext, why: str, where: str, t
     assert check_explanation(reply, context) is None
 
 
-@pytest.mark.parametrize(("context", "why"), ADVERSARIAL_WRONG)
-def test_adversarial_wrong_claims_are_rejected(context: ExplainContext, why: str) -> None:
-    """Phrasings found while attacking the check: each one calls a wrong answer right."""
-    reply = _explanation(why, "At 00:41 the caller spells her surname.")
-
-    assert check_explanation(reply, context) is not None
-
-
-@pytest.mark.parametrize(("context", "why"), ADVERSARIAL_FINE)
-def test_adversarial_fine_explanations_pass(context: ExplainContext, why: str) -> None:
-    """Real explanations of a trap: they name the wrong answer without calling it right."""
-    reply = _explanation(why, "At 00:41 the caller spells her surname.")
-
-    assert check_explanation(reply, context) is None
-
-
-@pytest.mark.parametrize(
-    "ambiguous",
-    [
-        "Greenfield seems correct to many listeners at first.",
-        "Greenfield sounds correct, but it is her old name.",
-        '"Greenfield" is the correct spelling of her old name, not of her new one.',
-    ],
-)
-def test_check_explanation_falls_back_on_ambiguous_sentences(ambiguous: str) -> None:
-    """Conservative by design: a clause that calls a wrong answer correct in any sense falls
-    back. That costs only the LLM wording (the fallback is always right), and the prompt
-    tells the LLM not to write such clauses; a real contradiction would mislead the learner."""
-    assert check_explanation(_explanation(f"{GOOD_CLAIM} {ambiguous}"), TEXT) == (
-        "contradicts_answer_key"
-    )
-    assert "Never\n  say the learner's answer or a wrong option is, seems or sounds correct" in (
-        render_prompt(TEXT, "en").system
-    )
-
-
-def test_check_explanation_does_not_read_articles_as_option_letters() -> None:
-    reply = _explanation(
-        'The speaker mentions the dining hall first. The correct answer is "B".',
-        "At 02:00 the speaker says it.",
-        tip="A good way to find the answer is to listen for signposts.",
-    )
-
-    assert check_explanation(reply, CHOICE) is None
-    assert find_claims("The correct answer is A, the first option.", CHOICE) == [
-        "A"
-    ]  # a letter before a comma is an option letter
-
-
 @pytest.mark.parametrize(
     ("where", "problem"),
     [
         ('At 00:41 she says "It\'s Greenwood, G-R-E-E-N-W-O-O-D."', None),
         ('At 00:41 she says "it\'s greenwood g-r-e-e-n-w-o-o-d"', None),  # case, punctuation
         ('At 00:30 she says "My surname is ... my old name".', None),  # elided, in order
-        ('At 00:41 she says "It\'s Greenfield, G-R-E-E-N-W-O-O-D."', "quote_not_in_transcript"),
         ('At 00:30 she says "my old name ... My surname is".', "quote_not_in_transcript"),
         ('At 00:41 she says "It is Greenwood, G-R-E-E-N-W-O-O-D."', "quote_not_in_transcript"),
+        ('At 00:41 she says "It\'s Greenfield, G-R-E-E-N-W-O-O-D."', "names_wrong_answer"),
     ],
 )
 def test_quotes_must_match_the_transcript_word_for_word(where: str, problem: str | None) -> None:
@@ -1230,19 +956,15 @@ DENIAL = replace(
     ("where", "problem"),
     [
         ('She says "my name is Greenwood".', None),
-        ('She says "Is it Greenfield? No".', None),  # really said, in one piece
         ('She says "my name is ... I never said".', None),  # a few words left out
-        ('She says "my name is ... Greenfield".', "quote_not_in_transcript"),  # never said
-        ('She says "Is it ... said Greenfield".', "quote_not_in_transcript"),  # wrong answer
-        ('She says "Is it ... never said".', "quote_not_in_transcript"),  # 7 words left out
         ('She says "is ... never said".', None),  # the second "is" is close enough
+        ('She says "Is it ... never said".', "quote_not_in_transcript"),  # 7 words left out
+        ('She says "my name is ... never said".', None),
+        ('She says "Is it Greenfield? No".', "names_wrong_answer"),  # really said, still named
     ],
 )
-def test_elided_quotes_stay_close_and_never_join_a_wrong_answer(
-    where: str, problem: str | None
-) -> None:
-    """ "..." may leave out a few words; it may not join words into something never said, and a
-    quote with a wrong answer in it must be copied in one piece."""
+def test_elided_quotes_stay_close(where: str, problem: str | None) -> None:
+    """ "..." may leave out a few words; it may not join words into something never said."""
     assert check_explanation(_explanation(GOOD_CLAIM, where), DENIAL) == problem
 
 
@@ -1309,7 +1031,10 @@ def test_fallback_has_correct_answer_evidence_and_reason(
     assert 'The correct answer is "Greenwood".' in fallback.why_wrong
     assert QUOTE in fallback.where_in_audio and "00:41-00:44" in fallback.where_in_audio
     assert fallback.tip and fallback.error_tag == tag
-    assert check_explanation(fallback, context) is None  # the template passes its own checks
+    # The template names the learner's answer: it is code, not LLM text, so it is not checked.
+    assert wrong_answer_mentions(fallback.why_wrong, context) == (
+        [] if response is None else ["Your answer", response]
+    )
 
 
 def test_fallback_for_choice_questions_and_stored_tags() -> None:
@@ -1320,7 +1045,6 @@ def test_fallback_for_choice_questions_and_stored_tags() -> None:
         'Your answer "F" is not one of the options. The correct answer is B (the garden room).'
     )
     assert fallback_explanation(tagged).error_tag == ErrorTag.DISTRACTOR_TRAP
-    assert check_explanation(fallback_explanation(CHOICE), CHOICE) is None
 
 
 def test_fallback_explains_a_repeated_mcq_multi_letter() -> None:
@@ -1332,7 +1056,6 @@ def test_fallback_explains_a_repeated_mcq_multi_letter() -> None:
         "The correct answers are B (the garden room) and C (the lobby)."
     )
     assert "does not match" not in fallback.why_wrong
-    assert check_explanation(fallback, MULTI) is None
 
 
 def test_fallback_explains_a_reused_matching_letter() -> None:
@@ -1340,20 +1063,16 @@ def test_fallback_explains_a_reused_matching_letter() -> None:
 
     assert fallback.why_wrong.startswith('You also chose "B" for an earlier question.')
     assert fallback.why_wrong.endswith("The correct answer is B (the garden room).")
-    assert check_explanation(fallback, MATCHING) is None
 
 
-def test_prompt_explains_repeated_and_reused_letters() -> None:
-    multi = render_prompt(MULTI, "en").user
-    matching = render_prompt(MATCHING, "en").user
+def test_prompt_tells_the_llm_never_to_name_a_wrong_answer() -> None:
+    system = render_prompt(TEXT, "en").system
+    user = render_prompt(MULTI, "en").user
 
-    assert "Marking note: The learner chose B more than once." in multi
-    assert "Correct letters the learner did not choose: C." in multi
-    assert "R-GRD-31" in multi and "a repeated letter counts once" in multi
-    assert "Marking note: The learner also chose B for an earlier question." in matching
-    assert "R-GRD-32" in matching
-    assert marking_note(CHOICE) is None
-    assert "Marking note: (none)" in render_prompt(CHOICE, "en").user
+    assert "never write\nthe learner's answer, not even inside a quote" in system
+    assert "Never name a wrong option" in system
+    assert "Do not praise the learner." in system
+    assert "Marking note" not in user  # rule-only cases never reach the LLM
 
 
 # --------------------------------------------------------------------------- prompt, rules, key
@@ -1362,7 +1081,7 @@ def test_prompt_explains_repeated_and_reused_letters() -> None:
 def test_prompt_file_header_matches_its_placeholders() -> None:
     prompt = load_prompt()
 
-    assert (prompt.name, prompt.version, PROMPT_VERSION) == ("explain", 1, "explain.v1")
+    assert (prompt.name, prompt.version, PROMPT_VERSION) == ("explain", 2, "explain.v2")
     used = set(prompt.system.get_identifiers()) | set(prompt.user.get_identifiers())
     assert used == set(prompt.inputs)
 
@@ -1402,8 +1121,10 @@ def _without_learner_answer(user: str) -> str:
 
 def test_cache_key_covers_every_learner_input() -> None:
     """Two answers that share a cache key must get the same prompt, apart from the spelling
-    of the learner's own answer (the key uses the normalized answer, §11)."""
-    keys_bcd = replace(MULTI, correct_answers=("B", "C", "D"))
+    of the learner's own answer (the key uses the normalized answer, §11). Only answers the
+    LLM explains are cached: rule-only cases (reused letters) never reach it."""
+    multi = replace(MULTI, question_id=uuid4(), response="A", group_choices=("A", "B"))
+    matching = replace(MATCHING, question_id=uuid4(), response="A", group_choices=("A",))
     variants = [
         TEXT,
         replace(TEXT, response="  GREENFIELD. "),
@@ -1411,24 +1132,18 @@ def test_cache_key_covers_every_learner_input() -> None:
         replace(TEXT, stored_tags=("distractor_trap",)),
         replace(TEXT, stored_tags=("missed_signpost",)),
         replace(TEXT, stored_tags=("not_a_tag",)),
-        keys_bcd,
-        replace(keys_bcd, group_choices=("B", "C")),  # missed D
-        replace(keys_bcd, group_choices=("B", "D")),  # missed C
-        replace(keys_bcd, group_choices=("B", "C", "D")),
-        replace(MULTI, response="A", group_choices=("A", "B")),
-        replace(MULTI, response="A", group_choices=("A", "C")),
-        MATCHING,
-        replace(MATCHING, group_choices=("B", "C")),
+        multi,
+        replace(multi, group_choices=("A", "C")),  # the group no longer changes the prompt
+        matching,
+        replace(matching, group_choices=("A", "C")),
     ]
     prompts: dict[str, str] = {}
     for context in variants:
+        assert not rule_only(context), context
         user = _without_learner_answer(render_prompt(context, "en").user)
         key = cache_key(context, "en")
         assert prompts.setdefault(key, user) == user, context
     assert len(set(prompts.values())) == len(prompts)  # no needless cache splits either
-    assert cache_key(replace(MULTI, group_choices=("B", "C")), "en") != cache_key(
-        replace(MULTI, group_choices=("B", "D")), "en"
-    )
 
 
 def test_default_lang_reads_feedback_default_lang() -> None:

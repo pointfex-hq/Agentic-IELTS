@@ -42,7 +42,7 @@
     ],
     "note": "Self-correction distractor on surname.",
     "fake_explanation": {
-      "why_wrong": "You wrote the earlier distractor \"Greenfield\" before the speaker corrected herself. The correct answer is \"Greenwood\".",
+      "why_wrong": "The caller gives an earlier surname first and then corrects herself. The correct answer is \"Greenwood\".",
       "where_in_audio": "At 00:22, the caller spells out \"It's Greenwood, G-R-E-E-N-W-O-O-D.\"",
       "tip": "Keep listening past the first name mentioned in case the speaker corrects it.",
       "error_tag": "distractor_trap"
@@ -85,7 +85,7 @@
     ],
     "note": "Single-letter omission spelling near miss.",
     "fake_explanation": {
-      "why_wrong": "Your spelling \"Bramwel\" is missing the second \"l\", and IELTS requires exact spelling. The correct answer is \"Bramwell\".",
+      "why_wrong": "The street name is spelled letter by letter, and IELTS needs the exact spelling, with a double \"l\". The correct answer is \"Bramwell\".",
       "where_in_audio": "At 00:15, the speaker says \"We live on Bramwell Avenue, B-R-A-M-W-E-L-L.\"",
       "tip": "Write down every letter carefully when a speaker spells a proper noun aloud.",
       "error_tag": "spelling"
@@ -128,7 +128,7 @@
     ],
     "note": "Singular written where plural is required.",
     "fake_explanation": {
-      "why_wrong": "You wrote the singular form \"towel\", whereas the speaker uses the plural form. The correct answer is \"towels\".",
+      "why_wrong": "The speaker uses the plural form, so the singular form scores 0. The correct answer is \"towels\".",
       "where_in_audio": "At 00:14, the host notes \"Bed linen is supplied, though guests need to pack towels.\"",
       "tip": "Listen closely for final -s sounds and check whether the sentence requires a plural noun.",
       "error_tag": "plural"
@@ -171,8 +171,8 @@
     ],
     "note": "Two words written under ONE WORD ONLY limit.",
     "fake_explanation": {
-      "why_wrong": "Your answer \"every Thursday\" breaks the ONE WORD ONLY limit, so it scores 0. The correct answer is \"Thursday\".",
-      "where_in_audio": "At 00:12, the staff member says \"Beginners now meet every Thursday evening from six.\"",
+      "why_wrong": "The instructions allow ONE WORD ONLY, and an extra word breaks that limit, so the answer scores 0. The correct answer is \"Thursday\".",
+      "where_in_audio": "At 00:12, the staff member says beginners meet on \"Thursday evening from six\".",
       "tip": "Always count your words against the bold word limit before moving to the next question.",
       "error_tag": "word_limit"
     }
@@ -215,9 +215,9 @@
     ],
     "note": "Classic 15 vs 50 teen/ty number confusion.",
     "fake_explanation": {
-      "why_wrong": "You heard \"15\" instead of \"50\", a common teen-versus-ty sound confusion. The correct answer is \"50\".",
+      "why_wrong": "The number ends in -ty, not -teen, which is a common sound confusion. The correct answer is \"50\".",
       "where_in_audio": "At 00:18, the clerk states \"Standard membership costs 50 pounds per month.\"",
-      "tip": "Focus on word stress: fifty stresses the first syllable, while fifteen stresses the second.",
+      "tip": "Focus on word stress: in fifty the stress falls on the first syllable.",
       "error_tag": "number_confusion"
     }
   },
@@ -309,7 +309,7 @@
     ],
     "note": "Paraphrase of operating costs in Section 2 MCQ.",
     "fake_explanation": {
-      "why_wrong": "Option C is ruled out because riders remained loyal, while \"upkeep expenses\" paraphrases operating costs. The correct answer is B.",
+      "why_wrong": "Riders remained loyal, while \"upkeep expenses\" paraphrases operating costs. The correct answer is B.",
       "where_in_audio": "At 00:10, the guide explains \"Passengers stayed loyal, yet upkeep expenses outpaced ticket income.\"",
       "tip": "Listen for synonyms of option keywords rather than expecting identical wording.",
       "error_tag": "paraphrase_miss"
@@ -360,9 +360,9 @@
     ],
     "note": "Invalid option letter D chosen on an A-C question.",
     "fake_explanation": {
-      "why_wrong": "Letter \"D\" is not one of the choices A, B, or C, so it cannot score. The correct answer is A.",
+      "why_wrong": "Only a letter from the list of options can score. The correct answer is A.",
       "where_in_audio": "At 00:08, the host says \"Space is tight, so book your entry slot on our website beforehand.\"",
-      "tip": "Check the available option letters before entering your choice.",
+      "tip": "Check the available option letters before you write a letter.",
       "error_tag": "other"
     }
   },
@@ -409,7 +409,7 @@
     ],
     "note": "Missed signpost 'instead' reversing earlier location.",
     "fake_explanation": {
-      "why_wrong": "The ticket kiosk was the old arrangement, and the signpost \"instead\" introduced the updated spot. The correct answer is \"west gate\".",
+      "why_wrong": "The first pick-up point was the old arrangement, and the signpost \"instead\" introduces the updated spot. The correct answer is \"west gate\".",
       "where_in_audio": "At 00:14, the agent says \"Pick them up from the shed beside the west gate instead.\"",
       "tip": "Watch for contrast signposts like instead, however, and actually that cancel an earlier detail.",
       "error_tag": "missed_signpost"
@@ -466,7 +466,7 @@
     ],
     "note": "Matched adjacent facility's status to wrong item.",
     "fake_explanation": {
-      "why_wrong": "Option A describes the craft barn, not the boathouse cafe. The correct answer is B.",
+      "why_wrong": "The first description belongs to the craft barn, not the boathouse cafe. The correct answer is B.",
       "where_in_audio": "At 00:09, the ranger states \"The boathouse cafe now stays open until nine on summer nights.\"",
       "tip": "Track the exact item name as the speaker moves down a matching list.",
       "error_tag": "distractor_trap"
@@ -515,7 +515,7 @@
     ],
     "note": "Wrote Friday's theme in Saturday's cell.",
     "fake_explanation": {
-      "why_wrong": "Deep-sea exploration is Friday's theme rather than Saturday's. The correct answer is \"aviation\".",
+      "why_wrong": "That theme belongs to Friday, not Saturday. The correct answer is \"aviation\".",
       "where_in_audio": "At 00:10, the announcer says \"Saturday night features three short documentaries on early aviation.\"",
       "tip": "Check the row and column headings carefully so you match each fact to the right day.",
       "error_tag": "distractor_trap"
@@ -615,8 +615,8 @@
     ],
     "note": "Rejected variable written instead of chosen variable.",
     "fake_explanation": {
-      "why_wrong": "Liam explicitly decides to skip acidity in favour of measuring moisture. The correct answer is \"moisture\".",
-      "where_in_audio": "At 00:12, Liam says \"Let's skip acidity for now and log soil moisture every midday.\"",
+      "why_wrong": "Liam explicitly decides to skip one measurement in favour of another. The correct answer is \"moisture\".",
+      "where_in_audio": "At 00:12, Liam says they will \"log soil moisture every midday.\"",
       "tip": "Pay attention to negative verbs like skip, drop, or leave out that eliminate a distractor.",
       "error_tag": "distractor_trap"
     }
@@ -658,8 +658,8 @@
     ],
     "note": "Failed material distractor in Section 3 summary.",
     "fake_explanation": {
-      "why_wrong": "Aluminium failed during load testing, so the team switched to nylon. The correct answer is \"nylon\".",
-      "where_in_audio": "At 00:11, the student explains \"Aluminium bent under load, so we print the blades in recycled nylon.\"",
+      "why_wrong": "The first material failed during load testing, so the team switched. The correct answer is \"nylon\".",
+      "where_in_audio": "At 00:11, the student explains \"we print the blades in recycled nylon.\"",
       "tip": "Listen for cause-and-effect connectors like so or therefore that reveal the final choice.",
       "error_tag": "distractor_trap"
     }
@@ -701,7 +701,7 @@
     ],
     "note": "Section 4 technical term spelling near miss.",
     "fake_explanation": {
-      "why_wrong": "Your answer \"florapatite\" is missing the letter \"u\" in the prefix \"fluor-\". The correct answer is \"fluorapatite\".",
+      "why_wrong": "The word needs the letter \"u\" in the prefix \"fluor-\". The correct answer is \"fluorapatite\".",
       "where_in_audio": "At 00:10, the lecturer states \"Their enamel owes its extreme hardness to woven crystals of fluorapatite.\"",
       "tip": "Review common academic prefixes such as fluor-, hydro-, and photo- for Section 4.",
       "error_tag": "spelling"
@@ -744,7 +744,7 @@
     ],
     "note": "Extra word added under ONE WORD ONLY instruction.",
     "fake_explanation": {
-      "why_wrong": "Your answer \"water evaporation\" has two words, exceeding the ONE WORD ONLY limit. The correct answer is \"evaporation\".",
+      "why_wrong": "The instructions allow ONE WORD ONLY, and two words break that limit. The correct answer is \"evaporation\".",
       "where_in_audio": "At 00:10, the lecturer notes \"Routing water below the sand cut losses from evaporation dramatically.\"",
       "tip": "Write only the single missing head noun when the instructions specify ONE WORD ONLY.",
       "error_tag": "word_limit"
@@ -787,8 +787,8 @@
     ],
     "note": "Confused rinsing medium with removed substance after 'Next'.",
     "fake_explanation": {
-      "why_wrong": "Fresh water is used to rinse the kelp, while salt is the substance removed. The correct answer is \"salt\".",
-      "where_in_audio": "At 00:10, the lecturer says \"Next, fresh water sprays wash off excess salt before milling begins.\"",
+      "why_wrong": "The rinsing liquid is what does the washing, while salt is the substance removed. The correct answer is \"salt\".",
+      "where_in_audio": "At 00:10, the lecturer says the sprays \"wash off excess salt before milling begins.\"",
       "tip": "Follow sequence signposts like Next and pay close attention to which noun is the object of the verb.",
       "error_tag": "missed_signpost"
     }
@@ -836,7 +836,7 @@
     ],
     "note": "Daytime bees distractor written instead of nocturnal pollinator.",
     "fake_explanation": {
-      "why_wrong": "The lecturer states that daytime bees rarely visit this flower, whereas nocturnal moths pollinate it. The correct answer is \"hawk moths\".",
+      "why_wrong": "The lecturer says daytime insects rarely visit this flower, which opens after sunset. The correct answer is \"hawk moths\".",
       "where_in_audio": "At 00:11, the lecturer says \"Its pale petals open after sunset to attract hovering hawk moths.\"",
       "tip": "Notice qualifying adverbs like rarely or seldom that rule out an early noun.",
       "error_tag": "distractor_trap"
@@ -880,7 +880,7 @@
     ],
     "note": "40 written instead of 14.",
     "fake_explanation": {
-      "why_wrong": "You wrote \"40\" instead of \"14\", confusing the similar-sounding teen and tens endings. The correct answer is \"14\".",
+      "why_wrong": "The number ends in -teen, which is easy to confuse with a -ty number. The correct answer is \"14\".",
       "where_in_audio": "At 00:14, the caller says \"Actually my cousin's family can't travel, so make it 14.\"",
       "tip": "Check context clues like group size as well as syllable stress when hearing numbers.",
       "error_tag": "number_confusion"
@@ -974,7 +974,7 @@
     ],
     "note": "Missed 'provided your flash stays disabled' paraphrasing B.",
     "fake_explanation": {
-      "why_wrong": "Photography itself is allowed as long as flash is disabled, which rules out option A. The correct answer is B.",
+      "why_wrong": "Taking photos is allowed as long as the flash stays off. The correct answer is B.",
       "where_in_audio": "At 00:09, the curator says \"You are welcome to take photos provided your flash stays disabled.\"",
       "tip": "Listen for conditional words like provided or unless that limit a general statement.",
       "error_tag": "paraphrase_miss"
@@ -1229,7 +1229,7 @@
     ],
     "note": "Confused festival ending spot (pier) with parade starting point.",
     "fake_explanation": {
-      "why_wrong": "The pier is where the festival ends, whereas the parade begins at the clock tower. The correct answer is \"clock tower\".",
+      "why_wrong": "One place is where the festival ends, whereas the parade begins at the clock tower. The correct answer is \"clock tower\".",
       "where_in_audio": "At 00:08, the organiser instructs \"Gather beneath the clock tower at dusk before the march begins.\"",
       "tip": "Underline action verbs like start or end in the question so you do not swap locations.",
       "error_tag": "distractor_trap"
@@ -1272,7 +1272,7 @@
     ],
     "note": "Bangla explanation for spelling near miss.",
     "fake_explanation": {
-      "why_wrong": "আপনার উত্তর \"Alber\"-এ একটি অক্ষরের spelling ভুল হয়েছে। The correct answer is \"Alder\".",
+      "why_wrong": "বক্তা নামটি অক্ষর ধরে বানান করেন, তাই একটি অক্ষর ভুল হলেও নম্বর পাওয়া যায় না। The correct answer is \"Alder\".",
       "where_in_audio": "00:10 সময়ে বক্তা স্পষ্টভাবে বানান করেন: \"That's 19 Alder Lane, A-L-D-E-R.\"",
       "tip": "বক্তা যখন নাম বানান করেন, তখন প্রতিটি অক্ষর মন দিয়ে মিলিয়ে লিখুন।",
       "error_tag": "spelling"
@@ -1316,9 +1316,9 @@
     ],
     "note": "Bangla explanation for 13/30 number confusion.",
     "fake_explanation": {
-      "why_wrong": "এখানে 13 আর 30-এর উচ্চারণ নিয়ে বিভ্রান্তি হয়েছে। The correct answer is \"30\".",
+      "why_wrong": "এখানে -teen আর -ty সংখ্যার উচ্চারণ নিয়ে বিভ্রান্তি হয়েছে। The correct answer is \"30\".",
       "where_in_audio": "00:10 সময়ে ক্লার্ক বলেন: \"We reserved 30 seats for the school choir.\"",
-      "tip": "thirteen ও thirty-এর stress পার্থক্য আলাদা করে শোনার অভ্যাস করুন।",
+      "tip": "-ty দিয়ে শেষ হওয়া সংখ্যায় stress প্রথম অংশে পড়ে, তা শোনার অভ্যাস করুন।",
       "error_tag": "number_confusion"
     }
   },
@@ -1410,8 +1410,8 @@
     ],
     "note": "Bangla explanation for distractor trap.",
     "fake_explanation": {
-      "why_wrong": "আপনি distractor \"boots\" লিখেছেন, যা বাসা থেকে আনতে হবে, ভ্যান থেকে ধার দেওয়া হয় না। The correct answer is \"gloves\".",
-      "where_in_audio": "00:11 সময়ে সমন্বয়ক বলেন: \"Wear sturdy boots from home; we hand out heavy gloves at the van.\"",
+      "why_wrong": "একটি জিনিস বাসা থেকে আনতে হবে, আর অন্যটি ভ্যান থেকে দেওয়া হয়; দেওয়া জিনিসটিই উত্তর। The correct answer is \"gloves\".",
+      "where_in_audio": "00:11 সময়ে সমন্বয়ক বলেন: \"we hand out heavy gloves at the van.\"",
       "tip": "কোন জিনিসটি আনতে হবে আর কোনটি সরবরাহ করা হবে, সেই পার্থক্য মন দিয়ে শুনুন।",
       "error_tag": "distractor_trap"
     }
