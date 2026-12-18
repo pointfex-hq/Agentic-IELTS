@@ -25,18 +25,54 @@ jobs:
           docker compose -f infra/compose.staging.yml up -d
           curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
           curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:3000/
+  publish:
+    needs: smoke
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
       - name: Publish staging images
-        if: github.event_name == 'push'
         env:
-          REGISTRY: ${{ vars.STAGING_REGISTRY }}
-          IMAGE_PREFIX: ${{ vars.STAGING_IMAGE_PREFIX }}
-          REGISTRY_USER: ${{ secrets.STAGING_REGISTRY_USER }}
-          REGISTRY_TOKEN: ${{ secrets.STAGING_REGISTRY_TOKEN }}
+          STAGING_REGISTRY: ${{ vars.STAGING_REGISTRY }}
+          STAGING_IMAGE_PREFIX: ${{ vars.STAGING_IMAGE_PREFIX }}
+          STAGING_REGISTRY_USER: ${{ secrets.STAGING_REGISTRY_USER }}
+          STAGING_REGISTRY_TOKEN: ${{ secrets.STAGING_REGISTRY_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "$REGISTRY_TOKEN" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin
+          set -euo pipefail
+          if [ -n "$STAGING_REGISTRY" ]; then
+            if [ -z "$STAGING_REGISTRY_USER" ] || [ -z "$STAGING_REGISTRY_TOKEN" ]; then
+              echo "::error::Variable STAGING_REGISTRY is set to $STAGING_REGISTRY, but secret STAGING_REGISTRY_USER or STAGING_REGISTRY_TOKEN is empty. Set both secrets, or delete STAGING_REGISTRY to publish to ghcr.io."
+              exit 1
+            fi
+            if [ -z "$STAGING_IMAGE_PREFIX" ]; then
+              echo "::error::Variable STAGING_REGISTRY is set to $STAGING_REGISTRY, but variable STAGING_IMAGE_PREFIX is empty. Set it to the image path in that registry, or delete STAGING_REGISTRY to publish to ghcr.io."
+              exit 1
+            fi
+            registry="$STAGING_REGISTRY"
+            prefix="$STAGING_IMAGE_PREFIX"
+            user="$STAGING_REGISTRY_USER"
+            token="$STAGING_REGISTRY_TOKEN"
+          else
+            if [ -n "$STAGING_IMAGE_PREFIX" ]; then
+              echo "::warning::STAGING_IMAGE_PREFIX is ignored because STAGING_REGISTRY is not set. Images go to ghcr.io under the repository name."
+            fi
+            registry=ghcr.io
+            prefix="${GITHUB_REPOSITORY,,}"
+            user="$GHCR_USER"
+            token="$GHCR_TOKEN"
+          fi
+          printf '%s' "$token" | docker login "$registry" -u "$user" --password-stdin
           for service in api pipeline web; do
-            image="$REGISTRY/$IMAGE_PREFIX/$service:$GITHUB_SHA"
-            docker tag "listening-$service:local" "$image"
+            image="$registry/$prefix/$service:$GITHUB_SHA"
+            docker build -f "apps/$service/Dockerfile" \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              -t "$image" .
             docker push "$image"
+            echo "- \`$image\`" >> "$GITHUB_STEP_SUMMARY"
           done
           # TODO(platform): run the migration job against staging, then roll out these immutable images.
