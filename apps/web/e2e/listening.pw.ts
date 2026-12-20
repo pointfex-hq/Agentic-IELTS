@@ -133,6 +133,21 @@ test("saves an offline edit once the browser comes back online", async ({ page, 
   await expect(answerInput(page, 1)).toHaveValue("Monday");
 });
 
+test("keeps saving after the access cookie expires mid-attempt", async ({ page, context }) => {
+  const attempt = await startAttempt(page, "Practice");
+  await answerAndSave(page, attempt, 1, "Monday");
+  // The browser drops the access cookie after 60 minutes; the 7-day refresh cookie stays.
+  await context.clearCookies({ name: "agentic_ielts_access" });
+  const refused = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === api + attempt + "/answers" && response.status() === 401,
+  );
+  await answerInput(page, 1).fill("Tuesday");
+  await refused;
+  await expect(page.getByText("All answers saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(answerInput(page, 1)).toHaveValue("Tuesday");
+});
+
 test("rejects an invalid answer and still accepts a valid edit", async ({ page }) => {
   const attempt = await startAttempt(page, "Practice");
   const response = await page.request.get(api + attempt);
