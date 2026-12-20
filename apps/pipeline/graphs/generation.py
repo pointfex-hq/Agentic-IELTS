@@ -22,7 +22,7 @@ from listening_core.llm.client import LLMUsage, StructuredLLM
 from listening_core.schemas.transcript import Transcript
 
 if TYPE_CHECKING:
-    from check_script import check_script
+    from check_script import check_script, generate_script_with_retry
     from extract_keys_evidence import KeyedGroup, extract_keys_evidence
     from generate_questions import DraftGroup, generate_questions
     from plan_section import plan_section, target_duration_s
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from verify_evidence import verify_evidence
     from write_script import write_script
 else:
-    from nodes.check_script import check_script
+    from nodes.check_script import check_script, generate_script_with_retry
     from nodes.extract_keys_evidence import KeyedGroup, extract_keys_evidence
     from nodes.generate_questions import DraftGroup, generate_questions
     from nodes.plan_section import plan_section, target_duration_s
@@ -139,14 +139,23 @@ def _write_script_node(
     model: str,
 ) -> GenerationState:
     client, selected_model = _require_llm(llm, model, "write_script")
-    script, _ = write_script(
-        client,
-        section_no=state.section_no,
-        topic=state.topic,
-        accent_profile=state.accent_profile,
-        target_duration_s=target_duration_s(state.section_no),
-        question_plan=state.blueprint_slice,
-        model=selected_model,
+    duration_s = target_duration_s(state.section_no)
+
+    def generate(feedback: str) -> Script:
+        script, _ = write_script(
+            client,
+            section_no=state.section_no,
+            topic=state.topic,
+            accent_profile=state.accent_profile,
+            target_duration_s=duration_s,
+            question_plan=state.blueprint_slice,
+            model=selected_model,
+            retry_feedback=feedback,
+        )
+        return script
+
+    script, _ = generate_script_with_retry(
+        generate, section_no=state.section_no, target_duration_s=duration_s
     )
     return state.model_copy(update={"script": script})
 
@@ -155,7 +164,7 @@ def _check_script_node(state: GenerationState) -> GenerationState:
     """Send a script that fails the checks to needs_human instead of raising.
 
     Raising would leave the bad script in the checkpoint, so every resume would fail the
-    same way. A bounded rewrite needs a script retry counter, which §9 state does not have.
+    same way. ``write_script`` has already rewritten it as often as it may.
     """
     if state.script is None:
         raise ValueError("check_script needs state.script")
@@ -195,8 +204,19 @@ def _generate_questions_node(
     client, selected_model = _require_llm(llm, model, "generate_questions")
     feedback = state.validation.feedback if state.validation else None
     input_state = state.model_copy(update={"validation": feedback})
-    generated = generate_questions(input_state, llm=client, model=selected_model)
-    return generated.model_copy(update={"validation": state.validation})
+    # On a retry, groups that passed stay as they are. The validator checks every group again.
+    last = {keyed.group.id: keyed for keyed in state.groups if isinstance(keyed, KeyedGroup)}
+    generated = generate_questions(
+        input_state,
+        llm=client,
+        model=selected_model,
+        last_attempt=[keyed.group for keyed in last.values()],
+    )
+    groups = [
+        group if isinstance(group, KeyedGroup) else last.get(group.id, group)
+        for group in generated.groups
+    ]
+    return generated.model_copy(update={"groups": groups, "validation": state.validation})
 
 
 def _extract_keys_node(
@@ -206,7 +226,13 @@ def _extract_keys_node(
     model: str,
 ) -> GenerationState:
     client, selected_model = _require_llm(llm, model, "extract_keys_evidence")
-    return extract_keys_evidence(state, llm=client, model=selected_model)
+    drafts = [group for group in state.groups if not isinstance(group, KeyedGroup)]
+    extracted = extract_keys_evidence(
+        state.model_copy(update={"groups": drafts}), llm=client, model=selected_model
+    )
+    keyed = iter(extracted.groups)
+    groups = [g if isinstance(g, KeyedGroup) else next(keyed) for g in state.groups]
+    return state.model_copy(update={"groups": groups})
 
 
 def _verify_evidence_node(state: GenerationState) -> GenerationState:

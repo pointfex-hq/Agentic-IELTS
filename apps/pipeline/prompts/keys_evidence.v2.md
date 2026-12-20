@@ -1,6 +1,6 @@
 ---
 name: keys_evidence
-version: 1
+version: 2
 inputs: group, feedback, transcript
 ---
 
@@ -13,15 +13,17 @@ Return one entry for every question in the group, with:
 - number: the question number you were given.
 - correct_answer: the final key. Keep the proposed answer unless the transcript shows
   that it is wrong. For text-answer questions it is the words a careful listener
-  writes, within the word limit. For choice questions it is one option key, such as
-  "B".
-- accepted_answers: text-answer questions only; use an empty list for choice
-  questions. List other forms of the same answer that a careful listener could
-  correctly write and that fit the word limit: another date, time or price format; a
-  hyphenated and an unhyphenated spelling; a leading "the" or "a"; a plural when the
-  audio supports both. Do not list misspellings, capitalisation variants, UK/US
-  spelling pairs, or whole numbers from 0 to 100 written as words or as digits: the
-  marker accepts those automatically. Never list part of the answer on its own, for
+  writes, within the word limit, and nothing that the label or template already shows.
+  For choice questions it is one option key, such as "B".
+- accepted_answers: text-answer questions only; use an empty list for choice questions.
+  List other forms of the same answer that a careful listener could correctly write and
+  that fit the word limit: another date, time or price format; a hyphenated and an
+  unhyphenated spelling; a leading "the" or "a"; a plural when the audio supports both.
+  Also list the fuller form when the audio says more than the key and it still fits the
+  limit: "Family membership" for "Family", "Mrs Patel" for "Patel", "£120" and "120
+  pounds" for "120", "1st September 2024" for "1st September", "10%" and "ten percent"
+  for "10". Do not list misspellings, capitalisation variants or UK/US spelling pairs:
+  the marker accepts those automatically. Never list part of the answer on its own, for
   example "week" for "week nine".
 - quote: the shortest passage that proves the answer, copied word for word from the
   transcript (R-GEN-16). Copy only spoken words, without the [mm:ss] timestamp or the

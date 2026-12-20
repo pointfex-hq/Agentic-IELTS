@@ -15,9 +15,13 @@ library without adding a dependency.
 | ASR | OpenAI Whisper API | `OPENAI_API_KEY` |
 | ASR | Google Cloud Speech-to-Text | `GOOGLE_CLOUD_ACCESS_TOKEN`, `GOOGLE_CLOUD_PROJECT` |
 
-Google Cloud REST endpoints require an OAuth access token. Supply a current token
+The benchmark calls Google Cloud with an OAuth access token. Supply a current token
 through `GOOGLE_CLOUD_ACCESS_TOKEN`; the benchmark does not read local credential
 files or refresh tokens.
+
+The pipeline itself (`TTS_PROVIDER=google_cloud_text_to_speech`) takes either an API key or
+an access token in `TTS_API_KEY`. Use an API key for a batch: an access token (it starts
+with `ya29.`) expires after about an hour.
 
 ## Fixed samples
 
@@ -74,8 +78,8 @@ directory by default for a human to listen to.
   fresh UUID because the provider-neutral `transcribe(audio_path, language)` contract
   does not accept an existing audio ID; speaker labels are `"unknown"` when unavailable.
 - Google Cloud uses a short-lived OAuth access token and project ID from environment
-  variables because the documented Cloud REST endpoints require OAuth. No credential
-  file is opened by this benchmark.
+  variables, because Speech-to-Text requires OAuth. Text-to-Speech also accepts an API key,
+  which the pipeline uses. No credential file is opened by this benchmark.
 - The Google Speech-to-Text adapter maps the protocol's default language `"en"` to the
   documented locale code `"en-US"`; other supplied language codes pass through unchanged.
 - A `null` price means the cost estimate is unavailable, not zero. Price values are

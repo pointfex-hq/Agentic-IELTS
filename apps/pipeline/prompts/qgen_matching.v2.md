@@ -1,6 +1,6 @@
 ---
 name: qgen_matching
-version: 1
+version: 2
 inputs: rules, section_no, question_type, group_shape, first_number, last_number, previous_questions, validator_feedback, transcript
 ---
 
@@ -29,7 +29,10 @@ How to write the group:
 Each item's part of the audio should touch on an option that belongs to a
 neighbouring item and rule it out (R-GEN-143). Do not test a fact that an earlier
 question in this section already tests. Paraphrase: never copy 8 or more consecutive
-words from the transcript into an item or an option (R-GEN-03).
+words from the transcript into an item or an option (R-GEN-03). Keep every item and
+option to at most 7 words: it is easier to read while listening, and it cannot copy a
+long phrase. Each option must fit one item only. If two items share a feature, such as
+the same floor, do not use that feature as an option.
 
 Return only the requested GeneratedGroups object. Do not write ids, question numbers,
 evidence, accepted answers, difficulty or distractor notes; later steps add them. The

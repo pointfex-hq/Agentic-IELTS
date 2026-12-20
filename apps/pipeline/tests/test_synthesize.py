@@ -6,7 +6,7 @@ import io
 import shutil
 import subprocess
 import wave
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from functools import partial
 from importlib import import_module
 from pathlib import Path
@@ -45,6 +45,7 @@ from tts.synthesize import (
     _voice_map,
     _wav_duration_s,
     _write_request_cache,
+    select_voice,
     synthesize_script,
 )
 
@@ -61,6 +62,7 @@ if TYPE_CHECKING:
         SynthesizedAudio,
         audio_setup_problem,
         synthesize_audio,
+        voice_setup_problem,
     )
     from transcribe_align import transcribe_align
 else:
@@ -71,6 +73,7 @@ else:
         SynthesizedAudio,
         audio_setup_problem,
         synthesize_audio,
+        voice_setup_problem,
     )
     from nodes.transcribe_align import transcribe_align
 
@@ -605,14 +608,16 @@ def test_ffmpeg_output_is_decodable_mp3(tmp_path: Path) -> None:
 
 def test_provider_from_env_reads_the_documented_tts_api_key() -> None:
     elevenlabs = _provider_from_env({"TTS_PROVIDER": "elevenlabs", "TTS_API_KEY": "key-1"})
-    google = _provider_from_env(
-        {"TTS_PROVIDER": "google_cloud_text_to_speech", "TTS_API_KEY": "token-1"}
-    )
+    google_env = {"TTS_PROVIDER": "google_cloud_text_to_speech"}
+    google = _provider_from_env({**google_env, "TTS_API_KEY": "key-2"})
+    google_token = _provider_from_env({**google_env, "TTS_API_KEY": "ya29.token-1"})
 
     assert isinstance(elevenlabs, ElevenLabsTTSProvider)
     assert elevenlabs._api_key == "key-1"
     assert isinstance(google, GoogleCloudTTSProvider)
-    assert google._access_token == "token-1"
+    assert google._auth_headers == {"X-Goog-Api-Key": "key-2"}
+    assert isinstance(google_token, GoogleCloudTTSProvider)
+    assert google_token._auth_headers == {"Authorization": "Bearer ya29.token-1"}
     own_key = {"TTS_PROVIDER": "elevenlabs", "TTS_API_KEY": "x", "ELEVENLABS_API_KEY": "own"}
     chosen = _provider_from_env(own_key)
     assert isinstance(chosen, ElevenLabsTTSProvider) and chosen._api_key == "own"
@@ -791,8 +796,80 @@ def test_cli_checks_audio_setup_before_any_real_run(
         raise AssertionError("no database or LLM work may start")
 
     monkeypatch.setattr(cli, "audio_setup_problem", lambda: "No TTS provider is configured")
+    monkeypatch.setattr(cli, "voice_setup_problem", lambda _accents: unexpected())
     monkeypatch.setattr(cli, "database_engine", unexpected)
 
     for argv in (["section", "--number", "1"], ["resume", str(uuid4())], ["batch", "--tests", "1"]):
         assert cli.main(argv) == 2
         assert "No TTS provider is configured" in capsys.readouterr().err
+
+
+def _google_voices(accent: str, genders: Sequence[str] = ("FEMALE", "MALE")) -> list[VoiceInfo]:
+    return [
+        VoiceInfo(f"{accent}-{family}-{gender[0]}{number}", "", (accent,), gender=gender)
+        for family in ("Chirp3-HD", "Neural2", "Standard", "Studio")
+        for gender in genders
+        for number in (1, 2)
+    ]
+
+
+def test_google_speakers_get_voices_of_the_preferred_family() -> None:
+    provider = FakeProvider()
+    provider.name = "google_cloud_text_to_speech"
+    # Google also lists bare names that only work with an extra model name.
+    bare = VoiceInfo("Achernar", "", ("en-GB",), gender="FEMALE")
+    speaker = Speaker(id="Nora", accent="british", gender="female")
+
+    provider.voices = [bare, *_google_voices("en-GB")]
+    chosen = {select_voice(speaker, provider, seed=seed).voice_id for seed in range(20)}
+    assert chosen == {"en-GB-Chirp3-HD-F1", "en-GB-Chirp3-HD-F2"}
+
+    provider.voices = [v for v in provider.voices if "Chirp3" not in v.id]
+    assert "Neural2" in select_voice(speaker, provider).voice_id
+
+    provider.voices = [bare]
+    with pytest.raises(ValueError, match="No available voice"):
+        select_voice(speaker, provider)
+
+
+def test_voice_setup_problem_names_the_missing_voices_or_a_refused_key() -> None:
+    provider = FakeProvider()
+    provider.name = "google_cloud_text_to_speech"
+    provider.voices = _google_voices("en-GB") + _google_voices("en-AU", ["MALE"])
+
+    assert voice_setup_problem(["british"], provider=provider) is None
+    problem = voice_setup_problem(["british", "australian"], provider=provider) or ""
+    assert "australian female (0 of 2)" in problem
+    assert "british" not in problem and "australian male" not in problem
+
+    class RefusedKey(FakeProvider):
+        def list_voices(self) -> list[VoiceInfo]:
+            raise TTSProviderError("ElevenLabs returned HTTP 401")
+
+    assert "HTTP 401 when listing voices; check TTS_API_KEY" in (
+        voice_setup_problem(["british"], provider=RefusedKey()) or ""
+    )
+
+
+def test_cli_checks_voices_before_any_llm_work(
+    monkeypatch: MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import cli
+
+    def unexpected() -> None:
+        raise AssertionError("no database or LLM work may start")
+
+    accents: list[Sequence[str]] = []
+
+    def check(asked: Sequence[str]) -> str:
+        accents.append(asked)
+        return "too few voices"
+
+    monkeypatch.setattr(cli, "audio_setup_problem", lambda: None)
+    monkeypatch.setattr(cli, "voice_setup_problem", check)
+    monkeypatch.setattr(cli, "database_engine", unexpected)
+
+    for argv in (["section", "--number", "1"], ["batch", "--tests", "1"]):
+        assert cli.main(argv) == 2
+        assert "too few voices" in capsys.readouterr().err
+    assert accents == [["british", "australian", "north_american"]] * 2

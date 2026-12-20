@@ -5,7 +5,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from models import PlantedFact, Script, Speaker, Turn
+from models import CheckReport, PlantedFact, Script, Speaker, Turn
 
 from listening_core.llm.fake import FakeLLMClient
 from listening_core.schemas.question_bank import QuestionType
@@ -25,6 +25,7 @@ def _load_node(name: str) -> ModuleType:
 _check_script_module = _load_node("check_script")
 _write_script_module = _load_node("write_script")
 check_script = _check_script_module.check_script
+MAX_SCRIPT_REWRITES = _check_script_module.MAX_SCRIPT_REWRITES
 generate_script_with_retry = _check_script_module.generate_script_with_retry
 render_script_prompt = _write_script_module.render_script_prompt
 write_script = _write_script_module.write_script
@@ -146,7 +147,7 @@ def test_render_script_prompt_includes_all_inputs_for_each_section() -> None:
 
         assert "---" not in system
         assert "name: script_section" not in system
-        assert prompt_version == 1
+        assert prompt_version == 2
         assert "id, text, and" in system
         assert "question_type_hint" in system
         assert "natural distractor" in system
@@ -156,6 +157,7 @@ def test_render_script_prompt_includes_all_inputs_for_each_section() -> None:
         assert "community transport" in user
         assert "British English" in user
         assert "300" in user
+        assert "675 to 825, aim for 750" in user
         assert "note_completion" in user
         assert "map_labelling" in user
         plan_json = user.split("Question plan:\n", maxsplit=1)[1].split(
@@ -191,7 +193,7 @@ def test_write_script_uses_structured_client_and_script_temperature() -> None:
     )
 
     assert isinstance(script, Script)
-    assert prompt_version == 1
+    assert prompt_version == 2
     assert fake.last_call.schema_name == "Script"
     assert fake.last_call.model == "test-model"
     assert fake.last_call.temperature == 0.8
@@ -223,3 +225,54 @@ def test_write_script_retries_once_with_checker_feedback() -> None:
     assert isinstance(script, Script)
     assert len(fake.calls) == 2
     assert "Word count" in fake.last_call.user
+
+
+def _rewrites(*scripts: Script) -> tuple[Script, CheckReport, list[str]]:
+    drafts = iter(scripts)
+    feedback: list[str] = []
+
+    def generate(retry_feedback: str) -> Script:
+        feedback.append(retry_feedback)
+        return next(drafts)
+
+    script, report = generate_script_with_retry(generate, section_no=1, target_duration_s=300)
+    return script, report, feedback
+
+
+def test_a_rewrite_sees_the_rejected_script_and_the_missing_words() -> None:
+    short = _script(word_count=500)
+    _, report, feedback = _rewrites(short, _script())
+
+    assert report.passed
+    assert feedback[0] == ""
+    assert "at least 325 more spoken words" in feedback[1]
+    assert f"{short.turns[0].speaker_id}: {short.turns[0].text}" in feedback[1]
+
+
+def test_rewrites_keep_the_best_draft_and_stop_at_the_limit() -> None:
+    _, report, feedback = _rewrites(
+        _script(word_count=300),
+        _script(word_count=650),
+        _script(word_count=400),
+        _script(word_count=500),
+    )
+
+    assert len(feedback) == 1 + MAX_SCRIPT_REWRITES
+    assert not report.passed
+    assert report.word_count == 650
+    assert "Word count 650" in feedback[3]  # the worse third draft is not built on
+
+
+def test_unspoken_planted_facts_are_dropped() -> None:
+    script = _script()
+    fact = script.planted_facts[0].model_copy(update={"id": "extra", "text": "never said aloud"})
+    planted = script.model_copy(update={"planted_facts": [*script.planted_facts, fact]})
+
+    kept, report, feedback = _rewrites(planted)
+
+    assert report.passed and len(feedback) == 1
+    assert kept.planted_facts == script.planted_facts
+
+
+def test_curly_punctuation_in_a_script_becomes_typable() -> None:
+    assert Turn(speaker_id="Mia", text="It\u2019s free Wi\u2011Fi").text == "It's free Wi-Fi"

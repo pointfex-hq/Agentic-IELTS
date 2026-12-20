@@ -13,7 +13,11 @@ import httpx
 
 ELEVENLABS_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech"
 ELEVENLABS_VOICES_URL = "https://api.elevenlabs.io/v2/voices"
+# 44.1 kHz WAV needs an ElevenLabs Pro plan; 24 kHz is enough for speech on any plan.
+ELEVENLABS_OUTPUT_FORMAT = "wav_24000"
 GOOGLE_TTS_URL = "https://texttospeech.googleapis.com/v1"
+# An OAuth access token lasts about an hour; an API key does not expire.
+GOOGLE_OAUTH_TOKEN_PREFIX = "ya29."
 
 
 @dataclass(frozen=True)
@@ -108,7 +112,7 @@ class ElevenLabsTTSProvider:
             raise ValueError(f"Unsupported ElevenLabs options: {', '.join(sorted(unsupported))}")
 
         model_id = opts.get("model_id", "eleven_multilingual_v2")
-        output_format = opts.get("output_format", "wav_44100")
+        output_format = opts.get("output_format", ELEVENLABS_OUTPUT_FORMAT)
         if not isinstance(model_id, str) or not isinstance(output_format, str):
             raise ValueError("model_id and output_format must be strings")
         ssml = opts.get("ssml", False)
@@ -204,20 +208,23 @@ class ElevenLabsTTSProvider:
 
 
 class GoogleCloudTTSProvider:
-    """Google Cloud Text-to-Speech REST API using an env-provided OAuth token."""
+    """Google Cloud Text-to-Speech REST API, signed in with an API key or an OAuth token."""
 
     name = "google_cloud_text_to_speech"
 
     def __init__(
         self,
-        access_token: str,
+        access_token: str = "",
         *,
+        api_key: str = "",
         timeout_s: float = 60.0,
         http_client: httpx.Client | None = None,
     ) -> None:
-        if not access_token:
-            raise ValueError("Google Cloud access token must not be empty")
-        self._access_token = access_token
+        if bool(access_token) == bool(api_key):
+            raise ValueError("Google Cloud needs either an access token or an API key")
+        self._auth_headers = (
+            {"X-Goog-Api-Key": api_key} if api_key else {"Authorization": f"Bearer {access_token}"}
+        )
         self._timeout_s = timeout_s
         self._http = http_client or httpx.Client()
         self.last_rate_limit_headers: dict[str, str] = {}
@@ -271,7 +278,7 @@ class GoogleCloudTTSProvider:
             provider="Google Cloud Text-to-Speech",
             timeout_s=self._timeout_s,
             json=body,
-            headers={"Authorization": f"Bearer {self._access_token}"},
+            headers=self._auth_headers,
         )
         self.last_rate_limit_headers = _rate_limit_headers(response)
         if not isinstance(payload, dict) or not isinstance(payload.get("audioContent"), str):
@@ -288,7 +295,7 @@ class GoogleCloudTTSProvider:
             f"{GOOGLE_TTS_URL}/voices",
             provider="Google Cloud Text-to-Speech",
             timeout_s=self._timeout_s,
-            headers={"Authorization": f"Bearer {self._access_token}"},
+            headers=self._auth_headers,
         )
         self.last_rate_limit_headers = _rate_limit_headers(response)
         if not isinstance(payload, dict) or not isinstance(payload.get("voices"), list):

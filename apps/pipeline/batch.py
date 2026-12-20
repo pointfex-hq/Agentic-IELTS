@@ -42,6 +42,7 @@ from sqlalchemy import Engine, func, select
 
 from listening_core.db.models import Audio, GenerationRun, ListeningTest, Section
 from listening_core.llm.budget import BudgetExceededError
+from listening_core.llm.client import ProviderLimitError
 from listening_core.schemas.question_bank import (
     Evidence,
     Option,
@@ -264,7 +265,7 @@ def run_slot(
             )
         else:
             state = resume_generation(graph, job.resume_run, session_factory, engine=engine)
-    except BudgetExceededError as exc:
+    except (BudgetExceededError, ProviderLimitError) as exc:
         return _outcome(slot, "budget", started, exc)
     except RunLockedError as exc:
         return _outcome(slot, "busy", started, exc)
@@ -510,7 +511,7 @@ def render_report(report: BatchReport) -> str:
         f"| Questions checked by the validator | {report.questions_checked} |",
         f"| Questions rejected | {report.questions_rejected} "
         f"({_rate(report.questions_rejected, report.questions_checked)}) |",
-        f"| Stopped by the daily LLM budget | {'yes' if report.budget_stopped else 'no'} |",
+        f"| Stopped by an LLM budget or limit | {'yes' if report.budget_stopped else 'no'} |",
         "",
         "## Sections by status",
         "",

@@ -15,7 +15,7 @@ Generated 2026-12-16 16:00 UTC by `listening-gen batch --tests 5 --concurrency 4
 | Average retries per run | 0.00 |
 | Questions checked by the validator | 200 |
 | Questions rejected | 0 (0.0%) |
-| Stopped by the daily LLM budget | no |
+| Stopped by an LLM budget or limit | no |
 
 ## Sections by status
 

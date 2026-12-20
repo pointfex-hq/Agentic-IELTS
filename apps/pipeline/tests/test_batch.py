@@ -44,6 +44,7 @@ from validation.rules import RejectCode
 from listening_core.db.models import ListeningTest, Question
 from listening_core.db.session import database_engine
 from listening_core.llm.budget import BudgetExceededError
+from listening_core.llm.client import ProviderLimitError
 
 if TYPE_CHECKING:
     import plan_section as plan_module
@@ -255,7 +256,7 @@ def test_report_shows_status_cost_reject_rate_and_retries() -> None:
     assert "| Total LLM cost (USD) | 0.7500 |" in markdown
     assert "| Average retries per run | 1.00 |" in markdown
     assert "| Questions rejected | 3 (15.0%) |" in markdown
-    assert "| Stopped by the daily LLM budget | yes |" in markdown
+    assert "| Stopped by an LLM budget or limit | yes |" in markdown
     assert "| `solver_mismatch` | 2 | 10.0% |" in markdown
     assert "| `evidence_not_found` | 1 | 5.0% |" in markdown
     assert "| needs_human | 1 |" in markdown and "| not started | 2 |" in markdown
@@ -384,15 +385,20 @@ def test_batch_resumes_a_crashed_section_and_assembles_the_test_once(
     assert "Fake dry run" in render_report(report)
 
 
+@pytest.mark.parametrize(
+    "error",
+    [BudgetExceededError("daily LLM budget used up"), ProviderLimitError("groq HTTP 429", 3600)],
+    ids=["budget", "provider-limit"],
+)
 def test_batch_stops_on_the_budget_and_resumes_the_next_day(
-    connection: Connection, engine: Engine
+    connection: Connection, engine: Engine, error: Exception
 ) -> None:
     slots, checkpointer = _unique_plan(), MemorySaver()
     budget_left = iter([True])
 
     def write_script(state: GenerationState) -> GenerationState:
         if state.section_no == 2 and next(budget_left, False):
-            raise BudgetExceededError("daily LLM budget used up")
+            raise error
         return fake_nodes(_sessions(connection))["write_script"](state)
 
     _, first = _batch(connection, engine, checkpointer, slots, {"write_script": write_script})

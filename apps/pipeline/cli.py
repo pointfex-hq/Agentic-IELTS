@@ -45,18 +45,18 @@ from listening_core.llm.client import create_llm_client
 
 if TYPE_CHECKING:
     from audio_qa import check_stored_audio
-    from plan_section import target_duration_s
-    from synthesize_audio import audio_setup_problem
+    from plan_section import target_duration_s, topic_library
+    from synthesize_audio import audio_setup_problem, voice_setup_problem
     from validate_solver import solver_model
 else:
     from nodes.audio_qa import check_stored_audio
-    from nodes.plan_section import target_duration_s
-    from nodes.synthesize_audio import audio_setup_problem
+    from nodes.plan_section import target_duration_s, topic_library
+    from nodes.synthesize_audio import audio_setup_problem, voice_setup_problem
     from nodes.validate_solver import solver_model
 
 
 DEFAULT_REPORT = Path("docs/reports/seed-library.md")
-# Exit codes of `batch`: everything assembled, some sections unfinished, budget used up.
+# Exit codes of `batch`: everything assembled, some unfinished, LLM budget or limit used up.
 BATCH_COMPLETE, BATCH_INCOMPLETE, BATCH_BUDGET_STOPPED = 0, 1, 3
 # Exit codes of `qa`: the clip passes, fails a check, or could not be checked at all.
 QA_PASS, QA_FAIL, QA_ERROR = 0, 1, 2
@@ -192,7 +192,7 @@ def _run_generation_command(
     session_factory: sessionmaker[Session],
 ) -> None:
     settings = load_llm_settings()
-    llm = create_llm_client(settings)
+    llm = create_llm_client(settings, offline=True)
     if not settings.model_generator:
         raise ValueError("Set LLM_MODEL_GENERATOR before generating a section")
     selected_validator = solver_model(settings)
@@ -229,7 +229,7 @@ def _real_graph_factory(
     def build() -> CheckpointedGraph:
         return build_generation_graph(
             checkpointer=checkpointer,
-            llm=create_llm_client(settings),
+            llm=create_llm_client(settings, offline=True),
             generator_model=settings.model_generator,
             validator_model=validator,
             session_factory=session_factory,
@@ -276,8 +276,8 @@ def _run_batch_command(
     print(f"report: {args.report}")
     if result.budget_stopped:
         print(
-            "listening-gen: stopped because the daily LLM budget is used up. Run the same "
-            "command again after the budget resets to resume.",
+            "listening-gen: stopped because the daily LLM budget or the LLM provider's own "
+            "limit is used up. Run the same command again after it resets to resume.",
             file=sys.stderr,
         )
         return BATCH_BUDGET_STOPPED
@@ -340,6 +340,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(message, file=sys.stderr)
             return 2
         problem = audio_setup_problem()
+        if problem is None and args.command != "resume":  # a resumed run may have its audio
+            problem = voice_setup_problem(topic_library()[1])
         if problem is not None:
             print(
                 f"listening-gen: audio is not set up: {problem}. "

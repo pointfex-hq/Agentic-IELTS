@@ -50,6 +50,8 @@ class LLMSettings(BaseModel):
     model_validator: str = ""
     model_explainer: str = ""
     timeout_s: float = Field(default=30.0, gt=0)
+    # Model -> effort for models that reason before they answer; others use their default.
+    reasoning_effort: Mapping[str, str] = Field(default_factory=dict)
     prices: Mapping[str, ModelPrice] = Field(default_factory=lambda: dict(LLM_PRICES))
     langfuse: LangfuseSettings | None = None
 

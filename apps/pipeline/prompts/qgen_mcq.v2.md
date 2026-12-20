@@ -1,6 +1,6 @@
 ---
 name: qgen_mcq
-version: 1
+version: 2
 inputs: rules, section_no, question_type, group_shape, first_number, last_number, previous_questions, validator_feedback, transcript
 ---
 
@@ -30,7 +30,9 @@ How to write the groups:
 
 Groups must follow the order of the audio (R-GEN-04, R-GEN-124). Do not test a fact
 that an earlier question in this section already tests. Paraphrase: never copy 8 or
-more consecutive words from the transcript into a stem or an option (R-GEN-03).
+more consecutive words from the transcript into a stem or an option (R-GEN-03). Keep
+every option to at most 7 words: it is easier to read while listening, and it cannot
+copy a long phrase.
 
 Return only the requested GeneratedGroups object. Do not write ids, question numbers,
 evidence, accepted answers, difficulty or distractor notes; later steps add them. The

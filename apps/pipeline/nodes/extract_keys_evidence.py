@@ -12,6 +12,7 @@ Code then:
   variant is noted in the question's validation entry.
 """
 
+import calendar
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -22,9 +23,11 @@ from string import Template
 from typing import Any, Protocol, Self
 from uuid import UUID
 
+from models import TypableText
 from pydantic import BaseModel, ConfigDict, Field
 
 from listening_core.grading.normalize import normalize
+from listening_core.grading.numbers import int_to_words, words_to_int
 from listening_core.grading.text_match import match_text
 from listening_core.llm.client import StructuredLLM
 from listening_core.schemas.grading import ReasonCode
@@ -47,7 +50,7 @@ from listening_core.transcripts import (
     get_window,
 )
 
-_PROMPT_FILE = Path(__file__).resolve().parents[1] / "prompts" / "keys_evidence.v1.md"
+_PROMPT_FILE = Path(__file__).resolve().parents[1] / "prompts" / "keys_evidence.v2.md"
 TEMPERATURE = 0.4  # §10: questions
 _MAX_TOKENS = 4000
 EVIDENCE_NOT_FOUND = "evidence_not_found"
@@ -95,9 +98,9 @@ class QuestionKey(_Strict):
     """What the LLM returns for one question."""
 
     number: int
-    correct_answer: str
-    accepted_answers: list[str] = []
-    quote: str
+    correct_answer: TypableText
+    accepted_answers: list[TypableText] = []
+    quote: TypableText
     difficulty: int = Field(ge=1, le=5)
     distractor_note: str | None = None
 
@@ -395,7 +398,37 @@ def _accepted_answers(
             )
         else:
             accepted.append(variant)
+    for variant in [form for text in accepted for form in number_variants(text)]:
+        if not _exceeds_limit(variant, draft.word_limit, question.id) and not _already_accepted(
+            variant, accepted, draft.word_limit, question.id
+        ):
+            accepted.append(variant)
     return accepted
+
+
+_MONTHS = frozenset(name.casefold() for name in calendar.month_name if name)
+
+
+def number_variants(text: str) -> list[str]:
+    """``text`` with its whole numbers from 0 to 100 in digits, and in words.
+
+    The marker converts a number only when it is the whole answer (R-GRD-21), so "8 pm" must
+    be listed next to "eight pm". Dates have other forms, which the key writer lists.
+    """
+    tokens = text.split()
+    if _MONTHS & {token.casefold().strip(",") for token in tokens}:
+        return []
+    digits: list[str] = []
+    words: list[str] = []
+    while tokens:
+        size = 2 if len(tokens) > 1 and words_to_int(" ".join(tokens[:2])) is not None else 1
+        token, tokens = " ".join(tokens[:size]), tokens[size:]
+        value = words_to_int(token)
+        if value is None and token.isdecimal() and str(int(token)) == token and int(token) <= 100:
+            value = int(token)
+        digits.append(token if value is None else str(value))
+        words.append(token if value is None else int_to_words(value))
+    return [form for form in (" ".join(digits), " ".join(words)) if form != text]
 
 
 def is_fragment(variant: str, answer: str) -> bool:

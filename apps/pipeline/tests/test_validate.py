@@ -230,6 +230,18 @@ def codes(groups: Sequence[Any], number: int) -> list[str]:
 # ---------------------------------------------------------------- solver matches / mismatches
 
 
+@pytest.mark.parametrize("both", ["AC", "A, C", "C and A", "(A) (C)"])
+def test_solver_may_give_the_whole_set_for_a_choose_two_group(both: str) -> None:
+    _, result, _ = run([keyed(multi_group())], {5: answer(5, both), 6: answer(6, both)})
+    assert result.passed
+
+
+@pytest.mark.parametrize("pair", [("AB", "AB"), ("A", "A"), ("ABC", "ABC"), ("AC", "AB")])
+def test_a_wrong_or_unclear_set_is_still_rejected(pair: tuple[str, str]) -> None:
+    _, result, _ = run([keyed(multi_group())], {5: answer(5, pair[0]), 6: answer(6, pair[1])})
+    assert not result.passed
+
+
 def test_validate_matching_solver_validates_every_question() -> None:
     groups, result, fake = run(
         [keyed(form_group()), keyed(mcq_group(4, "B"))], {**GOOD, 4: answer(4, "b")}
