@@ -78,7 +78,7 @@ beta-up: ## Build and start the bug-bash stack on http://localhost:3000
 beta-share: beta-up ## Also open a temporary public HTTPS address for the team
 	$(BETA) --profile share up -d tunnel
 	@for i in $$(seq 30); do \
-		url=$$($(BETA) --profile share logs tunnel 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1); \
+		url=$$($(BETA) --profile share logs tunnel 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | grep -v '//api\.' | tail -1); \
 		if [ -n "$$url" ]; then echo "Share this address: $$url"; exit 0; fi; \
 		sleep 1; \
 	done; echo "No address yet. See: $(BETA) --profile share logs tunnel" >&2; exit 1

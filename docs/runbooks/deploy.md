@@ -1,6 +1,6 @@
 # Deploy
 
-Use [MASTER_CONTEXT §13](../MASTER_CONTEXT.md) and [staging Compose](../../infra/compose.staging.yml). The staging workflow builds and smoke-tests images; remote rollout remains a platform TODO. Do not treat image publication as deployment.
+Use [MASTER_CONTEXT §13](../MASTER_CONTEXT.md) and [staging Compose](../../infra/compose.staging.yml). The staging workflow builds and smoke-tests images; remote rollout remains a platform TODO. Do not treat image publication as deployment. For a short team session on one computer, use the [shared beta build](../beta/README.md#shared-build) instead.
 
 Record the release SHA and previous image tags. Back up PostgreSQL and audio storage. Build immutable API/web images from the reviewed commit and set `API_IMAGE`, `WEB_IMAGE`, `POSTGRES_PASSWORD` and `DATABASE_URL` securely. The database hostname inside Compose is `db`.
 
