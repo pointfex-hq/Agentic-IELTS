@@ -1,4 +1,9 @@
 {
+  "providers": {
+    "google_cloud_text_to_speech": {
+      "voice_families": ["-Chirp3-HD-", "-Neural2-", "-Wavenet-"]
+    }
+  },
   "accents": {
     "british": {
       "language_codes": ["en-GB"],

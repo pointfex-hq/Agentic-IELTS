@@ -1,8 +1,22 @@
 """Structured script-generation models shared by pipeline nodes."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from listening_core.schemas.question_bank import QuestionType
+
+# Hyphens that do not break, curly quotes and narrow spaces, mapped to what a keyboard types.
+_TYPABLE = str.maketrans("\u2010\u2011\u2018\u2019\u201c\u201d\u00a0\u202f", "--''\"\"  ")
+
+
+def typable(text: str) -> str:
+    """Use keyboard punctuation. The marker compares apostrophes and hyphens exactly
+    (R-GRD-11), so a key with a curly apostrophe would mark "nine o'clock" wrong."""
+    return text.translate(_TYPABLE)
+
+
+TypableText = Annotated[str, AfterValidator(typable)]
 
 
 class Speaker(BaseModel):
@@ -18,14 +32,14 @@ class Turn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     speaker_id: str = Field(min_length=1)
-    text: str = Field(description="Only the words spoken in this turn.")
+    text: TypableText = Field(description="Only the words spoken in this turn.")
 
 
 class PlantedFact(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    text: str
+    text: TypableText
     question_type_hint: QuestionType
 
 

@@ -7,7 +7,9 @@ Run every command from the repository root.
 ## Before you start
 
 - **Audio needs ffmpeg and an audio store.** `synthesize_audio` exports MP3 with `ffmpeg`, which the pipeline image installs. Outside that image, install it and check `ffmpeg -version`. Files go to the store chosen by `AUDIO_STORE` (`local` by default; `s3` needs the `S3_*` settings), which must be the store the API serves audio from.
-- **Keys go in `.env`, never in git.** Set `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_GENERATOR` and `LLM_MODEL_VALIDATOR`, plus `TTS_PROVIDER` (`elevenlabs` or `google_cloud_text_to_speech`) and `TTS_API_KEY`. ASR keys are not needed: the transcript is timed from the TTS output. Load them with `set -a && . ./.env && set +a`.
+- **Keys go in `.env`, never in git.** Set `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_GENERATOR` and `LLM_MODEL_VALIDATOR`, plus `TTS_PROVIDER` and `TTS_API_KEY` (next point). ASR keys are not needed: the transcript is timed from the TTS output. Load them with `set -a && . ./.env && set +a`.
+- **Choose the voices.** `google_cloud_text_to_speech` is the simplest choice. Create an API key in a Google Cloud project that has billing and the Cloud Text-to-Speech API enabled, restrict the key to that API, and put it in `TTS_API_KEY`. `elevenlabs` also works, but its account needs British, Australian and North American voices, at least two female and two male each. Both `section` and `batch` check this first and name any voices that are missing, before they spend anything.
+- **Check the LLM provider's own limits.** The free Groq tier allows 8,000 tokens a minute and 200,000 tokens a day for `openai/gpt-oss-120b` (seen in December 2026). In our trials a section that needed both retries used about 55,000 tokens, so plan for about 4 sections a day, or roughly a week for 20. A paid tier has higher limits. On the free tier use `--concurrency 1`. The pipeline waits out the per-minute limit by itself and stops with exit code 3 at the daily one.
 - **Set `LLM_DAILY_BUDGET_USD`.** Without it, nothing limits spend. With it, every model you use needs a price in `LLM_PRICES` (`libs/core/listening_core/config.py`), or each call is refused as over budget.
 - **Prepare the database.** Run `make db-up` and `make db-migrate`, then take a backup ([restore-database](restore-database.md)).
 - **Check the topics.** `apps/pipeline/seed/topics.yaml` needs at least 5 topics per section. Test *k* takes the *k*-th topic of each section, in file order. Each topic is tagged with its accent profile, and every test must mix at least two accents (R-STR-15). The batch refuses a plan that breaks either rule, or that uses a topic twice.
@@ -37,7 +39,7 @@ You should see:
 
 ```bash
 set -a && . ./.env && set +a
-uv run listening-gen batch --tests 5 --concurrency 4
+uv run listening-gen batch --tests 5 --concurrency 4   # --concurrency 1 on a free LLM tier
 ```
 
 For each test the batch starts 4 section runs, at most `--concurrency` at a time (1 to 8). When all four sections of a test are `validated`, it assembles them into a draft test called `Listening Test N`. Every run rewrites `docs/reports/seed-library.md` and prints the same summary to the terminal. Use `--report PATH` to write it somewhere else.
@@ -47,14 +49,14 @@ For each test the batch starts 4 section runs, at most `--concurrency` at a time
 | 0 | All tests assembled | Check the report (step 4) |
 | 1 | Some sections are unfinished, or another batch holds the lock | Read the report; rerun, or fix `needs_human` sections (step 3) |
 | 2 | Bad plan (for example too few topics), or TTS, audio store or ffmpeg not set up | Read the message; nothing was generated and no LLM call was made |
-| 3 | Daily LLM budget used up | Rerun the same command after the budget resets (midnight UTC) |
+| 3 | Daily LLM budget, or the LLM provider's own daily limit, used up | Rerun the same command later: the budget resets at midnight UTC, and the log says how long the provider asks to wait |
 
 ## 3. Stop, resume and fix
 
 - **Resume.** It is always safe to stop the batch (Ctrl-C, crash, budget) and run the same command again. A `validated` section is never generated twice. A `running` or `failed` run resumes from its last checkpoint, and an assembled test is found again, not rebuilt. Only one batch can run at a time.
-- **Budget.** When the budget runs out, sections not yet started are skipped. Sections already running continue until they finish or reach the budget themselves, and they stay resumable. The report shows `Stopped by the daily LLM budget: yes`.
+- **Budget and provider limit.** When either runs out, sections not yet started are skipped. Sections already running continue until they finish or reach the budget themselves, and they stay resumable. The report shows `Stopped by an LLM budget or limit: yes`.
 - **Keep the topic order.** Do not reorder or rename topics in `topics.yaml` in the middle of a batch: runs are found again by section and topic. To add topics, append them at the end.
-- **`needs_human` sections.** These failed their checks after all retries. The batch leaves them alone, because regenerating them automatically would pay again for the same failure.
+- **`needs_human` sections.** These failed their checks after all retries. A retry rewrites only the groups that were rejected. Expect some of these: the validator is strict on purpose. The batch leaves them alone, because regenerating them automatically would pay again for the same failure.
   1. Read the reject reasons in the report.
   2. Regenerate the section with its exact topic from the report: `uv run listening-gen section --number N --topic "<topic>"`.
   3. Rerun the batch. It picks up the validated run and assembles the test.

@@ -112,6 +112,12 @@ def _canned_group(question_type: QuestionType) -> dict[str, Any]:
     }
 
 
+def _prompt_file(question_type: QuestionType) -> tuple[str, int]:
+    """The name and version in a prompt's file name, which its front matter must match."""
+    name, version, _ = gq._PROMPT_FILES[question_type].split(".")
+    return name, int(version.removeprefix("v"))
+
+
 def _count(question_type: QuestionType) -> int:
     return len(_canned_group(question_type)["questions"])
 
@@ -177,7 +183,7 @@ def test_every_type_produces_schema_valid_questions(
         texts = [v for q in group.questions for v in q.prompt.values()]
         texts += [option.text for option in group.options or []]
         assert all(gq.copied_ngrams(text, source) == [] for text in texts)
-        assert group.prompt_versions == {gq._PROMPT_FILES[question_type].split(".")[0]: 1}
+        assert group.prompt_versions == dict([_prompt_file(question_type)])
     assert len(fake.calls) == 1
     assert fake.last_call.schema_name == "GeneratedGroups"
     assert fake.last_call.temperature == 0.4
@@ -238,7 +244,7 @@ def test_prompt_injects_the_rule_book_rules_for_its_type(question_type: Question
     assert not any(f"- {rule_id} " in prompt.system for rule_id in other_types)
     assert "${" not in prompt.system + prompt.user
     assert "name: qgen_" not in prompt.system
-    assert prompt.version == 1
+    assert (prompt.name, prompt.version) == _prompt_file(question_type)
     assert f"Question type: {question_type.value}" in prompt.user
     assert "numbered 3-4" in prompt.user
     assert "[00:18] Caller: It's Okafor, that's O-K-A-F-O-R." in prompt.user
@@ -308,8 +314,58 @@ def test_raises_when_the_retry_still_breaks_the_checks() -> None:
             model="m",
             rules=RULES,
         )
-    assert len(fake.calls) == 2
+    assert len(fake.calls) == gq.MAX_WRITER_ATTEMPTS
+    # Every retry shows the writer its own rejected answer.
+    assert all("the end of week nine" in call.user for call in fake.calls[1:])
     assert raised.value.question_type == QuestionType.SENTENCE_COMPLETION
+
+
+def test_a_retry_keeps_groups_that_passed_and_shows_the_rejected_ones() -> None:
+    section_no, transcript = SAMPLE_TRANSCRIPTS[0]
+    blueprint = [{"type": "form_completion", "count": 3}, {"type": "short_answer", "count": 2}]
+
+    def write(**extra: Any) -> tuple[list[Any], FakeLLMClient]:
+        fake = FakeLLMClient(default=_writer)
+        groups = gq.generate_section_questions(
+            fake,
+            section_no=section_no,
+            transcript=transcript,
+            blueprint_slice=blueprint,
+            model="m",
+            rules=RULES,
+            **extra,
+        )
+        return groups, fake
+
+    counts = [_count(QuestionType(str(item["type"]))) for item in blueprint]
+    blueprint = [{**item, "count": n} for item, n in zip(blueprint, counts, strict=True)]
+    form, short = (_with_evidence(group) for group in write()[0])
+    for question in short.questions:
+        question.status = "validated"
+
+    groups, fake = write(
+        validator_feedback="- Question 1: solver_mismatch", last_attempt=[form, short]
+    )
+
+    assert groups[1] is short  # passed, so it is not written again
+    assert groups[0].id != form.id
+    assert [q.number for group in groups for q in group.questions] == list(
+        range(1, sum(counts) + 1)
+    )
+    assert len(fake.calls) == 1
+    prompt = fake.last_call.user
+    assert "Question 1: solver_mismatch" in prompt
+    assert "{{Q:1}}" in prompt and str(form.questions[0].id) not in prompt
+    # The writer must not repeat a fact that a kept later group tests.
+    assert f"Q{short.questions[0].number} (short_answer)" in prompt
+
+
+def test_curly_punctuation_from_the_writer_becomes_typable() -> None:
+    question = gq.GeneratedQuestion(
+        prompt={"label": "The centre\u2019s hours"}, correct_answer="nine o\u2019clock"
+    )
+    assert question.prompt == {"label": "The centre's hours"}
+    assert question.correct_answer == "nine o'clock"
 
 
 Mutation = Callable[[dict[str, Any]], None]

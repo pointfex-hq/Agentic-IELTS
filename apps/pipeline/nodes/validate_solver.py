@@ -45,6 +45,7 @@ from listening_core.schemas.question_bank import (
     TEMPLATE_PLACEHOLDER,
     Question,
     QuestionGroup,
+    QuestionType,
     is_text_answer,
 )
 from listening_core.schemas.transcript import Transcript
@@ -60,6 +61,7 @@ _HEADER_FIELD = re.compile(r"(?m)^(name|version):\s*(\S+)\s*$")
 _USER_MARKER = "<!-- user-prompt -->"
 # "B", "b.", "(B)" or "B) It has a bigger garden." -- a letter, then punctuation or the end.
 _LABELLED_KEY = re.compile(r"\(?([A-Za-z])\)?(?:[.):]\s.*|[.):]?)", re.DOTALL)
+_SET_SEPARATORS = re.compile(r"\band\b|[\s,;/&.()]+", re.IGNORECASE)  # "B and D", "B, D"
 
 
 class SolverOutputError(RuntimeError):
@@ -196,7 +198,30 @@ def solve(
     expected = sorted(q.number for group in groups for q in group.questions if q.number)
     if got != expected:
         raise SolverOutputError(f"Expected answers for questions {expected}, got {got}.")
-    return {answer.number: answer for answer in result.answers}
+    answers = {answer.number: answer for answer in result.answers}
+    for group in groups:
+        answers |= _split_letters(group, answers)
+    return answers
+
+
+def _split_letters(
+    group: QuestionGroup, answers: Mapping[int, SolverAnswer]
+) -> dict[int, SolverAnswer]:
+    """Give each question of a "Choose TWO" group one letter when the solver wrote the whole
+    set for each of them (``"BD"`` twice). The group is graded as a set, so order is free."""
+    if group.type != QuestionType.MCQ_MULTI:
+        return {}
+    numbers = [question.number or 0 for question in group.questions]
+    sets = {frozenset(_SET_SEPARATORS.sub("", answers[n].answer).upper()) for n in numbers}
+    if len(sets) != 1:
+        return {}
+    letters = sorted(sets.pop())
+    if len(letters) != len(numbers) or set(letters) - {o.key for o in group.options or []}:
+        return {}
+    return {
+        number: answers[number].model_copy(update={"answer": letter})
+        for number, letter in zip(numbers, letters, strict=True)
+    }
 
 
 # ---------------------------------------------------------------- validation

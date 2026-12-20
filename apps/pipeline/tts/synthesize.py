@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 import wave
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from io import BytesIO
 from pathlib import Path
@@ -56,6 +56,9 @@ DEFAULT_VOICES_FILE = Path(__file__).with_name("voices.yaml")
 TRANSIENT_HTTP_STATUS = frozenset({429, 500, 502, 503, 504})
 _HTTP_STATUS_PATTERN = re.compile(r"\bHTTP\s+(\d{3})\b", re.IGNORECASE)
 MAX_PROVIDER_RETRIES = 3
+GENDERS = ("female", "male")
+# Two speakers of one section may share a gender, and each needs a voice of their own.
+MIN_VOICES_PER_GENDER = 2
 
 
 def _normalize_profile(value: str) -> str:
@@ -85,6 +88,8 @@ def _voice_candidates(
     voices: Sequence[VoiceInfo],
     accent: str,
     gender: str,
+    *,
+    provider_name: str = "",
 ) -> list[VoiceInfo]:
     profiles = config.get("accents")
     profile = profiles.get(accent) if isinstance(profiles, Mapping) else None
@@ -109,7 +114,49 @@ def _voice_candidates(
         voice_languages = {_normalize_profile(code) for code in voice.language_codes}
         if voice_accent in labels or voice_languages.intersection(language_codes):
             candidates.append(voice)
-    return candidates
+    return _preferred_family(config, provider_name, candidates)
+
+
+def _preferred_family(
+    config: Mapping[str, object], provider_name: str, candidates: list[VoiceInfo]
+) -> list[VoiceInfo]:
+    """Keep the first configured voice family that has a candidate.
+
+    Google lists every family together. Without this, speakers of one section could mix a
+    natural voice with a basic one, or get a voice that needs an extra model name.
+    """
+    providers = config.get("providers")
+    settings = providers.get(provider_name) if isinstance(providers, Mapping) else None
+    if settings is None:
+        return candidates
+    families = settings.get("voice_families") if isinstance(settings, Mapping) else None
+    if not isinstance(families, Sequence) or isinstance(families, (str, bytes)) or not families:
+        raise ValueError(f"Invalid voice families for provider {provider_name!r}")
+    for family in families:
+        matching = [voice for voice in candidates if str(family) in voice.id]
+        if matching:
+            return matching
+    return []
+
+
+def missing_voices(
+    provider: TTSProvider,
+    accents: Iterable[str],
+    *,
+    voice_config: Mapping[str, object] | Path | str | None = None,
+) -> list[str]:
+    """Describe each accent and gender the provider has too few voices for."""
+    config = _load_voice_config(voice_config)
+    voices = _retry_list_voices(provider)
+    missing = []
+    for accent in sorted({_normalize_profile(accent) for accent in accents}):
+        for gender in GENDERS:
+            found = len(
+                _voice_candidates(config, voices, accent, gender, provider_name=provider.name)
+            )
+            if found < MIN_VOICES_PER_GENDER:
+                missing.append(f"{accent} {gender} ({found} of {MIN_VOICES_PER_GENDER})")
+    return missing
 
 
 def _is_transient_provider_error(error: TTSProviderError) -> bool:
@@ -149,6 +196,7 @@ def select_voice(
             available_voices,
             accent,
             gender,
+            provider_name=provider.name,
         )
         if not candidates:
             raise ValueError(
@@ -195,7 +243,10 @@ def _voice_map(
             candidates = [speaker.voice_id]
         else:
             candidates = [
-                voice.id for voice in _voice_candidates(config, available_voices, accent, gender)
+                voice.id
+                for voice in _voice_candidates(
+                    config, available_voices, accent, gender, provider_name=provider.name
+                )
             ]
         candidate_ids = sorted(set(candidates))
         if not candidate_ids:

@@ -6,6 +6,7 @@ and the Rule Book. Groups leave this node without evidence or accepted answers: 
 evidence extraction (L-15) adds those.
 """
 
+import logging
 import re
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
@@ -16,6 +17,7 @@ from string import Template
 from typing import Any, Protocol, Self
 from uuid import UUID, uuid4
 
+from models import TypableText
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from listening_core.grading import grade_question
@@ -40,16 +42,18 @@ _PIPELINE_DIR = Path(__file__).resolve().parents[1]
 _PROMPT_DIR = _PIPELINE_DIR / "prompts"
 DEFAULT_RULEBOOK = _PIPELINE_DIR.parents[1] / "docs" / "rulebook" / "generation.md"
 
+logger = logging.getLogger(__name__)
+MAX_WRITER_ATTEMPTS = 4
 TEMPERATURE = 0.4  # §10: questions
 _MAX_TOKENS = 4000
 COPY_LIMIT_WORDS = 8  # R-GEN-03
 QUESTIONS_PER_SECTION = 10  # §4
 
 _PROMPT_FILES: dict[QuestionType, str] = {
-    **dict.fromkeys(TEXT_ANSWER_TYPES, "qgen_completion.v1.md"),
-    QuestionType.MCQ_SINGLE: "qgen_mcq.v1.md",
-    QuestionType.MCQ_MULTI: "qgen_mcq.v1.md",
-    QuestionType.MATCHING: "qgen_matching.v1.md",
+    **dict.fromkeys(TEXT_ANSWER_TYPES, "qgen_completion.v2.md"),
+    QuestionType.MCQ_SINGLE: "qgen_mcq.v2.md",
+    QuestionType.MCQ_MULTI: "qgen_mcq.v2.md",
+    QuestionType.MATCHING: "qgen_matching.v2.md",
     **dict.fromkeys(LABELLING_TYPES, "qgen_labelling.v1.md"),
 }
 _PROMPT_KEYS: dict[QuestionType, str] = {  # R-GEN-14
@@ -94,7 +98,7 @@ _DROP_APOSTROPHES = str.maketrans("", "", "'\u2018\u2019\u02bc`")
 
 
 class QuestionGenerationError(RuntimeError):
-    """The writer's groups still broke the checks after one retry with feedback."""
+    """The writer's groups still broke the checks after every retry with feedback."""
 
     def __init__(self, question_type: QuestionType, errors: Sequence[str]) -> None:
         self.question_type = question_type
@@ -116,8 +120,8 @@ class GroupRequest(_Strict):
 class GeneratedQuestion(_Strict):
     """What the writer chooses for one question (a subset of §6 ``Question``)."""
 
-    prompt: dict[str, str]
-    correct_answer: str
+    prompt: dict[str, TypableText]
+    correct_answer: TypableText
 
 
 class GeneratedGroup(_Strict):
@@ -263,7 +267,7 @@ def render_question_prompt(
     section_no: int,
     transcript: Transcript,
     first_number: int,
-    previous: Sequence[DraftGroup],
+    previous: Sequence[DraftGroup | QuestionGroup],
     validator_feedback: str,
     rules: Sequence[Rule],
 ) -> QuestionPrompt:
@@ -309,7 +313,7 @@ def _shape_text(question_type: QuestionType, sizes: Sequence[int]) -> str:
     return text
 
 
-def _describe(groups: Sequence[DraftGroup]) -> str:
+def _describe(groups: Sequence[DraftGroup | QuestionGroup]) -> str:
     lines = []
     for group in groups:
         options = {option.key: option.text for option in group.options or []}
@@ -351,10 +355,14 @@ def generate_section_questions(
     validator_feedback: str = "",
     start_number: int | None = None,
     rules: Sequence[Rule] | None = None,
-) -> list[DraftGroup]:
+    last_attempt: Sequence[QuestionGroup] = (),
+) -> list[DraftGroup | QuestionGroup]:
     """Write the groups of one section, numbered from ``start_number`` in blueprint order.
 
     ``start_number`` defaults to the section's first number (1, 11, 21 or 31; §4).
+    ``last_attempt`` holds the validated groups of a rejected attempt. A blueprint entry whose
+    questions all passed is not written again: its groups are returned unchanged. For the
+    others the writer sees its rejected groups next to the feedback.
     """
     if not 1 <= section_no <= 4:
         raise ValueError("section_no must be between 1 and 4")
@@ -369,21 +377,81 @@ def generate_section_questions(
         group_sizes(request)  # reject a bad mcq_multi count before any LLM call
     all_rules = list(rules) if rules is not None else load_generation_rules()
 
-    groups: list[DraftGroup] = []
+    plan: list[tuple[GroupRequest, int, list[QuestionGroup]]] = []
+    number = first
     for request in requests:
-        written = sum(len(group.questions) for group in groups)
+        plan.append((request, number, _groups_for(last_attempt, request, number)))
+        number += request.count
+
+    groups: list[DraftGroup | QuestionGroup] = []
+    for index, (request, first_number, old) in enumerate(plan):
+        if _passed(old):
+            groups += old
+            continue
+        later = [
+            g for _, _, later_old in plan[index + 1 :] if _passed(later_old) for g in later_old
+        ]
         groups += _generate_request(
             llm,
             request,
             section_no=section_no,
             transcript=transcript,
-            first_number=first + written,
-            previous=groups,
-            validator_feedback=validator_feedback,
+            first_number=first_number,
+            previous=[*groups, *later],
+            validator_feedback=_with_rejected(validator_feedback, old),
             rules=all_rules,
             model=model,
         )
     return groups
+
+
+def _groups_for(
+    groups: Sequence[QuestionGroup], request: GroupRequest, first_number: int
+) -> list[QuestionGroup]:
+    """The groups that answer the whole request, or none."""
+    wanted = set(range(first_number, first_number + request.count))
+    found = [
+        g for g in groups if g.type == request.type and wanted >= {q.number for q in g.questions}
+    ]
+    return found if sum(len(group.questions) for group in found) == request.count else []
+
+
+def _passed(groups: Sequence[QuestionGroup]) -> bool:
+    return bool(groups) and all(q.status == "validated" for g in groups for q in g.questions)
+
+
+def _with_rejected(feedback: str, rejected: Sequence[QuestionGroup]) -> str:
+    if not feedback.strip() or not rejected:
+        return feedback
+    answer = GeneratedGroups(groups=[_as_generated(group) for group in rejected])
+    return (
+        f"{feedback.strip()}\n"
+        "These are the rejected groups. The audio cannot change, so change the questions. Keep "
+        "the ones that the feedback does not name. Replace each named one: give it a clearer "
+        "cue, or test another fact. Returned unchanged, it will be rejected again.\n"
+        f"{answer.model_dump_json(exclude_none=True)}"
+    )
+
+
+def _as_generated(group: QuestionGroup) -> GeneratedGroup:
+    """The group as the writer returned it, with ``{{Q:k}}`` gaps."""
+    position = {str(question.id): k for k, question in enumerate(group.questions, start=1)}
+    template = group.template and TEMPLATE_PLACEHOLDER.sub(
+        lambda m: f"{{{{Q:{position[m.group(1).strip()]}}}}}", group.template
+    )
+    return GeneratedGroup(
+        type=group.type,
+        instructions=group.instructions,
+        word_limit=group.word_limit,
+        options=group.options,
+        n_correct=group.n_correct,
+        allow_reuse=group.allow_reuse,
+        template=template,
+        questions=[
+            GeneratedQuestion.model_validate(q.model_dump(include={"prompt", "correct_answer"}))
+            for q in group.questions
+        ],
+    )
 
 
 def _generate_request(
@@ -393,15 +461,15 @@ def _generate_request(
     section_no: int,
     transcript: Transcript,
     first_number: int,
-    previous: Sequence[DraftGroup],
+    previous: Sequence[DraftGroup | QuestionGroup],
     validator_feedback: str,
     rules: Sequence[Rule],
     model: str,
 ) -> list[DraftGroup]:
-    """Ask once, check, and ask once more with the check errors as feedback."""
+    """Ask, check, and ask again with the check errors as feedback, up to a limit."""
     feedback = validator_feedback
     errors: list[str] = []
-    for _attempt in range(2):
+    for _attempt in range(MAX_WRITER_ATTEMPTS):
         prompt = render_question_prompt(
             request=request,
             section_no=section_no,
@@ -428,12 +496,15 @@ def _generate_request(
         )
         if not errors:
             return drafts
+        logger.info("%s questions rejected: %s", request.type, "; ".join(errors))
         checks = "\n".join(f"- {error}" for error in errors)
         feedback = "\n".join(
             part
             for part in (
                 validator_feedback.strip(),
                 f"Your last answer broke these checks:\n{checks}",
+                "Correct only what they name and keep the rest of your last answer:\n"
+                + generated.model_dump_json(exclude_none=True),
             )
             if part
         )
@@ -687,11 +758,17 @@ class QuestionState(Protocol):
 
 
 def generate_questions[StateT: QuestionState](
-    state: StateT, *, llm: StructuredLLM, model: str, rules: Sequence[Rule] | None = None
+    state: StateT,
+    *,
+    llm: StructuredLLM,
+    model: str,
+    rules: Sequence[Rule] | None = None,
+    last_attempt: Sequence[QuestionGroup] = (),
 ) -> StateT:
     """Write the section's groups and put them in ``state.groups``.
 
-    On a retry after validation, the validator's feedback is passed to every prompt. Bind
+    On a retry after validation, the validator's feedback is passed to every prompt and the
+    groups in ``last_attempt`` that passed are kept (see ``generate_section_questions``). Bind
     ``llm`` and ``model`` (LLM_MODEL_GENERATOR) with ``functools.partial`` in the graph.
     """
     if state.transcript is None:
@@ -704,6 +781,7 @@ def generate_questions[StateT: QuestionState](
         model=model,
         validator_feedback=validator_feedback_text(state.validation),
         rules=rules,
+        last_attempt=last_attempt,
     )
     return state.model_copy(update={"groups": groups})
 

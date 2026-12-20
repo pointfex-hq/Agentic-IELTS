@@ -1,6 +1,6 @@
 ---
 name: qgen_completion
-version: 1
+version: 2
 inputs: rules, section_no, question_type, group_shape, first_number, last_number, previous_questions, validator_feedback, transcript
 ---
 
@@ -29,6 +29,15 @@ How to write the group:
   WORD ONLY for each answer."
 - correct_answer is one string made of words that are spoken in the transcript
   (R-GEN-07). It must fit the gap (R-GEN-08) and the word limit (R-GEN-09).
+- The words next to each gap must say exactly what is missing, so that a listener who
+  sees only the label and the template knows what to listen for. "Waggle dance: {{Q:1}}"
+  could be anything. "Length of the waggle run shows: {{Q:1}}" has one answer. A label
+  must not contain its own answer.
+- The key is everything a careful listener would write in the gap. If the speaker says
+  "family membership", the key is not "family" unless the label or template already
+  shows "membership". Put units, currency signs, titles and years next to the gap
+  in the template, or inside the key, so that only one form is natural. Do not ask for
+  an answer whose natural form breaks the word limit.
 - Set options and n_correct to null and allow_reuse to false.
 
 Every question needs a distractor that the audio rules out (R-GEN-11), and answers

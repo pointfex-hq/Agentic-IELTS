@@ -1,3 +1,4 @@
+import copy
 import re
 from collections.abc import Mapping
 from importlib.util import module_from_spec, spec_from_file_location
@@ -10,7 +11,7 @@ import pytest
 from pydantic import BaseModel
 
 from listening_core.llm.fake import FakeCall, FakeLLMClient
-from listening_core.schemas.question_bank import QuestionGroup
+from listening_core.schemas.question_bank import QuestionGroup, WordLimit
 from listening_core.schemas.transcript import Segment, Transcript
 
 _NODES = Path(__file__).resolve().parents[1] / "nodes"
@@ -231,7 +232,7 @@ def test_good_quotes_get_turn_timestamps_keys_and_variants() -> None:
     assert arrival.difficulty == 4
     assert arrival.distractor_note == "The ninth is corrected to the eleventh."
     assert all(q.status == "draft" for q in keyed.group.questions)
-    assert keyed.prompt_versions == {"qgen_completion": 1, "keys_evidence": 1}
+    assert keyed.prompt_versions == {"qgen_completion": 1, "keys_evidence": 2}
     assert len(fake.calls) == 1
     assert fake.last_call.temperature == 0.4
     assert fake.last_call.schema_name == "GroupKeys"
@@ -254,6 +255,50 @@ def test_variants_that_break_the_limit_or_are_fragments_or_automatic_are_dropped
     assert "the grader already accepts it" in notes[Q[0]][0]
     assert "R-GRD-21" in notes[Q[3]][0]
     assert all("error" not in entry for entry in keyed.validation.values())
+
+
+@pytest.mark.parametrize(
+    ("text", "variants"),
+    [
+        ("eight pm", ["8 pm"]),
+        ("8 pm", ["eight pm"]),
+        ("thirty days", ["30 days"]),
+        ("twenty five minutes", ["25 minutes", "twenty-five minutes"]),
+        ("5 to 7 days", ["five to seven days"]),
+        ("11 August", []),  # nobody writes "eleven August"
+        ("£50", []),
+        ("150 people", []),
+        ("07700 123456", []),
+        ("family membership", []),
+    ],
+)
+def test_number_variants(text: str, variants: list[str]) -> None:
+    assert ke.number_variants(text) == variants
+
+
+def test_a_number_inside_an_answer_is_accepted_in_digits_and_words() -> None:
+    """The marker converts a number only when it is the whole answer (R-GRD-21)."""
+    draft = _form_draft()
+    draft.word_limit = WordLimit(max_words=2, allow_number=True)
+    draft.questions[3].correct_answer = "seven nights"
+
+    keys = copy.deepcopy(GOOD_KEYS)
+    keys[4] |= {"correct_answer": "seven nights", "accepted_answers": []}
+
+    keyed = _keyed(draft, _llm(keys))
+    assert _question(keyed, Q[3]).accepted_answers == ["seven nights", "7 nights"]
+
+
+def test_curly_punctuation_in_keys_becomes_typable() -> None:
+    key = ke.QuestionKey(
+        number=1,
+        correct_answer="nine o\u2019clock",
+        accepted_answers=["free Wi\u2011Fi"],
+        quote="at nine o\u2019clock",
+        difficulty=2,
+    )
+    assert key.correct_answer == "nine o'clock"
+    assert key.accepted_answers == ["free Wi-Fi"]
 
 
 def test_choice_questions_get_upper_case_keys_and_no_accepted_answers() -> None:
@@ -400,7 +445,7 @@ def test_prompt_shows_numbers_and_proposed_keys_but_no_ids() -> None:
     assert "[00:18] Caller: It's Okafor, that's O-K-A-F-O-R." in prompt.user
     assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", prompt.user)
     assert "R-GEN-16" in prompt.system and "${" not in prompt.system + prompt.user
-    assert (prompt.name, prompt.version) == ("keys_evidence", 1)
+    assert (prompt.name, prompt.version) == ("keys_evidence", 2)
 
 
 def test_quote_window_keeps_segments_near_the_closest_match() -> None:

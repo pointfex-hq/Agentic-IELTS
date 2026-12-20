@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Protocol, Self
@@ -13,8 +13,19 @@ from uuid import UUID, uuid4
 from models import Script
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
-from tts.base import ElevenLabsTTSProvider, GoogleCloudTTSProvider, TTSProvider
-from tts.synthesize import DEFAULT_CACHE_ROOT, AudioArtifact, synthesize_script
+from tts.base import (
+    GOOGLE_OAUTH_TOKEN_PREFIX,
+    ElevenLabsTTSProvider,
+    GoogleCloudTTSProvider,
+    TTSProvider,
+    TTSProviderError,
+)
+from tts.synthesize import (
+    DEFAULT_CACHE_ROOT,
+    AudioArtifact,
+    missing_voices,
+    synthesize_script,
+)
 
 from listening_core.audio_store import AudioStore, audio_key, audio_store_from_env
 from listening_core.db.models import Audio
@@ -95,13 +106,16 @@ def _provider_from_env(env: Mapping[str, str] | None = None) -> TTSProvider:
             )
         values = dict(source)
         shared_key = values.get("TTS_API_KEY", "").strip()
+        is_google = configured_provider == GoogleCloudTTSProvider.name
         if shared_key and not values.get(key_name, "").strip():
+            if is_google and not shared_key.startswith(GOOGLE_OAUTH_TOKEN_PREFIX):
+                return GoogleCloudTTSProvider(api_key=shared_key)
             values[key_name] = shared_key
         provider: TTSProvider | None
-        if configured_provider == ElevenLabsTTSProvider.name:
-            provider = ElevenLabsTTSProvider.from_env(values)
-        else:
+        if is_google:
             provider = GoogleCloudTTSProvider.from_env(values)
+        else:
+            provider = ElevenLabsTTSProvider.from_env(values)
         if provider is None:
             raise RuntimeError(
                 f"Set TTS_API_KEY (or {key_name}) for TTS_PROVIDER={configured_provider}"
@@ -133,6 +147,24 @@ def audio_setup_problem(env: Mapping[str, str] | None = None) -> str | None:
         return str(exc)
     if shutil.which("ffmpeg") is None:
         return "MP3 export needs ffmpeg on PATH"
+    return None
+
+
+def voice_setup_problem(
+    accents: Collection[str], *, provider: TTSProvider | None = None
+) -> str | None:
+    """Say which voices the TTS account lacks for ``accents``, or return None.
+
+    This asks the provider for its voices, so it also finds a wrong key. Call it after
+    :func:`audio_setup_problem` and before an LLM has been paid to write a script.
+    """
+    selected = provider or _provider_from_env()
+    try:
+        missing = missing_voices(selected, accents)
+    except TTSProviderError as exc:
+        return f"{exc} when listing voices; check TTS_API_KEY"
+    if missing:
+        return f"{selected.name} has too few voices: {'; '.join(missing)}"
     return None
 
 

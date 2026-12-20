@@ -23,6 +23,8 @@ from graphs.generation import (
     GenerationState,
     NodeHandler,
     RunLockedError,
+    _extract_keys_node,
+    _generate_questions_node,
     build_generation_graph,
     create_generation_run,
     resume_generation,
@@ -48,6 +50,7 @@ from listening_core.schemas.question_bank import (
     QuestionType,
     WordLimit,
 )
+from listening_core.schemas.transcript import Segment, Transcript
 
 if TYPE_CHECKING:
     import plan_section as plan_module
@@ -254,6 +257,8 @@ def test_seed_blueprint_fits_the_section_group_limit(section_no: int) -> None:
     # R-STR-04: assemble refuses a section with more than 4 groups, so the plan must not
     # ask for more (mcq_single writes one group per question).
     assert 1 <= plan_module.planned_group_count(groups) <= 4
+    # Nothing draws the picture yet, so a labelling group could not be answered.
+    assert not any(group["type"].endswith("_labelling") for group in groups)
 
 
 def test_blueprint_with_too_many_groups_fails_before_generation(
@@ -616,3 +621,48 @@ def test_cli_section_ids_accept_spaces_and_commas() -> None:
     parsed = cli.section_ids([f"{ids[0]},{ids[1]}", str(ids[2]), f"{ids[3]},"])
 
     assert parsed == ids
+
+
+def test_a_retry_rewrites_and_keys_only_the_rejected_groups() -> None:
+    """A group that passed goes through the question and key nodes unchanged."""
+    passed, rejected = _keyed_groups([6, 4])
+    rejected.group.questions[0].status = "draft"
+    kind = "sentence_completion"
+    transcript = Transcript(
+        audio_id=uuid4(),
+        source="script_aligned",
+        segments=[
+            Segment(
+                start_s=0, end_s=5, speaker="Mia", text="Please bring the blue folder.", words=[]
+            )
+        ],
+    )
+    state = _planned().model_copy(
+        update={
+            "transcript": transcript,
+            "blueprint_slice": [{"type": kind, "count": 6}, {"type": kind, "count": 4}],
+            "groups": [passed, rejected],
+            "validation": _validation(False),
+        }
+    )
+    written = {
+        "type": kind,
+        "instructions": rejected.group.instructions,
+        "word_limit": {"max_words": 1, "allow_number": False},
+        "questions": [{"prompt": {"label": "Colour of the folder"}, "correct_answer": "blue"}] * 4,
+    }
+    key = {"correct_answer": "blue", "quote": "the blue folder", "difficulty": 1}
+    fake = FakeLLMClient(
+        {
+            "GeneratedGroups": {"groups": [written]},
+            "GroupKeys": {"questions": [{"number": n, **key} for n in range(7, 11)]},
+        }
+    )
+
+    drafted = _generate_questions_node(state, llm=fake, model="writer")
+    keyed = _extract_keys_node(drafted, llm=fake, model="writer")
+
+    assert [call.schema_name for call in fake.calls] == ["GeneratedGroups", "GroupKeys"]
+    assert keyed.groups[0] == passed
+    assert isinstance(keyed.groups[1], KeyedGroup)
+    assert [q.number for q in keyed.groups[1].group.questions] == [7, 8, 9, 10]

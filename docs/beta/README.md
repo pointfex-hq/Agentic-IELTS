@@ -28,13 +28,12 @@ Do not file these again. Confirm the owners at the start of the session.
 | Issue | Severity | Proposed owner |
 |---|---|---|
 | No real test exists yet. The seed library report is a fake dry run, because no TTS key is set. The session cannot start before L-20 has published a test. | Blocker | Audio and content owner |
-| Section 2 of every generated test has four plan-labelling questions, but nothing draws the plan image, so learners cannot answer them. | Blocker | AI and content owners |
 | Staging images are built, but nothing deploys them. The facilitator needs a build that everyone can reach. | Blocker | Platform owner |
 | All learners share one limit of 10 sign-ins and 10 registrations a minute, because the web proxy does not pass on the learner’s address. With more than 10 people, stagger the sign-ins. | Minor | Backend owner |
 | A signed exam audio link works again until it expires, so someone who copies it from the browser tools can replay the audio. | Minor | Backend owner |
 | Answer fields stay enabled after the review window closes. A late change is refused with a message and is not saved. | Polish | Frontend owner |
 
-Fixed after the pre-run: answers were lost when the 60-minute sign-in expired during an attempt. The page now renews the sign-in and saves them.
+Fixed after the pre-run: answers were lost when the 60-minute sign-in expired during an attempt. The page now renews the sign-in and saves them. Generated tests asked learners to label a plan that nothing draws. Section 2 now uses multiple choice and matching instead.
 
 ## Exit record
 
