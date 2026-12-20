@@ -35,6 +35,11 @@ REJECT_REASONS = (
 )
 STATUS_FILTERS = ("all", "draft", "validated", "approved", "rejected")
 REQUEST_TIMEOUT_S = 30
+# The question picker has its own key, so a decision that relabels a queue row does not
+# reset the picker to the first question. The notice is shown after the reload that
+# follows a decision, so the page never shows the status from before it.
+QUESTION_KEY = "review_question"
+NOTICE_KEY = "review_notice"
 
 
 class ReviewApiError(RuntimeError):
@@ -191,6 +196,11 @@ def audio_player_html(url: str, start_s: float) -> str:
     )
 
 
+def word_limit_text(limit: Mapping[str, Any]) -> str:
+    number = " and/or a number" if limit.get("allow_number") else ""
+    return f"Stored word limit: {limit['max_words']} word(s){number}"
+
+
 def absolute_audio_url(base_url: str, url: str | None) -> str | None:
     if not url:
         return None
@@ -235,6 +245,9 @@ def render_queue(st_ui: Any, client: ReviewClient) -> None:
         return
 
     render_progress(st_ui, all_rows)
+    notice = st_ui.session_state.pop(NOTICE_KEY, None)
+    if notice:
+        st_ui.toast(notice)
     if not filtered:
         st_ui.info("No questions match this filter.")
         return
@@ -251,6 +264,7 @@ def render_queue(st_ui: Any, client: ReviewClient) -> None:
         format_func=lambda question_id: next(
             label for label, value in labels.items() if value == question_id
         ),
+        key=QUESTION_KEY,
     )
     try:
         detail = client.get_question(selected)
@@ -269,9 +283,17 @@ def render_detail(st_ui: Any, client: ReviewClient, detail: Mapping[str, Any]) -
         f"Status: **{detail['status']}** | Test: **{detail['test_status']}** | "
         f"Type: `{detail['type']}` | Difficulty: {detail['difficulty']}/5"
     )
+    group = detail["group"]
+    st_ui.markdown(f"**Instructions:** {group['instructions']}")
+    if group.get("word_limit"):
+        st_ui.caption(word_limit_text(group["word_limit"]))
+    if group.get("template"):
+        st_ui.markdown("**Template:**")
+        st_ui.text(str(group["template"]))
+    if group.get("image_key"):
+        st_ui.caption(f"Image key: `{group['image_key']}` (the tool does not show the image)")
     st_ui.markdown(f"**Prompt:** {prompt_summary(detail['prompt'])}")
 
-    group = detail["group"]
     options = group.get("options") or []
     if options:
         st_ui.markdown("**Options:**")
@@ -281,6 +303,9 @@ def render_detail(st_ui: Any, client: ReviewClient, detail: Mapping[str, Any]) -
     st_ui.markdown(f"**Key:** `{format_answer(detail['correct_answer'])}`")
     accepted = detail.get("accepted_answers") or []
     st_ui.markdown(f"**Accepted variants:** {', '.join(accepted) if accepted else '-'}")
+
+    if detail.get("distractor_note"):
+        st_ui.markdown(f"**Distractor note:** {detail['distractor_note']}")
 
     if detail.get("reject_reason"):
         st_ui.warning(f"Rejected: {detail['reject_reason']}")
@@ -301,7 +326,7 @@ def render_detail(st_ui: Any, client: ReviewClient, detail: Mapping[str, Any]) -
     audio_url = absolute_audio_url(client.base_url, detail.get("audio_url"))
     if audio_url:
         st_ui.components.v1.html(
-            audio_player_html(audio_url, float(detail["audio_start_s"])), height=90
+            audio_player_html(audio_url, float(detail["audio_start_s"])), height=120
         )
     else:
         st_ui.caption("No signed audio URL available.")
@@ -352,35 +377,45 @@ def _render_edit_form(st_ui: Any, client: ReviewClient, detail: Mapping[str, Any
     except (ReviewApiError, ValueError) as exc:
         st_ui.error(str(exc))
         return
-    st_ui.success("Saved. The question is validated again and needs a new approval.")
+    _reload(st_ui, f"Q{detail['number']} saved. It is validated again and needs a new approval.")
 
 
 def _render_decisions(st_ui: Any, client: ReviewClient, detail: Mapping[str, Any]) -> None:
     question_id = str(detail["id"])
+    number = detail["number"]
     st_ui.markdown("### Decision")
     if st_ui.button("Approve", key=f"approve-{question_id}"):
         try:
             client.approve(question_id)
-            st_ui.success("Approved.")
         except ReviewApiError as exc:
             st_ui.error(str(exc))
+        else:
+            _reload(st_ui, f"Q{number} approved.")
 
     reason = st_ui.selectbox("Reject reason", REJECT_REASONS, key=f"reason-{question_id}")
     if st_ui.button("Reject", key=f"reject-{question_id}"):
         try:
             client.reject(question_id, reason)
-            st_ui.success("Rejected.")
         except ReviewApiError as exc:
             st_ui.error(str(exc))
+        else:
+            _reload(st_ui, f"Q{number} rejected: {reason}.")
 
     if detail["test_status"] != "published" and st_ui.button(
         "Publish test", key=f"publish-{question_id}"
     ):
         try:
             client.publish(str(detail["test_id"]))
-            st_ui.success("Test published.")
         except ReviewApiError as exc:
             st_ui.error(str(exc))
+        else:
+            _reload(st_ui, f"{detail['test_title']} published.")
+
+
+def _reload(st_ui: Any, notice: str) -> None:
+    """Rerun the page so status, counters and fields come from the API again."""
+    st_ui.session_state[NOTICE_KEY] = notice
+    st_ui.rerun()
 
 
 def _parse_prompt(text: str) -> dict[str, Any]:

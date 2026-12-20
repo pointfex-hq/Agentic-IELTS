@@ -15,6 +15,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import pytest
+
 APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 QUESTION_ID = "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f"
 TEST_ID = "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f"
@@ -101,13 +103,20 @@ class FakeComponents:
         self.owner.html_calls.append((body, height))
 
 
+class FakeRerunError(Exception):
+    """Stands in for the exception ``st.rerun`` raises to stop the script."""
+
+
 class FakeStreamlit:
     """Records the Streamlit calls the review pages make."""
 
-    def __init__(self) -> None:
+    def __init__(self, clicked: str | None = None) -> None:
         self.calls: list[tuple[str, Any]] = []
         self.html_calls: list[tuple[str, int | None]] = []
         self.json_calls: list[Any] = []
+        self.selectbox_keys: dict[str, str | None] = {}
+        self.session_state: dict[str, Any] = {}
+        self.clicked = clicked
         self.sidebar = FakeSidebar(self)
         self.components = FakeComponents(self)
 
@@ -138,6 +147,16 @@ class FakeStreamlit:
     def error(self, text: str) -> None:
         self.calls.append(("error", text))
 
+    def toast(self, text: str) -> None:
+        self.calls.append(("toast", text))
+
+    def text(self, body: str) -> None:
+        self.calls.append(("text", body))
+
+    def rerun(self) -> None:
+        self.calls.append(("rerun", None))
+        raise FakeRerunError
+
     def json(self, value: Any) -> None:
         self.json_calls.append(value)
 
@@ -149,6 +168,7 @@ class FakeStreamlit:
         key: str | None = None,
     ) -> str:
         self.calls.append(("selectbox", label))
+        self.selectbox_keys[label] = key
         selected = options[0]
         if format_func is not None:
             self.calls.append(("format_func", format_func(selected)))
@@ -172,7 +192,7 @@ class FakeStreamlit:
 
     def button(self, label: str, key: str | None = None) -> bool:
         self.calls.append(("button", label))
-        return False
+        return label == self.clicked
 
 
 class FakeClient:
@@ -266,3 +286,97 @@ def test_reject_reasons_match_the_admin_api_and_the_review_docs() -> None:
     doc_reasons = re.findall(r"^\| `([a-z_]+)` \|", doc, flags=re.MULTILINE)
 
     assert list(load_review_app().REJECT_REASONS) == api_reasons == doc_reasons
+
+
+class DecisionClient(FakeClient):
+    """Records decisions; ``refusal`` is raised from approve, like a refused API call."""
+
+    def __init__(self, refusal: Exception | None = None) -> None:
+        super().__init__()
+        self.refusal = refusal
+        self.decisions: list[tuple[str, str]] = []
+
+    def approve(self, question_id: str) -> dict[str, Any]:
+        self.decisions.append(("approve", question_id))
+        if self.refusal is not None:
+            raise self.refusal
+        return DETAIL
+
+    def reject(self, question_id: str, reason: str) -> dict[str, Any]:
+        self.decisions.append(("reject", reason))
+        return DETAIL
+
+    def publish(self, test_id: str) -> dict[str, Any]:
+        self.decisions.append(("publish", test_id))
+        return {"id": test_id, "status": "published", "questions": 40, "approved": 40}
+
+
+def test_question_picker_keeps_its_selection_when_the_queue_changes() -> None:
+    app = load_review_app()
+    st_ui = FakeStreamlit()
+
+    app.render_queue(st_ui, FakeClient())
+
+    # A keyed picker keeps the chosen question when a decision relabels a queue row;
+    # an unkeyed one jumps back to the first question.
+    assert st_ui.selectbox_keys["Question"] == app.QUESTION_KEY
+
+
+@pytest.mark.parametrize(
+    ("button", "decision", "notice"),
+    [
+        ("Approve", ("approve", QUESTION_ID), "Q1 approved."),
+        ("Reject", ("reject", "solver_mismatch"), "Q1 rejected: solver_mismatch."),
+        ("Publish test", ("publish", TEST_ID), "Harbour city transport published."),
+    ],
+)
+def test_a_decision_reloads_the_page_and_then_shows_a_notice(
+    button: str, decision: tuple[str, str], notice: str
+) -> None:
+    app = load_review_app()
+    st_ui = FakeStreamlit(clicked=button)
+    client = DecisionClient()
+
+    with pytest.raises(FakeRerunError):
+        app.render_detail(st_ui, client, DETAIL)
+
+    assert client.decisions == [decision]
+    assert st_ui.session_state == {app.NOTICE_KEY: notice}
+
+    after = FakeStreamlit()
+    after.session_state = st_ui.session_state
+    app.render_queue(after, FakeClient())
+
+    assert ("toast", notice) in after.calls
+    assert after.session_state == {}
+
+
+def test_a_refused_decision_shows_the_error_without_reloading() -> None:
+    app = load_review_app()
+    st_ui = FakeStreamlit(clicked="Approve")
+
+    refusal = app.ReviewApiError("API error: Invalid request parameters.")
+    app.render_detail(st_ui, DecisionClient(refusal), DETAIL)
+
+    assert ("error", "API error: Invalid request parameters.") in st_ui.calls
+    assert ("rerun", None) not in st_ui.calls
+    assert st_ui.session_state == {}
+
+
+def test_detail_shows_the_group_instructions_and_stored_word_limit() -> None:
+    app = load_review_app()
+    st_ui = FakeStreamlit()
+    detail = {
+        **DETAIL,
+        "group": {**DETAIL["group"], "template": "Station: {{1}}", "image_key": "plans/a.png"},
+    }
+
+    app.render_detail(st_ui, FakeClient(), detail)
+
+    assert ("markdown", "**Instructions:** Write NO MORE THAN TWO WORDS for each answer.") in (
+        st_ui.calls
+    )
+    assert ("caption", "Stored word limit: 2 word(s) and/or a number") in st_ui.calls
+    assert ("text", "Station: {{1}}") in st_ui.calls
+    assert any("plans/a.png" in str(value) for name, value in st_ui.calls if name == "caption")
+    assert ("markdown", "**Distractor note:** A nearby street name.") in st_ui.calls
