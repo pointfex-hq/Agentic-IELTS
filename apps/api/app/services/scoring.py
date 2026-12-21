@@ -3,15 +3,15 @@
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from importlib import import_module
 from pathlib import Path
 from typing import Any, TypedDict
 from uuid import UUID
 
 from app.deps import Cursor
-from app.errors import ApiError, ErrorCode, UnimplementedRouteError
+from app.errors import ApiError, ErrorCode
 from app.schemas.http import QuestionResult, Result, SectionScore, TypeAccuracy
 from app.services.sessions import owned_attempt
+from listening_core.grading import grade_attempt
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.question_bank import QuestionGroup, QuestionType
 
@@ -84,16 +84,6 @@ Grader = Callable[[list[dict[str, Any]]], list[GradedSlot]]
 
 
 def grade_rows(rows: list[dict[str, Any]]) -> list[GradedSlot]:
-    # TODO(L-26): replace with listening_core.grading.grade_attempt directly once merged.
-    try:
-        module = import_module("listening_core.grading")
-    except ModuleNotFoundError as exc:
-        if exc.name != "listening_core.grading":
-            raise
-        raise UnimplementedRouteError from exc
-    grade_attempt = getattr(module, "grade_attempt", None)
-    if grade_attempt is None:
-        raise UnimplementedRouteError
     groups: dict[UUID, dict[str, Any]] = {}
     answers = {}
     for row in rows:

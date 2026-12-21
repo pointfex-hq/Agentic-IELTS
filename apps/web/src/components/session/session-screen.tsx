@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { AudioPlayer } from "@/components/player";
@@ -9,7 +9,7 @@ import { apiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { Autosave, type SaveStatus } from "@/lib/session/autosave";
 import { saveAnswers, sectionAudio, startSection, submitAttempt, type ErrorCode, type ItemError } from "@/lib/session/session-api";
-import { answersByQuestion, canAnswerSection, canNavigateToSection, formatDuration, hasAnswer, secondsUntil, type Answer, unansweredQuestionIds } from "@/lib/session/session-logic";
+import { answersByQuestion, canAnswerSection, canNavigateToSection, formatDuration, hasAnswer, secondsUntil, timerAnnouncement, type Answer, unansweredQuestionIds } from "@/lib/session/session-logic";
 
 type AttemptState = components["schemas"]["AttemptState"];
 
@@ -64,11 +64,19 @@ export function SessionScreen({ attempt }: { attempt: AttemptState }) {
       else setError(stoppedMessage(code));
     },
   }));
+  const reviewRef = useRef<HTMLDialogElement>(null);
+  const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
   const unanswered = useMemo(() => unansweredQuestionIds(sections, answers), [sections, answers]);
 
   useEffect(() => {
     if (submitted) router.replace(resultPath);
   }, [submitted, resultPath, router]);
+  useEffect(() => {
+    // After a forward navigation Next keeps this page alive but hidden. A modal that is still
+    // open there blocks every click on the next page.
+    const dialog = reviewRef.current;
+    return () => dialog?.close();
+  }, []);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
@@ -100,6 +108,7 @@ export function SessionScreen({ attempt }: { attempt: AttemptState }) {
   const timerText = !exam ? "No time limit"
     : !timed?.deadline_at ? "Starts with the audio"
     : now ? `Section ${timed.section_no}: ${formatDuration(secondsUntil(timed.deadline_at, now))}` : "Calculating…";
+  const milestone = timed?.deadline_at && now ? timerAnnouncement(secondsUntil(timed.deadline_at, now)) : "";
   const flaggedIds = [...flagged];
 
   const setAnswer = (questionId: string, answer: Answer) => {
@@ -123,6 +132,7 @@ export function SessionScreen({ attempt }: { attempt: AttemptState }) {
     setError(undefined);
     const result = await submitAttempt(apiClient, attempt.id, () => autosave.flush());
     if (result.ok) {
+      reviewRef.current?.close();
       router.push(resultPath);
       return;
     }
@@ -130,13 +140,20 @@ export function SessionScreen({ attempt }: { attempt: AttemptState }) {
     setSubmitting(false);
   };
 
+  const openReview = () => {
+    setReviewing(true);
+    reviewRef.current?.showModal();
+    // Not the first button: a second press of Enter would submit the attempt.
+    reviewHeadingRef.current?.focus();
+  };
+  const errorMessage = error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>;
+
   return <section className="space-y-6" aria-labelledby="session-heading">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="text-sm text-muted">{exam ? "Exam mode" : "Practice mode"}</p><h1 id="session-heading" className="text-display text-ink">Section {current.section_no}</h1></div>
-      <p className="rounded-lg bg-brand-soft px-3 py-2 font-semibold tabular-nums">Time: {timerText}</p>
-    </header>
+    <header><p className="text-sm text-muted">{exam ? "Exam mode" : "Practice mode"}</p><h1 id="session-heading" className="text-display text-ink">Section {current.section_no}</h1></header>
+    <p className={"w-fit rounded-lg bg-brand-soft px-3 py-2 font-semibold tabular-nums" + (exam ? " sticky top-2 z-10" : "")}>Time: {timerText}</p>
+    <p aria-live="polite" className="sr-only">{milestone && `Section ${timed?.section_no}: ${milestone}`}</p>
     <p aria-live="polite" className="text-sm text-muted">{saveStatusText[saveStatus]}</p>
-    {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
+    {!reviewing && errorMessage}
     {audioAlreadyPlayed
       ? <p className="rounded-lg border border-line p-3 text-muted">The audio for this section has already played. You can still check your answers.</p>
       : <AudioPlayer key={playerSectionNo} mode={attempt.mode} fetchUrl={fetchAudio} onStarted={() => setAudioPlaying(true)} onEnded={() => setAudioPlaying(false)} onError={setError} />}
@@ -146,7 +163,7 @@ export function SessionScreen({ attempt }: { attempt: AttemptState }) {
       <div className="flex flex-wrap gap-2">{current.groups.flatMap((group) => group.questions).map((question) => {
         const answered = hasAnswer(answers[question.id]);
         const isFlagged = flagged.has(question.id);
-        return <button key={question.id} type="button" aria-pressed={isFlagged} aria-label={`Question ${question.number ?? "?"}, ${answered ? "answered" : "unanswered"}${isFlagged ? ", flagged" : ""}`} onClick={() => toggleFlag(question.id)} className={(answered ? "bg-brand-soft text-brand-strong" : "bg-slate-100 text-muted") + (isFlagged ? " ring-2 ring-amber-500" : "") + " rounded px-2 py-1 text-sm"}>{question.number ?? "?"}{isFlagged ? " ⚑" : ""}</button>;
+        return <button key={question.id} type="button" aria-pressed={isFlagged} aria-label={`Question ${question.number ?? "?"}, ${answered ? "answered" : "unanswered"}${isFlagged ? ", flagged" : ""}`} onClick={() => toggleFlag(question.id)} className={(answered ? "bg-brand-soft text-brand-strong" : "bg-slate-100 text-muted") + (isFlagged ? " ring-2 ring-amber-500" : "") + " min-w-11 rounded px-2 py-1 text-sm"}>{question.number ?? "?"}{isFlagged ? " ⚑" : ""}</button>;
       })}</div>
     </section>
     <section className="space-y-5">
@@ -154,11 +171,13 @@ export function SessionScreen({ attempt }: { attempt: AttemptState }) {
       {!editable && <p className="text-sm text-muted">You can answer these questions once this section&apos;s audio starts.</p>}
       {current.groups.map((group) => <div key={group.id} className="rounded-xl border border-line/30 p-4"><QuestionRenderer group={group} answers={answers} onChange={setAnswer} disabled={!editable} /></div>)}
     </section>
-    {!reviewing ? <button type="button" onClick={() => setReviewing(true)} className="rounded bg-brand px-5 py-3 font-semibold text-white">Review and submit</button> : <section role="dialog" aria-modal="true" aria-labelledby="review-heading" className="rounded-xl border border-line bg-surface p-5">
-      <h2 id="review-heading" className="text-lg font-bold">Ready to submit?</h2>
+    <button type="button" onClick={openReview} className="rounded bg-brand px-5 py-3 font-semibold text-white">Review and submit</button>
+    <dialog ref={reviewRef} aria-labelledby="review-heading" onClose={() => setReviewing(false)} className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-line bg-surface p-5 text-ink backdrop:bg-ink/60">
+      <h2 ref={reviewHeadingRef} id="review-heading" tabIndex={-1} className="text-lg font-bold outline-none">Ready to submit?</h2>
       <p className="mt-2 text-muted">{unanswered.length ? `${unanswered.length} question(s) are unanswered: ${questionList(unanswered, numbers)}.` : "All questions have an answer."}</p>
       {flaggedIds.length > 0 && <p className="mt-1 text-muted">Flagged for review: {questionList(flaggedIds, numbers)}.</p>}
-      <div className="mt-4 flex gap-2"><button type="button" onClick={() => void submit()} disabled={submitting} className="rounded bg-brand px-4 py-2 font-semibold text-white disabled:opacity-60">{submitting ? "Submitting…" : "Confirm submit"}</button><button type="button" onClick={() => setReviewing(false)} className="rounded border border-line px-4 py-2">Back to answers</button></div>
-    </section>}
+      {reviewing && errorMessage && <div className="mt-3">{errorMessage}</div>}
+      <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => void submit()} disabled={submitting} className="rounded bg-brand px-4 py-2 font-semibold text-white disabled:opacity-60">{submitting ? "Submitting…" : "Confirm submit"}</button><button type="button" onClick={() => reviewRef.current?.close()} className="rounded border border-line px-4 py-2">Back to answers</button></div>
+    </dialog>
   </section>;
 }

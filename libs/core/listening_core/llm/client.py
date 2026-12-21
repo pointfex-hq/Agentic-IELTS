@@ -9,6 +9,7 @@
   failure the client asks once more with the errors (repair retry), then raises
   ``LLMOutputError``.
 * Transient provider errors (rate limit, 5xx, timeouts) are retried once with backoff.
+  Offline jobs retry more often, but stop when the provider asks for a long wait.
 * Every call records token counts and an estimated cost (prices come from config).
 * Prompts are never logged: they can contain learner free text (§10, §13).
 
@@ -16,6 +17,7 @@ Cache, budget and rate limits are added on top of this in L-33. Tests use ``Fake
 """
 
 import logging
+import re
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -45,6 +47,8 @@ Message = Mapping[str, str]  # {"role": "system" | "user" | "assistant", "conten
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 MAX_RETRY_WAIT_S = 30.0
+_ACCOUNT_ID = re.compile(r"\borg_\w+")
+REASONING_MODEL_PREFIX = "openai/gpt-oss"  # the Groq models that accept reasoning_effort
 TRANSIENT_STATUS = frozenset({429, 500, 502, 503, 504})
 
 
@@ -61,6 +65,23 @@ class TransientProviderError(ProviderError):
     def __init__(self, message: str, retry_after_s: float | None = None) -> None:
         super().__init__(message)
         self.retry_after_s = retry_after_s
+
+
+class ProviderLimitError(TransientProviderError):
+    """The provider asks an offline job to wait too long, as for a used-up daily limit."""
+
+
+@dataclass(frozen=True)
+class RetryPolicy:
+    """How to treat transient provider errors. The default suits a waiting learner."""
+
+    max_retries: int = 1
+    max_wait_s: float = MAX_RETRY_WAIT_S
+    stop_on_longer_wait: bool = False  # True: raise ProviderLimitError instead of waiting less
+
+
+# Nobody waits for an offline job, so it sits out per-minute limits.
+OFFLINE_RETRIES = RetryPolicy(max_retries=6, max_wait_s=70.0, stop_on_longer_wait=True)
 
 
 # --------------------------------------------------------------------------- provider
@@ -101,6 +122,7 @@ class GroqProvider:
         api_key: SecretStr,
         *,
         timeout_s: float = 30.0,
+        reasoning_effort: Mapping[str, str] | None = None,
         base_url: str = GROQ_BASE_URL,
         http_client: httpx.Client | None = None,
     ) -> None:
@@ -110,6 +132,7 @@ class GroqProvider:
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._http = http_client or httpx.Client(timeout=timeout_s)
         self._timeout_s = timeout_s
+        self._reasoning_effort = dict(reasoning_effort or {})
 
     def complete(
         self,
@@ -128,6 +151,8 @@ class GroqProvider:
         }
         if json_mode:
             body["response_format"] = {"type": "json_object"}
+        if model in self._reasoning_effort:
+            body["reasoning_effort"] = self._reasoning_effort[model]
         headers = {"Authorization": f"Bearer {self._api_key.get_secret_value()}"}
         try:
             response = self._http.post(
@@ -139,9 +164,22 @@ class GroqProvider:
             raise TransientProviderError(f"groq connection error: {type(exc).__name__}") from exc
 
         if response.status_code in TRANSIENT_STATUS:
+            # The message says which limit was hit. It also names the account: leave that out.
+            reason = _ACCOUNT_ID.sub("org_…", _error_message(response))
             raise TransientProviderError(
-                f"groq returned HTTP {response.status_code}",
+                f"groq returned HTTP {response.status_code}: {reason}",
                 retry_after_s=_retry_after(response),
+            )
+        rejected = _rejected_json(response)
+        if rejected is not None:
+            # The model wrote broken or cut-off JSON. Hand it back as invalid output, so the
+            # caller's repair retry applies. Groq reports no usage: count the upper bound.
+            return ProviderResponse(
+                text=rejected,
+                input_tokens=sum(len(m["content"]) for m in messages) // 4,
+                output_tokens=max_tokens,
+                request_id=response.headers.get("x-request-id"),
+                model=model,
             )
         if response.status_code >= 400:
             raise ProviderError(
@@ -171,6 +209,19 @@ def _retry_after(response: httpx.Response) -> float | None:
     try:
         return float(response.headers["retry-after"])
     except (KeyError, ValueError):
+        return None
+
+
+def _rejected_json(response: httpx.Response) -> str | None:
+    """The model's output when Groq refused it as invalid JSON, else None."""
+    if response.status_code != 400:
+        return None
+    try:
+        error = response.json()["error"]
+        if error.get("code") != "json_validate_failed":
+            return None
+        return str(error.get("failed_generation") or "")
+    except (ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
@@ -320,8 +371,10 @@ class LLMClient:
         tracer: Tracer | None = None,
         backoff_s: float = 1.0,
         sleep: Callable[[float], None] = time.sleep,
+        retries: RetryPolicy | None = None,
     ) -> None:
         self.provider = provider
+        self.retries = retries or RetryPolicy()
         self.prices = prices
         self.tracer: Tracer = tracer or NoopTracer()
         self.backoff_s = backoff_s
@@ -462,19 +515,25 @@ class LLMClient:
                     logger.warning("LLM usage settlement unavailable; reservation retained")
             return response
 
-        try:
-            return attempt()
-        except TransientProviderError as exc:
-            wait = min(max(self.backoff_s, exc.retry_after_s or 0.0), MAX_RETRY_WAIT_S)
-            logger.warning(
-                "llm transient error, retrying in %.1fs provider=%s model=%s error=%s",
-                wait,
-                self.provider.name,
-                model,
-                exc,
-            )
-            self._sleep(wait)
-            return attempt()
+        for retry in range(self.retries.max_retries):
+            try:
+                return attempt()
+            except TransientProviderError as exc:
+                asked = exc.retry_after_s or 0.0
+                if self.retries.stop_on_longer_wait and asked > self.retries.max_wait_s:
+                    raise ProviderLimitError(
+                        f"{exc}; the provider asks to wait {asked:.0f} s", asked
+                    ) from exc
+                wait = min(max(self.backoff_s * 2**retry, asked), self.retries.max_wait_s)
+                logger.warning(
+                    "llm transient error, retrying in %.1fs provider=%s model=%s error=%s",
+                    wait,
+                    self.provider.name,
+                    model,
+                    exc,
+                )
+                self._sleep(wait)
+        return attempt()
 
     def _record(
         self, schema_name: str, model: str, responses: Sequence[ProviderResponse]
@@ -538,22 +597,39 @@ class LLMClient:
 # --------------------------------------------------------------------------- factory
 
 PROVIDERS: Mapping[str, Callable[[LLMSettings], Provider]] = {
-    "groq": lambda s: GroqProvider(s.api_key, timeout_s=s.timeout_s),
+    "groq": lambda s: GroqProvider(
+        s.api_key, timeout_s=s.timeout_s, reasoning_effort=s.reasoning_effort
+    ),
 }
 
 
-def create_llm_client(settings: LLMSettings | None = None) -> LLMClient:
-    """Build the client for ``LLM_PROVIDER`` (default: read settings from env)."""
+def create_llm_client(settings: LLMSettings | None = None, *, offline: bool = False) -> LLMClient:
+    """Build the client for ``LLM_PROVIDER`` (default: read settings from env).
+
+    An ``offline`` job has no learner waiting, so it sits out a per-minute rate limit. Its
+    generator writes long outputs, so hidden reasoning, which shares their token limit, is
+    kept low. The validator keeps its default, which is what the validator eval measured.
+    """
     settings = settings or load_llm_settings()
+    writer = settings.model_generator
+    if offline and writer.startswith(REASONING_MODEL_PREFIX) and writer != settings.model_validator:
+        effort = {writer: "low", **settings.reasoning_effort}
+        settings = settings.model_copy(update={"reasoning_effort": effort})
     factory = PROVIDERS.get(settings.provider)
     if factory is None:
         supported = ", ".join(sorted(PROVIDERS))
         raise ValueError(f"unsupported LLM_PROVIDER {settings.provider!r}; supported: {supported}")
     tracer: Tracer = LangfuseTracer(settings.langfuse) if settings.langfuse else NoopTracer()
-    return LLMClient(factory(settings), prices=settings.prices, tracer=tracer)
+    return LLMClient(
+        factory(settings),
+        prices=settings.prices,
+        tracer=tracer,
+        retries=OFFLINE_RETRIES if offline else None,
+    )
 
 
 __all__ = [
+    "OFFLINE_RETRIES",
     "GroqProvider",
     "LLMClient",
     "LLMOutputError",
@@ -562,7 +638,9 @@ __all__ = [
     "NoopTracer",
     "Provider",
     "ProviderError",
+    "ProviderLimitError",
     "ProviderResponse",
+    "RetryPolicy",
     "StructuredLLM",
     "StructuredResult",
     "TransientProviderError",

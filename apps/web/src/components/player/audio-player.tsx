@@ -40,7 +40,8 @@ export function seekBy(audio: Pick<AudioLike, "currentTime" | "duration">, secon
 export function isInteractiveTarget(target: EventTarget | null) {
   const element = target as HTMLElement | null;
   if (!element) return false;
-  return element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(element.tagName) || Boolean(element.closest?.("[contenteditable=true], input, textarea, select, button"));
+  // Arrow keys scroll a focused table, and the submit dialog covers the player.
+  return element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(element.tagName) || Boolean(element.closest?.("[contenteditable=true], input, textarea, select, button, summary, dialog, [tabindex='0']"));
 }
 
 export function shouldRefetchAfterMediaError(mode: AudioMode, alreadyRetried: boolean) {
@@ -95,7 +96,7 @@ export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, start
 
   const playSignedAudio = async (audio: HTMLAudioElement, resumeAt: number) => {
     try {
-      audio.currentTime = resumeAt;
+      audio.currentTime = mode === "practice" && audio.ended ? startAt : resumeAt;
       audio.playbackRate = speed;
       await audio.play();
       retriedRef.current = false;
@@ -157,7 +158,8 @@ export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, start
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (mode !== "practice") return;
+      // Alt + arrow is the browser's back and forward.
+      if (mode !== "practice" || event.altKey || event.ctrlKey || event.metaKey) return;
       const audio = audioRef.current;
       if (!audio) return;
       const action = handlePracticeShortcut(event.key, event.target, audio);
@@ -222,11 +224,11 @@ export function AudioPlayer({ fetchUrl, mode, onStarted, onEnded, onError, start
     {canResume && <button type="button" className="rounded border border-line px-3 py-2" onClick={() => { const audio = audioRef.current; if (audio) void playSignedAudio(audio, audio.currentTime); }}>Resume audio</button>}
     {mode === "exam" ? <>
       {!started && <button type="button" disabled={loading} className="rounded bg-brand px-4 py-3 font-semibold text-surface disabled:opacity-60" onClick={() => void startPlayback(startAt)}>Start section</button>}
-      {started && <div className="space-y-1" aria-label="Exam audio progress"><progress className="w-full" value={position} max={duration || 1} /><p>{Math.floor(position)} seconds elapsed</p></div>}
+      {started && <div className="space-y-1"><progress aria-label="Exam audio progress" className="w-full" value={position} max={duration || 1} /><p>{Math.floor(position)} seconds elapsed</p></div>}
     </> : <div className="space-y-3">
-      <div className="flex flex-wrap gap-2"><button type="button" disabled={loading} aria-label={playing ? "Pause audio" : "Play audio"} className="rounded bg-brand px-4 py-3 font-semibold text-surface disabled:opacity-60" onClick={() => { const audio = audioRef.current; if (!audio) return; if (playing) audio.pause(); else if (audio.src) void playSignedAudio(audio, audio.currentTime); else void startPlayback(startAt); }}>{playing ? "Pause" : "Play"}</button><button type="button" aria-label="Back 10 seconds" className="rounded border border-line px-3 py-2" onClick={() => { if (audioRef.current) seekBy(audioRef.current, -10); }}>−10s</button><button type="button" aria-label="Forward 10 seconds" className="rounded border border-line px-3 py-2" onClick={() => { if (audioRef.current) seekBy(audioRef.current, 10); }}>+10s</button></div>
-      <label className="block">Seek <input aria-label="Seek audio" className="w-full" type="range" min="0" max={duration || 0} value={position} onChange={(event) => { const next = Number(event.target.value); setPosition(next); if (audioRef.current) audioRef.current.currentTime = next; }} /></label>
-      <label>Speed <select aria-label="Playback speed" value={speed} onChange={(event) => { const next = Number(event.target.value); setSpeed(next); if (audioRef.current) audioRef.current.playbackRate = next; }}><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option></select></label>
+      <div className="flex flex-wrap gap-2"><button type="button" disabled={loading} aria-label={playing ? "Pause audio" : "Play audio"} className="rounded bg-brand px-4 py-3 font-semibold text-surface disabled:opacity-60" onClick={() => { const audio = audioRef.current; if (!audio) return; if (playing) audio.pause(); else if (audio.src) void playSignedAudio(audio, audio.currentTime); else void startPlayback(startAt); }}>{playing ? "Pause" : "Play"}</button><button type="button" className="rounded border border-line px-3 py-2" onClick={() => { if (audioRef.current) seekBy(audioRef.current, -10); }}>−10s<span className="sr-only">, back 10 seconds</span></button><button type="button" className="rounded border border-line px-3 py-2" onClick={() => { if (audioRef.current) seekBy(audioRef.current, 10); }}>+10s<span className="sr-only">, forward 10 seconds</span></button></div>
+      <label className="block">Seek <input aria-label="Seek audio" className="w-full" type="range" min="0" max={duration || 0} value={position} aria-valuetext={`${Math.floor(position)} of ${Math.floor(duration)} seconds`} onChange={(event) => { const next = Number(event.target.value); setPosition(next); if (audioRef.current) audioRef.current.currentTime = next; }} /></label>
+      <label className="inline-flex items-center gap-2">Speed <select aria-label="Playback speed" className="rounded border border-line bg-surface px-2" value={speed} onChange={(event) => { const next = Number(event.target.value); setSpeed(next); if (audioRef.current) audioRef.current.playbackRate = next; }}><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option></select></label>
     </div>}
   </section>;
 }

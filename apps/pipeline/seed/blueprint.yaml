@@ -1,0 +1,36 @@
+{
+  "sections": {
+    "1": {
+      "target_duration_s": 300,
+      "groups": [
+        {"type": "form_completion", "count": 6},
+        {"type": "sentence_completion", "count": 4}
+      ]
+    },
+    "2": {
+      "target_duration_s": 300,
+      "groups": [
+        {"type": "mcq_single", "count": 2},
+        {"type": "mcq_multi", "count": 2},
+        {"type": "matching", "count": 6}
+      ]
+    },
+    "3": {
+      "target_duration_s": 330,
+      "groups": [
+        {"type": "mcq_single", "count": 1},
+        {"type": "mcq_multi", "count": 2},
+        {"type": "matching", "count": 4},
+        {"type": "sentence_completion", "count": 3}
+      ]
+    },
+    "4": {
+      "target_duration_s": 360,
+      "groups": [
+        {"type": "note_completion", "count": 5},
+        {"type": "short_answer", "count": 3},
+        {"type": "flow_chart_completion", "count": 2}
+      ]
+    }
+  }
+}

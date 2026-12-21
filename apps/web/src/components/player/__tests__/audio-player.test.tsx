@@ -16,7 +16,7 @@ describe("AudioPlayer", () => {
     const markup = renderToStaticMarkup(<AudioPlayer {...props} mode="practice" />);
     expect(markup).toContain('aria-label="Play audio"');
     expect(markup).toContain('aria-label="Seek audio"');
-    expect(markup).toContain('aria-label="Back 10 seconds"');
+    expect(markup).toContain("back 10 seconds");
     expect(markup).toContain('aria-label="Playback speed"');
   });
 
@@ -54,6 +54,8 @@ describe("AudioPlayer", () => {
     expect(audio.currentTime).toBe(22);
     expect(handlePracticeShortcut("ArrowLeft", { tagName: "SELECT", isContentEditable: false } as unknown as EventTarget, audio)).toBe("ignored");
     expect(audio.currentTime).toBe(22);
+    const table = { tagName: "DIV", isContentEditable: false, closest: (selector: string) => selector.includes("[tabindex='0']") ? {} : null };
+    expect(handlePracticeShortcut("ArrowRight", table as unknown as EventTarget, audio)).toBe("ignored");
     expect(isInteractiveTarget({ tagName: "BUTTON", isContentEditable: false } as unknown as EventTarget)).toBe(true);
   });
 

@@ -38,7 +38,7 @@ function ZoomableImage({ src, alt, id }: { src: string; alt: string; id: string 
         id={id}
         role="region"
         aria-label="Labelling image"
-        tabIndex={zoomed ? 0 : undefined}
+        tabIndex={0}
         className="max-h-[32rem] overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
         <div className={"relative aspect-[4/3] " + (zoomed ? "w-[200%]" : "w-full")}>

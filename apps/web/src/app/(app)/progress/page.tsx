@@ -1,2 +1,14 @@
-import { PagePlaceholder } from "../placeholder";
-export default function ProgressPage() { return <PagePlaceholder title="Your progress" description="Your Listening practice trends and recommendations will appear here." />; }
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { ProgressDashboard, ProgressLoading } from "@/components/progress/progress-dashboard";
+
+export const metadata: Metadata = { title: "Progress" };
+
+export default function ProgressPage() {
+  return (
+    <Suspense fallback={<ProgressLoading />}>
+      <ProgressDashboard />
+    </Suspense>
+  );
+}

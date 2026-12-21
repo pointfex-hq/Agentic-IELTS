@@ -5,6 +5,7 @@ import Link from "next/link";
 import { redirect, useParams } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { ScrollRegion } from "@/components/scroll-region";
 import type { components } from "@/lib/api/schema";
 
 import { resultQueryOptions } from "./results-query";
@@ -42,8 +43,8 @@ export const questionTypeLabels = {
 
 const percentFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 
-const secondaryLink = "inline-flex items-center justify-center rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-slate-50";
-const primaryLink = "inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-strong";
+const secondaryLink = "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-slate-50";
+const primaryLink = "inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-strong";
 
 export function ResultsLoading() {
   return (
@@ -186,12 +187,7 @@ function Metric({ label, emphasis = false, children }: { label: string; emphasis
 
 function QuestionTable({ questions }: { questions: QuestionResult[] }) {
   return (
-    <div
-      aria-label="Question review table"
-      role="region"
-      tabIndex={0}
-      className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-    >
+    <ScrollRegion label="Question review table" className="rounded-b-2xl">
       <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
         <caption className="sr-only">Answers and grading results by question</caption>
         <thead className="border-y border-line/20 bg-slate-50 text-muted">
@@ -225,6 +221,6 @@ function QuestionTable({ questions }: { questions: QuestionResult[] }) {
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }

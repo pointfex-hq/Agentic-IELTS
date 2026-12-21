@@ -1,0 +1,1419 @@
+[
+  {
+    "id": "EXP-01",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Guest surname"
+    },
+    "learner_answer": "Greenfield",
+    "correct_answer": "Greenwood",
+    "accepted_answers": [
+      "Greenwood"
+    ],
+    "evidence": {
+      "start_s": 22.0,
+      "end_s": 27.0,
+      "quote": "It's Greenwood, G-R-E-E-N-W-O-O-D."
+    },
+    "distractor_note": "Caller first gave old surname Greenfield.",
+    "reason_code": "wrong",
+    "expected_tag": "distractor_trap",
+    "transcript": [
+      {
+        "start_s": 12.0,
+        "end_s": 20.0,
+        "speaker": "Caller",
+        "text": "My old surname was Greenfield before I married."
+      },
+      {
+        "start_s": 22.0,
+        "end_s": 27.0,
+        "speaker": "Caller",
+        "text": "It's Greenwood, G-R-E-E-N-W-O-O-D."
+      }
+    ],
+    "note": "Self-correction distractor on surname.",
+    "fake_explanation": {
+      "why_wrong": "The caller gives an earlier surname first and then corrects herself. The correct answer is \"Greenwood\".",
+      "where_in_audio": "At 00:22, the caller spells out \"It's Greenwood, G-R-E-E-N-W-O-O-D.\"",
+      "tip": "Keep listening past the first name mentioned in case the speaker corrects it.",
+      "error_tag": "distractor_trap"
+    }
+  },
+  {
+    "id": "EXP-02",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Street name"
+    },
+    "learner_answer": "Bramwel",
+    "correct_answer": "Bramwell",
+    "accepted_answers": [
+      "Bramwell"
+    ],
+    "evidence": {
+      "start_s": 15.0,
+      "end_s": 21.0,
+      "quote": "We live on Bramwell Avenue, B-R-A-M-W-E-L-L."
+    },
+    "distractor_note": null,
+    "reason_code": "spelling_near_miss",
+    "expected_tag": "spelling",
+    "transcript": [
+      {
+        "start_s": 15.0,
+        "end_s": 21.0,
+        "speaker": "Caller",
+        "text": "We live on Bramwell Avenue, B-R-A-M-W-E-L-L."
+      }
+    ],
+    "note": "Single-letter omission spelling near miss.",
+    "fake_explanation": {
+      "why_wrong": "The street name is spelled letter by letter, and IELTS needs the exact spelling, with a double \"l\". The correct answer is \"Bramwell\".",
+      "where_in_audio": "At 00:15, the speaker says \"We live on Bramwell Avenue, B-R-A-M-W-E-L-L.\"",
+      "tip": "Write down every letter carefully when a speaker spells a proper noun aloud.",
+      "error_tag": "spelling"
+    }
+  },
+  {
+    "id": "EXP-03",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Items guests must bring"
+    },
+    "learner_answer": "towel",
+    "correct_answer": "towels",
+    "accepted_answers": [
+      "towels"
+    ],
+    "evidence": {
+      "start_s": 14.0,
+      "end_s": 20.0,
+      "quote": "Bed linen is supplied, though guests need to pack towels."
+    },
+    "distractor_note": null,
+    "reason_code": "plural_mismatch",
+    "expected_tag": "plural",
+    "transcript": [
+      {
+        "start_s": 14.0,
+        "end_s": 20.0,
+        "speaker": "Host",
+        "text": "Bed linen is supplied, though guests need to pack towels."
+      }
+    ],
+    "note": "Singular written where plural is required.",
+    "fake_explanation": {
+      "why_wrong": "The speaker uses the plural form, so the singular form scores 0. The correct answer is \"towels\".",
+      "where_in_audio": "At 00:14, the host notes \"Bed linen is supplied, though guests need to pack towels.\"",
+      "tip": "Listen closely for final -s sounds and check whether the sentence requires a plural noun.",
+      "error_tag": "plural"
+    }
+  },
+  {
+    "id": "EXP-04",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Workshop day"
+    },
+    "learner_answer": "every Thursday",
+    "correct_answer": "Thursday",
+    "accepted_answers": [
+      "Thursday"
+    ],
+    "evidence": {
+      "start_s": 12.0,
+      "end_s": 18.0,
+      "quote": "Beginners now meet every Thursday evening from six."
+    },
+    "distractor_note": null,
+    "reason_code": "exceeds_word_limit",
+    "expected_tag": "word_limit",
+    "transcript": [
+      {
+        "start_s": 12.0,
+        "end_s": 18.0,
+        "speaker": "Staff",
+        "text": "Beginners now meet every Thursday evening from six."
+      }
+    ],
+    "note": "Two words written under ONE WORD ONLY limit.",
+    "fake_explanation": {
+      "why_wrong": "The instructions allow ONE WORD ONLY, and an extra word breaks that limit, so the answer scores 0. The correct answer is \"Thursday\".",
+      "where_in_audio": "At 00:12, the staff member says beginners meet on \"Thursday evening from six\".",
+      "tip": "Always count your words against the bold word limit before moving to the next question.",
+      "error_tag": "word_limit"
+    }
+  },
+  {
+    "id": "EXP-05",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD AND/OR A NUMBER for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": true
+    },
+    "options": null,
+    "prompt": {
+      "label": "Monthly fee (pounds)"
+    },
+    "learner_answer": "15",
+    "correct_answer": "50",
+    "accepted_answers": [
+      "50",
+      "fifty"
+    ],
+    "evidence": {
+      "start_s": 18.0,
+      "end_s": 24.0,
+      "quote": "Standard membership costs 50 pounds per month."
+    },
+    "distractor_note": "Teen/ty acoustic confusion between 15 and 50.",
+    "reason_code": "wrong",
+    "expected_tag": "number_confusion",
+    "transcript": [
+      {
+        "start_s": 18.0,
+        "end_s": 24.0,
+        "speaker": "Clerk",
+        "text": "Standard membership costs 50 pounds per month."
+      }
+    ],
+    "note": "Classic 15 vs 50 teen/ty number confusion.",
+    "fake_explanation": {
+      "why_wrong": "The number ends in -ty, not -teen, which is a common sound confusion. The correct answer is \"50\".",
+      "where_in_audio": "At 00:18, the clerk states \"Standard membership costs 50 pounds per month.\"",
+      "tip": "Focus on word stress: in fifty the stress falls on the first syllable.",
+      "error_tag": "number_confusion"
+    }
+  },
+  {
+    "id": "EXP-06",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Dietary preference"
+    },
+    "learner_answer": "",
+    "correct_answer": "vegan",
+    "accepted_answers": [
+      "vegan"
+    ],
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 17.0,
+      "quote": "I avoid all dairy and eggs too, so put me down as vegan."
+    },
+    "distractor_note": null,
+    "reason_code": "blank",
+    "expected_tag": "blank",
+    "transcript": [
+      {
+        "start_s": 11.0,
+        "end_s": 17.0,
+        "speaker": "Caller",
+        "text": "I avoid all dairy and eggs too, so put me down as vegan."
+      }
+    ],
+    "note": "Blank answer on Section 1 form.",
+    "fake_explanation": {
+      "why_wrong": "You left this question blank, which always scores 0. The correct answer is \"vegan\".",
+      "where_in_audio": "At 00:11, the caller says \"I avoid all dairy and eggs too, so put me down as vegan.\"",
+      "tip": "Never leave a blank box — there is no penalty for guessing in IELTS Listening.",
+      "error_tag": "blank"
+    }
+  },
+  {
+    "id": "EXP-07",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "Coastal storms damaged the tracks"
+      },
+      {
+        "key": "B",
+        "text": "Operating costs grew too high"
+      },
+      {
+        "key": "C",
+        "text": "Passenger numbers dropped"
+      }
+    ],
+    "prompt": {
+      "stem": "Why did the harbour tram close in 1974?"
+    },
+    "learner_answer": "C",
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Passengers stayed loyal, yet upkeep expenses outpaced ticket income."
+    },
+    "distractor_note": "Passengers stayed loyal rules out C; upkeep expenses paraphrases B.",
+    "reason_code": "wrong",
+    "expected_tag": "paraphrase_miss",
+    "transcript": [
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Guide",
+        "text": "Passengers stayed loyal, yet upkeep expenses outpaced ticket income."
+      }
+    ],
+    "note": "Paraphrase of operating costs in Section 2 MCQ.",
+    "fake_explanation": {
+      "why_wrong": "Riders remained loyal, while \"upkeep expenses\" paraphrases operating costs. The correct answer is B.",
+      "where_in_audio": "At 00:10, the guide explains \"Passengers stayed loyal, yet upkeep expenses outpaced ticket income.\"",
+      "tip": "Listen for synonyms of option keywords rather than expecting identical wording.",
+      "error_tag": "paraphrase_miss"
+    }
+  },
+  {
+    "id": "EXP-08",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "Book online beforehand"
+      },
+      {
+        "key": "B",
+        "text": "Arrive thirty minutes early"
+      },
+      {
+        "key": "C",
+        "text": "Pay a locker deposit"
+      }
+    ],
+    "prompt": {
+      "stem": "What must visitors do to join the glasshouse tour?"
+    },
+    "learner_answer": "D",
+    "correct_answer": "A",
+    "accepted_answers": [],
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 16.0,
+      "quote": "Space is tight, so book your entry slot on our website beforehand."
+    },
+    "distractor_note": null,
+    "reason_code": "invalid_option",
+    "expected_tag": "other",
+    "transcript": [
+      {
+        "start_s": 8.0,
+        "end_s": 16.0,
+        "speaker": "Host",
+        "text": "Space is tight, so book your entry slot on our website beforehand."
+      }
+    ],
+    "note": "Invalid option letter D chosen on an A-C question.",
+    "fake_explanation": {
+      "why_wrong": "Only a letter from the list of options can score. The correct answer is A.",
+      "where_in_audio": "At 00:08, the host says \"Space is tight, so book your entry slot on our website beforehand.\"",
+      "tip": "Check the available option letters before you write a letter.",
+      "error_tag": "other"
+    }
+  },
+  {
+    "id": "EXP-09",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "note_completion",
+    "instructions": "Write NO MORE THAN TWO WORDS for each answer.",
+    "word_limit": {
+      "max_words": 2,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Bike pickup location"
+    },
+    "learner_answer": "ticket kiosk",
+    "correct_answer": "west gate",
+    "accepted_answers": [
+      "west gate"
+    ],
+    "evidence": {
+      "start_s": 14.0,
+      "end_s": 21.0,
+      "quote": "Pick them up from the shed beside the west gate instead."
+    },
+    "distractor_note": "Kiosk was the old location; 'instead' signposts the new one.",
+    "reason_code": "wrong",
+    "expected_tag": "missed_signpost",
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Agent",
+        "text": "We used to keep the bicycles near the ticket kiosk."
+      },
+      {
+        "start_s": 14.0,
+        "end_s": 21.0,
+        "speaker": "Agent",
+        "text": "Pick them up from the shed beside the west gate instead."
+      }
+    ],
+    "note": "Missed signpost 'instead' reversing earlier location.",
+    "fake_explanation": {
+      "why_wrong": "The first pick-up point was the old arrangement, and the signpost \"instead\" introduces the updated spot. The correct answer is \"west gate\".",
+      "where_in_audio": "At 00:14, the agent says \"Pick them up from the shed beside the west gate instead.\"",
+      "tip": "Watch for contrast signposts like instead, however, and actually that cancel an earlier detail.",
+      "error_tag": "missed_signpost"
+    }
+  },
+  {
+    "id": "EXP-10",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "matching",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "Closed for roof repairs"
+      },
+      {
+        "key": "B",
+        "text": "Open late in summer"
+      },
+      {
+        "key": "C",
+        "text": "Moved to the east meadow"
+      }
+    ],
+    "prompt": {
+      "item": "Boathouse cafe"
+    },
+    "learner_answer": "A",
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 16.0,
+      "quote": "The boathouse cafe now stays open until nine on summer nights."
+    },
+    "distractor_note": "Craft barn is closed for roof repairs (A), not the cafe.",
+    "reason_code": "wrong",
+    "expected_tag": "distractor_trap",
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 9.0,
+        "speaker": "Ranger",
+        "text": "Our craft barn is shut while builders replace the roof tiles."
+      },
+      {
+        "start_s": 9.0,
+        "end_s": 16.0,
+        "speaker": "Ranger",
+        "text": "The boathouse cafe now stays open until nine on summer nights."
+      }
+    ],
+    "note": "Matched adjacent facility's status to wrong item.",
+    "fake_explanation": {
+      "why_wrong": "The first description belongs to the craft barn, not the boathouse cafe. The correct answer is B.",
+      "where_in_audio": "At 00:09, the ranger states \"The boathouse cafe now stays open until nine on summer nights.\"",
+      "tip": "Track the exact item name as the speaker moves down a matching list.",
+      "error_tag": "distractor_trap"
+    }
+  },
+  {
+    "id": "EXP-11",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "table_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Saturday film theme"
+    },
+    "learner_answer": "exploration",
+    "correct_answer": "aviation",
+    "accepted_answers": [
+      "aviation"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 17.0,
+      "quote": "Saturday night features three short documentaries on early aviation."
+    },
+    "distractor_note": "Friday's theme is deep-sea exploration.",
+    "reason_code": "wrong",
+    "expected_tag": "distractor_trap",
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Announcer",
+        "text": "Friday's outdoor cinema focuses on deep-sea exploration."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 17.0,
+        "speaker": "Announcer",
+        "text": "Saturday night features three short documentaries on early aviation."
+      }
+    ],
+    "note": "Wrote Friday's theme in Saturday's cell.",
+    "fake_explanation": {
+      "why_wrong": "That theme belongs to Friday, not Saturday. The correct answer is \"aviation\".",
+      "where_in_audio": "At 00:10, the announcer says \"Saturday night features three short documentaries on early aviation.\"",
+      "tip": "Check the row and column headings carefully so you match each fact to the right day.",
+      "error_tag": "distractor_trap"
+    }
+  },
+  {
+    "id": "EXP-12",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "The sample size was too small"
+      },
+      {
+        "key": "B",
+        "text": "The question wording was confusing"
+      },
+      {
+        "key": "C",
+        "text": "The interviews ran too late"
+      }
+    ],
+    "prompt": {
+      "stem": "What flaw do both students agree on?"
+    },
+    "learner_answer": "A",
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "start_s": 14.0,
+      "end_s": 22.0,
+      "quote": "True, half the respondents misread question four because it was phrased badly."
+    },
+    "distractor_note": "Sample size of 40 is explicitly accepted as decent.",
+    "reason_code": "wrong",
+    "expected_tag": "paraphrase_miss",
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 7.0,
+        "speaker": "Maya",
+        "text": "Forty replies is actually decent for a pilot study."
+      },
+      {
+        "start_s": 14.0,
+        "end_s": 22.0,
+        "speaker": "Maya",
+        "text": "True, half the respondents misread question four because it was phrased badly."
+      }
+    ],
+    "note": "Section 3 student agreement paraphrased.",
+    "fake_explanation": {
+      "why_wrong": "Both students felt the sample size was fine and agreed the wording caused confusion. The correct answer is B.",
+      "where_in_audio": "At 00:14, Maya says \"True, half the respondents misread question four because it was phrased badly.\"",
+      "tip": "In Section 3 discussions, wait until both speakers agree before selecting your letter.",
+      "error_tag": "paraphrase_miss"
+    }
+  },
+  {
+    "id": "EXP-13",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "sentence_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Students will measure soil ____ every midday."
+    },
+    "learner_answer": "acidity",
+    "correct_answer": "moisture",
+    "accepted_answers": [
+      "moisture"
+    ],
+    "evidence": {
+      "start_s": 12.0,
+      "end_s": 19.0,
+      "quote": "Let's skip acidity for now and log soil moisture every midday."
+    },
+    "distractor_note": "Acidity is explicitly skipped.",
+    "reason_code": "wrong",
+    "expected_tag": "distractor_trap",
+    "transcript": [
+      {
+        "start_s": 12.0,
+        "end_s": 19.0,
+        "speaker": "Liam",
+        "text": "Let's skip acidity for now and log soil moisture every midday."
+      }
+    ],
+    "note": "Rejected variable written instead of chosen variable.",
+    "fake_explanation": {
+      "why_wrong": "Liam explicitly decides to skip one measurement in favour of another. The correct answer is \"moisture\".",
+      "where_in_audio": "At 00:12, Liam says they will \"log soil moisture every midday.\"",
+      "tip": "Pay attention to negative verbs like skip, drop, or leave out that eliminate a distractor.",
+      "error_tag": "distractor_trap"
+    }
+  },
+  {
+    "id": "EXP-14",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "summary_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Blades are printed from recycled ____."
+    },
+    "learner_answer": "aluminium",
+    "correct_answer": "nylon",
+    "accepted_answers": [
+      "nylon"
+    ],
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 18.0,
+      "quote": "Aluminium bent under load, so we print the blades in recycled nylon."
+    },
+    "distractor_note": "Aluminium failed testing.",
+    "reason_code": "wrong",
+    "expected_tag": "distractor_trap",
+    "transcript": [
+      {
+        "start_s": 11.0,
+        "end_s": 18.0,
+        "speaker": "Student",
+        "text": "Aluminium bent under load, so we print the blades in recycled nylon."
+      }
+    ],
+    "note": "Failed material distractor in Section 3 summary.",
+    "fake_explanation": {
+      "why_wrong": "The first material failed during load testing, so the team switched. The correct answer is \"nylon\".",
+      "where_in_audio": "At 00:11, the student explains \"we print the blades in recycled nylon.\"",
+      "tip": "Listen for cause-and-effect connectors like so or therefore that reveal the final choice.",
+      "error_tag": "distractor_trap"
+    }
+  },
+  {
+    "id": "EXP-15",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Mineral hardening parrotfish teeth"
+    },
+    "learner_answer": "florapatite",
+    "correct_answer": "fluorapatite",
+    "accepted_answers": [
+      "fluorapatite"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Their enamel owes its extreme hardness to woven crystals of fluorapatite."
+    },
+    "distractor_note": null,
+    "reason_code": "spelling_near_miss",
+    "expected_tag": "spelling",
+    "transcript": [
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Lecturer",
+        "text": "Their enamel owes its extreme hardness to woven crystals of fluorapatite."
+      }
+    ],
+    "note": "Section 4 technical term spelling near miss.",
+    "fake_explanation": {
+      "why_wrong": "The word needs the letter \"u\" in the prefix \"fluor-\". The correct answer is \"fluorapatite\".",
+      "where_in_audio": "At 00:10, the lecturer states \"Their enamel owes its extreme hardness to woven crystals of fluorapatite.\"",
+      "tip": "Review common academic prefixes such as fluor-, hydro-, and photo- for Section 4.",
+      "error_tag": "spelling"
+    }
+  },
+  {
+    "id": "EXP-16",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "summary_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Underground channels greatly reduced ____."
+    },
+    "learner_answer": "water evaporation",
+    "correct_answer": "evaporation",
+    "accepted_answers": [
+      "evaporation"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Routing water below the sand cut losses from evaporation dramatically."
+    },
+    "distractor_note": null,
+    "reason_code": "exceeds_word_limit",
+    "expected_tag": "word_limit",
+    "transcript": [
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Lecturer",
+        "text": "Routing water below the sand cut losses from evaporation dramatically."
+      }
+    ],
+    "note": "Extra word added under ONE WORD ONLY instruction.",
+    "fake_explanation": {
+      "why_wrong": "The instructions allow ONE WORD ONLY, and two words break that limit. The correct answer is \"evaporation\".",
+      "where_in_audio": "At 00:10, the lecturer notes \"Routing water below the sand cut losses from evaporation dramatically.\"",
+      "tip": "Write only the single missing head noun when the instructions specify ONE WORD ONLY.",
+      "error_tag": "word_limit"
+    }
+  },
+  {
+    "id": "EXP-17",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "flow_chart_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Stage 2: Rinse kelp to remove ____."
+    },
+    "learner_answer": "water",
+    "correct_answer": "salt",
+    "accepted_answers": [
+      "salt"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 17.0,
+      "quote": "Next, fresh water sprays wash off excess salt before milling begins."
+    },
+    "distractor_note": "Fresh water is the rinsing agent, not what is removed.",
+    "reason_code": "wrong",
+    "expected_tag": "missed_signpost",
+    "transcript": [
+      {
+        "start_s": 10.0,
+        "end_s": 17.0,
+        "speaker": "Lecturer",
+        "text": "Next, fresh water sprays wash off excess salt before milling begins."
+      }
+    ],
+    "note": "Confused rinsing medium with removed substance after 'Next'.",
+    "fake_explanation": {
+      "why_wrong": "The rinsing liquid is what does the washing, while salt is the substance removed. The correct answer is \"salt\".",
+      "where_in_audio": "At 00:10, the lecturer says the sprays \"wash off excess salt before milling begins.\"",
+      "tip": "Follow sequence signposts like Next and pay close attention to which noun is the object of the verb.",
+      "error_tag": "missed_signpost"
+    }
+  },
+  {
+    "id": "EXP-18",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "short_answer",
+    "instructions": "Write NO MORE THAN TWO WORDS for each answer.",
+    "word_limit": {
+      "max_words": 2,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Which insects pollinate the night-blooming cactus?"
+    },
+    "learner_answer": "bees",
+    "correct_answer": "hawk moths",
+    "accepted_answers": [
+      "hawk moths"
+    ],
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 18.0,
+      "quote": "Its pale petals open after sunset to attract hovering hawk moths."
+    },
+    "distractor_note": "Daytime bees rarely visit the cactus.",
+    "reason_code": "wrong",
+    "expected_tag": "distractor_trap",
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 11.0,
+        "speaker": "Lecturer",
+        "text": "Daytime bees rarely visit this desert bloom because it closes at dawn."
+      },
+      {
+        "start_s": 11.0,
+        "end_s": 18.0,
+        "speaker": "Lecturer",
+        "text": "Its pale petals open after sunset to attract hovering hawk moths."
+      }
+    ],
+    "note": "Daytime bees distractor written instead of nocturnal pollinator.",
+    "fake_explanation": {
+      "why_wrong": "The lecturer says daytime insects rarely visit this flower, which opens after sunset. The correct answer is \"hawk moths\".",
+      "where_in_audio": "At 00:11, the lecturer says \"Its pale petals open after sunset to attract hovering hawk moths.\"",
+      "tip": "Notice qualifying adverbs like rarely or seldom that rule out an early noun.",
+      "error_tag": "distractor_trap"
+    }
+  },
+  {
+    "id": "EXP-19",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD AND/OR A NUMBER for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": true
+    },
+    "options": null,
+    "prompt": {
+      "label": "Number of dinner guests"
+    },
+    "learner_answer": "40",
+    "correct_answer": "14",
+    "accepted_answers": [
+      "14",
+      "fourteen"
+    ],
+    "evidence": {
+      "start_s": 14.0,
+      "end_s": 20.0,
+      "quote": "Actually my cousin's family can't travel, so make it 14."
+    },
+    "distractor_note": "40 vs 14 teen/ty confusion.",
+    "reason_code": "wrong",
+    "expected_tag": "number_confusion",
+    "transcript": [
+      {
+        "start_s": 14.0,
+        "end_s": 20.0,
+        "speaker": "Caller",
+        "text": "Actually my cousin's family can't travel, so make it 14."
+      }
+    ],
+    "note": "40 written instead of 14.",
+    "fake_explanation": {
+      "why_wrong": "The number ends in -teen, which is easy to confuse with a -ty number. The correct answer is \"14\".",
+      "where_in_audio": "At 00:14, the caller says \"Actually my cousin's family can't travel, so make it 14.\"",
+      "tip": "Check context clues like group size as well as syllable stress when hearing numbers.",
+      "error_tag": "number_confusion"
+    }
+  },
+  {
+    "id": "EXP-20",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "summary_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Longitude required reliable marine ____."
+    },
+    "learner_answer": "clock",
+    "correct_answer": "clocks",
+    "accepted_answers": [
+      "clocks"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Solving longitude at sea waited until craftsmen built temperature-proof clocks."
+    },
+    "distractor_note": null,
+    "reason_code": "plural_mismatch",
+    "expected_tag": "plural",
+    "transcript": [
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Lecturer",
+        "text": "Solving longitude at sea waited until craftsmen built temperature-proof clocks."
+      }
+    ],
+    "note": "Singular 'clock' written where bare plural 'clocks' is required.",
+    "fake_explanation": {
+      "why_wrong": "Without an article before the gap, the grammar and audio require the plural noun. The correct answer is \"clocks\".",
+      "where_in_audio": "At 00:10, the lecturer explains \"Solving longitude at sea waited until craftsmen built temperature-proof clocks.\"",
+      "tip": "Check if there is a determiner like a or an before the gap to predict singular vs plural.",
+      "error_tag": "plural"
+    }
+  },
+  {
+    "id": "EXP-21",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "Photography is forbidden everywhere"
+      },
+      {
+        "key": "B",
+        "text": "Flash lighting must be turned off"
+      },
+      {
+        "key": "C",
+        "text": "Tripods require a fee"
+      }
+    ],
+    "prompt": {
+      "stem": "What is the camera rule in the textile wing?"
+    },
+    "learner_answer": "A",
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 16.0,
+      "quote": "You are welcome to take photos provided your flash stays disabled."
+    },
+    "distractor_note": "Photos are allowed; only flash is restricted.",
+    "reason_code": "wrong",
+    "expected_tag": "paraphrase_miss",
+    "transcript": [
+      {
+        "start_s": 9.0,
+        "end_s": 16.0,
+        "speaker": "Curator",
+        "text": "You are welcome to take photos provided your flash stays disabled."
+      }
+    ],
+    "note": "Missed 'provided your flash stays disabled' paraphrasing B.",
+    "fake_explanation": {
+      "why_wrong": "Taking photos is allowed as long as the flash stays off. The correct answer is B.",
+      "where_in_audio": "At 00:09, the curator says \"You are welcome to take photos provided your flash stays disabled.\"",
+      "tip": "Listen for conditional words like provided or unless that limit a general statement.",
+      "error_tag": "paraphrase_miss"
+    }
+  },
+  {
+    "id": "EXP-22",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "matching",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "Needs fresher citations"
+      },
+      {
+        "key": "B",
+        "text": "Should be shortened"
+      },
+      {
+        "key": "C",
+        "text": "Requires clearer charts"
+      }
+    ],
+    "prompt": {
+      "item": "Literature review"
+    },
+    "learner_answer": "B",
+    "correct_answer": "A",
+    "accepted_answers": [],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "For the literature review, most of your sources predate 2012, so add recent studies."
+    },
+    "distractor_note": "Methodology should be shortened (B), not literature review.",
+    "reason_code": "wrong",
+    "expected_tag": "missed_signpost",
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Tutor",
+        "text": "Your methodology reads well, though you could trim two paragraphs."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Tutor",
+        "text": "For the literature review, most of your sources predate 2012, so add recent studies."
+      }
+    ],
+    "note": "Missed section transition signpost 'For the literature review'.",
+    "fake_explanation": {
+      "why_wrong": "Shortening was suggested for the methodology; the signpost \"For the literature review\" shifted to updating outdated sources. The correct answer is A.",
+      "where_in_audio": "At 00:10, the tutor says \"For the literature review, most of your sources predate 2012, so add recent studies.\"",
+      "tip": "Listen for topic signposts that announce when the speaker moves to the next item.",
+      "error_tag": "missed_signpost"
+    }
+  },
+  {
+    "id": "EXP-23",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Acoustic panel plant fibre"
+    },
+    "learner_answer": "",
+    "correct_answer": "hemp",
+    "accepted_answers": [
+      "hemp"
+    ],
+    "evidence": {
+      "start_s": 9.0,
+      "end_s": 16.0,
+      "quote": "Acoustic engineers now press stalks of hemp into sound-absorbing tiles."
+    },
+    "distractor_note": null,
+    "reason_code": "blank",
+    "expected_tag": "blank",
+    "transcript": [
+      {
+        "start_s": 9.0,
+        "end_s": 16.0,
+        "speaker": "Lecturer",
+        "text": "Acoustic engineers now press stalks of hemp into sound-absorbing tiles."
+      }
+    ],
+    "note": "Blank answer in Section 4 lecture.",
+    "fake_explanation": {
+      "why_wrong": "You left this gap blank, which receives 0 marks. The correct answer is \"hemp\".",
+      "where_in_audio": "At 00:09, the lecturer says \"Acoustic engineers now press stalks of hemp into sound-absorbing tiles.\"",
+      "tip": "If you miss a word in Section 4, jot down your best phonetic guess during the review window.",
+      "error_tag": "blank"
+    }
+  },
+  {
+    "id": "EXP-24",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "sentence_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Arctic foxes locate snow-covered prey using ____."
+    },
+    "learner_answer": "sight",
+    "correct_answer": "hearing",
+    "accepted_answers": [
+      "hearing"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 17.0,
+      "quote": "Because snow hides movement, the fox pinpoints voles using acute hearing."
+    },
+    "distractor_note": "Visual cues are explicitly scarce.",
+    "reason_code": "wrong",
+    "expected_tag": "distractor_trap",
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 10.0,
+        "speaker": "Lecturer",
+        "text": "Winter hunting on the tundra offers very few visual cues."
+      },
+      {
+        "start_s": 10.0,
+        "end_s": 17.0,
+        "speaker": "Lecturer",
+        "text": "Because snow hides movement, the fox pinpoints voles using acute hearing."
+      }
+    ],
+    "note": "Wrote ruled-out visual sense instead of hearing.",
+    "fake_explanation": {
+      "why_wrong": "The lecturer notes that snow hides movement so visual cues are scarce, making hearing essential. The correct answer is \"hearing\".",
+      "where_in_audio": "At 00:10, the lecturer says \"Because snow hides movement, the fox pinpoints voles using acute hearing.\"",
+      "tip": "Watch for phrases like very few or hides that rule out an obvious expectation.",
+      "error_tag": "distractor_trap"
+    }
+  },
+  {
+    "id": "EXP-25",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "Submit another slide draft"
+      },
+      {
+        "key": "B",
+        "text": "Practise timing with a stopwatch"
+      },
+      {
+        "key": "C",
+        "text": "Invite an external reviewer"
+      }
+    ],
+    "prompt": {
+      "stem": "What does the tutor recommend before the viva?"
+    },
+    "learner_answer": "A",
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "start_s": 12.0,
+      "end_s": 19.0,
+      "quote": "Your slides are ready; focus on pacing your talk against a timer."
+    },
+    "distractor_note": "Student asked about slides, tutor redirected to pacing.",
+    "reason_code": "wrong",
+    "expected_tag": "paraphrase_miss",
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 12.0,
+        "speaker": "Student",
+        "text": "Should we email you another draft of our presentation tonight?"
+      },
+      {
+        "start_s": 12.0,
+        "end_s": 19.0,
+        "speaker": "Tutor",
+        "text": "Your slides are ready; focus on pacing your talk against a timer."
+      }
+    ],
+    "note": "Paraphrase of stopwatch as timer.",
+    "fake_explanation": {
+      "why_wrong": "The tutor says the slides are already finished and advises practising pacing against a timer. The correct answer is B.",
+      "where_in_audio": "At 00:12, the tutor replies \"Your slides are ready; focus on pacing your talk against a timer.\"",
+      "tip": "Connect everyday synonyms like timer and stopwatch when matching spoken advice to options.",
+      "error_tag": "paraphrase_miss"
+    }
+  },
+  {
+    "id": "EXP-26",
+    "synthetic": true,
+    "lang": "en",
+    "question_type": "short_answer",
+    "instructions": "Write NO MORE THAN TWO WORDS for each answer.",
+    "word_limit": {
+      "max_words": 2,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Where does the lantern parade start?"
+    },
+    "learner_answer": "the pier",
+    "correct_answer": "clock tower",
+    "accepted_answers": [
+      "clock tower"
+    ],
+    "evidence": {
+      "start_s": 8.0,
+      "end_s": 15.0,
+      "quote": "Gather beneath the clock tower at dusk before the march begins."
+    },
+    "distractor_note": "Pier is where fireworks end the festival.",
+    "reason_code": "wrong",
+    "expected_tag": "distractor_trap",
+    "transcript": [
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "speaker": "Organiser",
+        "text": "Our winter festival ends with fireworks down by the pier."
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 15.0,
+        "speaker": "Organiser",
+        "text": "Gather beneath the clock tower at dusk before the march begins."
+      }
+    ],
+    "note": "Confused festival ending spot (pier) with parade starting point.",
+    "fake_explanation": {
+      "why_wrong": "One place is where the festival ends, whereas the parade begins at the clock tower. The correct answer is \"clock tower\".",
+      "where_in_audio": "At 00:08, the organiser instructs \"Gather beneath the clock tower at dusk before the march begins.\"",
+      "tip": "Underline action verbs like start or end in the question so you do not swap locations.",
+      "error_tag": "distractor_trap"
+    }
+  },
+  {
+    "id": "EXP-27",
+    "synthetic": true,
+    "lang": "bn",
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Street name for delivery"
+    },
+    "learner_answer": "Alber",
+    "correct_answer": "Alder",
+    "accepted_answers": [
+      "Alder"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 16.0,
+      "quote": "That's 19 Alder Lane, A-L-D-E-R."
+    },
+    "distractor_note": null,
+    "reason_code": "spelling_near_miss",
+    "expected_tag": "spelling",
+    "transcript": [
+      {
+        "start_s": 10.0,
+        "end_s": 16.0,
+        "speaker": "Customer",
+        "text": "That's 19 Alder Lane, A-L-D-E-R."
+      }
+    ],
+    "note": "Bangla explanation for spelling near miss.",
+    "fake_explanation": {
+      "why_wrong": "বক্তা নামটি অক্ষর ধরে বানান করেন, তাই একটি অক্ষর ভুল হলেও নম্বর পাওয়া যায় না। The correct answer is \"Alder\".",
+      "where_in_audio": "00:10 সময়ে বক্তা স্পষ্টভাবে বানান করেন: \"That's 19 Alder Lane, A-L-D-E-R.\"",
+      "tip": "বক্তা যখন নাম বানান করেন, তখন প্রতিটি অক্ষর মন দিয়ে মিলিয়ে লিখুন।",
+      "error_tag": "spelling"
+    }
+  },
+  {
+    "id": "EXP-28",
+    "synthetic": true,
+    "lang": "bn",
+    "question_type": "form_completion",
+    "instructions": "Write ONE WORD AND/OR A NUMBER for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": true
+    },
+    "options": null,
+    "prompt": {
+      "label": "Number of tickets"
+    },
+    "learner_answer": "13",
+    "correct_answer": "30",
+    "accepted_answers": [
+      "30",
+      "thirty"
+    ],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 16.0,
+      "quote": "We reserved 30 seats for the school choir."
+    },
+    "distractor_note": "13 vs 30 confusion.",
+    "reason_code": "wrong",
+    "expected_tag": "number_confusion",
+    "transcript": [
+      {
+        "start_s": 10.0,
+        "end_s": 16.0,
+        "speaker": "Clerk",
+        "text": "We reserved 30 seats for the school choir."
+      }
+    ],
+    "note": "Bangla explanation for 13/30 number confusion.",
+    "fake_explanation": {
+      "why_wrong": "এখানে -teen আর -ty সংখ্যার উচ্চারণ নিয়ে বিভ্রান্তি হয়েছে। The correct answer is \"30\".",
+      "where_in_audio": "00:10 সময়ে ক্লার্ক বলেন: \"We reserved 30 seats for the school choir.\"",
+      "tip": "-ty দিয়ে শেষ হওয়া সংখ্যায় stress প্রথম অংশে পড়ে, তা শোনার অভ্যাস করুন।",
+      "error_tag": "number_confusion"
+    }
+  },
+  {
+    "id": "EXP-29",
+    "synthetic": true,
+    "lang": "bn",
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "Faster reception queues"
+      },
+      {
+        "key": "B",
+        "text": "Access to all six branches"
+      },
+      {
+        "key": "C",
+        "text": "Free bicycle racks"
+      }
+    ],
+    "prompt": {
+      "stem": "Main advantage of digital library cards?"
+    },
+    "learner_answer": "A",
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "start_s": 10.0,
+      "end_s": 18.0,
+      "quote": "Best of all, one pass unlocks borrowing across all six town libraries."
+    },
+    "distractor_note": "Paraphrase of branches as town libraries.",
+    "reason_code": "wrong",
+    "expected_tag": "paraphrase_miss",
+    "transcript": [
+      {
+        "start_s": 10.0,
+        "end_s": 18.0,
+        "speaker": "Librarian",
+        "text": "Best of all, one pass unlocks borrowing across all six town libraries."
+      }
+    ],
+    "note": "Bangla explanation for Section 2 paraphrase miss.",
+    "fake_explanation": {
+      "why_wrong": "এখানে \"six town libraries\" হলো \"six branches\"-এর paraphrase, যা আপনি মিস করেছেন। The correct answer is B.",
+      "where_in_audio": "00:10 সময়ে লাইব্রেরিয়ান বলেন: \"Best of all, one pass unlocks borrowing across all six town libraries.\"",
+      "tip": "প্রশ্নের মূল শব্দের সমার্থক paraphrase শোনার দিকে মনোযোগ দিন।",
+      "error_tag": "paraphrase_miss"
+    }
+  },
+  {
+    "id": "EXP-30",
+    "synthetic": true,
+    "lang": "bn",
+    "question_type": "note_completion",
+    "instructions": "Write ONE WORD ONLY for each answer.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Protective gear lent at the van"
+    },
+    "learner_answer": "boots",
+    "correct_answer": "gloves",
+    "accepted_answers": [
+      "gloves"
+    ],
+    "evidence": {
+      "start_s": 11.0,
+      "end_s": 18.0,
+      "quote": "Wear sturdy boots from home; we hand out heavy gloves at the van."
+    },
+    "distractor_note": "Boots must be brought from home; gloves are lent.",
+    "reason_code": "wrong",
+    "expected_tag": "distractor_trap",
+    "transcript": [
+      {
+        "start_s": 11.0,
+        "end_s": 18.0,
+        "speaker": "Coordinator",
+        "text": "Wear sturdy boots from home; we hand out heavy gloves at the van."
+      }
+    ],
+    "note": "Bangla explanation for distractor trap.",
+    "fake_explanation": {
+      "why_wrong": "একটি জিনিস বাসা থেকে আনতে হবে, আর অন্যটি ভ্যান থেকে দেওয়া হয়; দেওয়া জিনিসটিই উত্তর। The correct answer is \"gloves\".",
+      "where_in_audio": "00:11 সময়ে সমন্বয়ক বলেন: \"we hand out heavy gloves at the van.\"",
+      "tip": "কোন জিনিসটি আনতে হবে আর কোনটি সরবরাহ করা হবে, সেই পার্থক্য মন দিয়ে শুনুন।",
+      "error_tag": "distractor_trap"
+    }
+  }
+]

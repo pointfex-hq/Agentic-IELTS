@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Audio
-         * @description Store an uploaded MP3 and create its ``audios`` row.
+         * @description Store an uploaded MP3 and create its ``audios`` row; return its id and storage key.
          *
          *     The body is raw audio bytes (L-04 contract), so metadata that cannot be derived
          *     from the bytes stays neutral: ``duration_s=0.0``, ``source='tts'``,
@@ -35,15 +35,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Questions */
+        /**
+         * Questions
+         * @description Review queue, optionally filtered by status and test.
+         */
         get: operations["questions_api_v1_admin_questions_get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Update Question */
-        patch: operations["update_question_api_v1_admin_questions_patch"];
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/questions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Question
+         * @description Full private view: key, evidence, validator report, transcript window, audio.
+         */
+        get: operations["question_api_v1_admin_questions__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Question
+         * @description Edit a question and re-validate its group schema.
+         */
+        patch: operations["update_question_api_v1_admin_questions__id__patch"];
         trace?: never;
     };
     "/api/v1/admin/questions/{id}/approve": {
@@ -55,7 +81,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve */
+        /**
+         * Approve
+         * @description Approve after schema, evidence and validator checks (L-18 requirement 2).
+         */
         post: operations["approve_api_v1_admin_questions__id__approve_post"];
         delete?: never;
         options?: never;
@@ -72,8 +101,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Reject with one of the fixed reviewer reasons.
+         */
         post: operations["reject_api_v1_admin_questions__id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tests/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Publish a test when all 40 questions are approved.
+         */
+        post: operations["publish_api_v1_admin_tests__id__publish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -216,6 +268,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attempts/{id}/sections/{n}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transcript */
+        get: operations["transcript_api_v1_attempts__id__sections__n__transcript_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attempts/{id}/submit": {
         parameters: {
             query?: never;
@@ -345,7 +414,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Recommendations */
+        /**
+         * Recommendations
+         * @description Up to 3 practice sets (single sections) the learner has not attempted, for their
+         *     weakest question type, with a short tip. Empty when every published set is attempted.
+         */
         get: operations["recommendations_api_v1_me_recommendations_get"];
         put?: never;
         post?: never;
@@ -427,6 +500,210 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdminAudioUpload
+         * @description The ``audios`` row created by ``POST /admin/audio``, so the caller can link it.
+         * @example {
+         *       "id": "7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7",
+         *       "storage_key": "audio/7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7.mp3"
+         *     }
+         */
+        AdminAudioUpload: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Storage Key */
+            storage_key: string;
+        };
+        /** AdminGroup */
+        AdminGroup: {
+            /** Allow Reuse */
+            allow_reuse: boolean;
+            /** Image Key */
+            image_key: string | null;
+            /** Instructions */
+            instructions: string;
+            /** N Correct */
+            n_correct: number | null;
+            /** Options */
+            options: components["schemas"]["Option"][] | null;
+            /** Template */
+            template: string | null;
+            type: components["schemas"]["QuestionType"];
+            word_limit: components["schemas"]["WordLimit"] | null;
+        };
+        /**
+         * AdminPublication
+         * @example {
+         *       "approved": 40,
+         *       "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+         *       "questions": 40,
+         *       "status": "published"
+         *     }
+         */
+        AdminPublication: {
+            /** Approved */
+            approved: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Questions */
+            questions: number;
+            /** Status */
+            status: string;
+        };
+        /**
+         * AdminQuestionDetail
+         * @description Full private view: everything a reviewer needs to fix and decide a question.
+         */
+        AdminQuestionDetail: {
+            /** Accepted Answers */
+            accepted_answers: string[];
+            /**
+             * Audio Start S
+             * @description Audio position to start playback at (evidence - 3 s).
+             */
+            audio_start_s: number;
+            /**
+             * Audio Url
+             * @description Short-lived signed URL for the section audio.
+             */
+            audio_url?: string | null;
+            /** Correct Answer */
+            correct_answer: string | string[];
+            /** Difficulty */
+            difficulty: number;
+            /** Distractor Note */
+            distractor_note: string | null;
+            evidence: components["schemas"]["Evidence"];
+            group: components["schemas"]["AdminGroup"];
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Prompt */
+            prompt: {
+                [key: string]: unknown;
+            };
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Section No */
+            section_no: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "validated" | "approved" | "rejected";
+            /**
+             * Test Id
+             * Format: uuid
+             */
+            test_id: string;
+            /** Test Status */
+            test_status: string;
+            /** Test Title */
+            test_title: string;
+            /**
+             * Transcript
+             * @description Transcript window around the evidence (±20 s, MASTER_CONTEXT §5).
+             */
+            transcript: components["schemas"]["TranscriptLine"][];
+            type: components["schemas"]["QuestionType"];
+            /**
+             * Validation
+             * @description Validator report from L-16 (``passed``, ``reasons``).
+             */
+            validation?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * AdminQuestionPatch
+         * @description Editable fields of a question. ``options`` edits the shared group.
+         */
+        AdminQuestionPatch: {
+            /** Accepted Answers */
+            accepted_answers?: string[] | null;
+            /** Correct Answer */
+            correct_answer?: string | string[] | null;
+            /** Options */
+            options?: components["schemas"]["Option"][] | null;
+            /** Prompt */
+            prompt?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * AdminQuestionSummary
+         * @description One queue row. Enough to pick a question; the full view is a separate call.
+         * @example {
+         *       "group_id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+         *       "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+         *       "number": 1,
+         *       "prompt": {
+         *         "label": "Surname"
+         *       },
+         *       "section_no": 1,
+         *       "status": "validated",
+         *       "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+         *       "test_title": "Harbour city transport",
+         *       "type": "form_completion"
+         *     }
+         */
+        AdminQuestionSummary: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Prompt */
+            prompt: {
+                [key: string]: unknown;
+            };
+            /** Section No */
+            section_no: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "validated" | "approved" | "rejected";
+            /**
+             * Test Id
+             * Format: uuid
+             */
+            test_id: string;
+            /** Test Title */
+            test_title: string;
+            type: components["schemas"]["QuestionType"];
+        };
+        /**
+         * AdminRejectReason
+         * @enum {string}
+         */
+        AdminRejectReason: "solver_mismatch" | "ambiguous" | "evidence_not_found" | "answer_violates_word_limit" | "copies_transcript" | "duplicate_answer_in_group" | "option_balance";
+        /** AdminRejectRequest */
+        AdminRejectRequest: {
+            reason: components["schemas"]["AdminRejectReason"];
+        };
         /** AnswerItem */
         AnswerItem: {
             /**
@@ -804,42 +1081,6 @@ export interface components {
              */
             weakest_types: components["schemas"]["QuestionType"][];
         };
-        /** Question */
-        Question: {
-            /**
-             * Accepted Answers
-             * @default []
-             */
-            accepted_answers: string[];
-            /** Correct Answer */
-            correct_answer: string | string[];
-            /**
-             * Difficulty
-             * @default 3
-             */
-            difficulty: number;
-            /** Distractor Note */
-            distractor_note?: string | null;
-            evidence: components["schemas"]["Evidence"];
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Number */
-            number: number | null;
-            /** Prompt */
-            prompt: {
-                [key: string]: unknown;
-            };
-            /**
-             * Status
-             * @default draft
-             * @enum {string}
-             */
-            status: "draft" | "validated" | "approved" | "rejected";
-            type: components["schemas"]["QuestionType"];
-        };
         /**
          * QuestionPublic
          * @description Question as served before submit. Never contains answers or evidence (§6, §13).
@@ -888,13 +1129,42 @@ export interface components {
         ReasonCode: "correct" | "blank" | "wrong" | "spelling_near_miss" | "plural_mismatch" | "exceeds_word_limit" | "invalid_option";
         /**
          * Recommendation
+         * @description One practice set (a single section of a published test) the learner has not attempted
+         *     yet, chosen by code (§11). All recommendations of one response share ``question_type``,
+         *     ``reason`` and ``tip``.
          * @example {
          *       "question_type": "mcq_single",
+         *       "question_types": [
+         *         "mcq_single",
+         *         "matching"
+         *       ],
+         *       "reason": "weakest_type",
+         *       "section_no": 3,
+         *       "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
          *       "tip": "Read all options before the audio starts. Listen for the speaker correcting themselves."
          *     }
          */
         Recommendation: {
+            /** @description The type this set is recommended for. */
             question_type: components["schemas"]["QuestionType"];
+            /**
+             * Question Types
+             * @description Every question type in the set, in question order.
+             */
+            question_types: components["schemas"]["QuestionType"][];
+            /**
+             * Reason
+             * @description weakest_type: lowest accuracy among types with at least 10 answers. least_practiced: no type has 10 answers yet, so the type with the fewest.
+             * @enum {string}
+             */
+            reason: "weakest_type" | "least_practiced";
+            /** Section No */
+            section_no: number;
+            /**
+             * Test Id
+             * Format: uuid
+             */
+            test_id: string;
             /** Tip */
             tip: string | null;
         };
@@ -906,11 +1176,6 @@ export interface components {
             email: string;
             /** Password */
             password: string;
-        };
-        /** Reject */
-        Reject: {
-            /** Reject Reason */
-            reject_reason: string;
         };
         /**
          * Result
@@ -1015,6 +1280,27 @@ export interface components {
             raw_score: number;
             /** Section No */
             section_no: number;
+        };
+        /**
+         * SectionTranscript
+         * @description The full transcript of one section of a submitted attempt (§4, §7).
+         * @example {
+         *       "section_no": 1,
+         *       "segments": [
+         *         {
+         *           "end_s": 18.5,
+         *           "speaker": "Receptionist",
+         *           "start_s": 12,
+         *           "text": "The hotel is called the Greenfield, that's G-R-E-E-N-F-I-E-L-D."
+         *         }
+         *       ]
+         *     }
+         */
+        SectionTranscript: {
+            /** Section No */
+            section_no: number;
+            /** Segments */
+            segments: components["schemas"]["TranscriptLine"][];
         };
         /**
          * SignedAudio
@@ -1159,6 +1445,20 @@ export interface components {
             /** Access Token */
             access_token: string;
         };
+        /**
+         * TranscriptLine
+         * @description One transcript turn (§6 ``Segment`` without word timings).
+         */
+        TranscriptLine: {
+            /** End S */
+            end_s: number;
+            /** Speaker */
+            speaker: string;
+            /** Start S */
+            start_s: number;
+            /** Text */
+            text: string;
+        };
         /** TypeAccuracy */
         TypeAccuracy: {
             /** Attempted */
@@ -1232,7 +1532,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AdminAudioUpload"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -1257,8 +1557,13 @@ export interface operations {
     };
     questions_api_v1_admin_questions_get: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                status?: string | null;
+                test_id?: string | null;
+            };
+            header?: {
+                "X-Admin-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1270,7 +1575,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Question"][];
+                    "application/json": components["schemas"]["AdminQuestionSummary"][];
                 };
             };
             /** @description Unprocessable Entity */
@@ -1293,16 +1598,62 @@ export interface operations {
             };
         };
     };
-    update_question_api_v1_admin_questions_patch: {
+    question_api_v1_admin_questions__id__get: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header?: {
+                "X-Admin-Key"?: string | null;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminQuestionDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_question_api_v1_admin_questions__id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Admin-Key"?: string | null;
+            };
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Question"];
+                "application/json": components["schemas"]["AdminQuestionPatch"];
             };
         };
         responses: {
@@ -1312,7 +1663,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Question"];
+                    "application/json": components["schemas"]["AdminQuestionDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -1338,7 +1689,9 @@ export interface operations {
     approve_api_v1_admin_questions__id__approve_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Admin-Key"?: string | null;
+            };
             path: {
                 id: string;
             };
@@ -1352,7 +1705,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Question"];
+                    "application/json": components["schemas"]["AdminQuestionDetail"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -1378,7 +1731,9 @@ export interface operations {
     reject_api_v1_admin_questions__id__reject_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Admin-Key"?: string | null;
+            };
             path: {
                 id: string;
             };
@@ -1386,7 +1741,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Reject"];
+                "application/json": components["schemas"]["AdminRejectRequest"];
             };
         };
         responses: {
@@ -1396,7 +1751,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Question"];
+                    "application/json": components["schemas"]["AdminQuestionDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    publish_api_v1_admin_tests__id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Admin-Key"?: string | null;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPublication"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -1592,7 +1989,10 @@ export interface operations {
     };
     feedback_api_v1_attempts__id__feedback_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Explanation language: en or bn. Defaults to FEEDBACK_DEFAULT_LANG (en). The first request in a language starts its explanations; poll until status is ready. */
+                lang?: ("en" | "bn") | null;
+            };
             header?: never;
             path: {
                 id: string;
@@ -1730,6 +2130,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttemptSection"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    transcript_api_v1_attempts__id__sections__n__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionTranscript"];
                 };
             };
             /** @description Unprocessable Entity */

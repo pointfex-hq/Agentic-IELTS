@@ -1,0 +1,70 @@
+name: Listening E2E
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: listening-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      DATABASE_URL: postgresql://ielts:ielts@localhost:5432/ielts
+      API_BASE_URL: http://127.0.0.1:8000
+      AUDIO_STORE: local
+      LLM_PROVIDER: ""
+      LLM_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Prepare test database
+        run: |
+          docker compose up -d --wait db
+          uv sync --all-packages --locked
+          make db-migrate seed-e2e
+      - name: Start the API
+        run: |
+          mkdir -p var/e2e
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          export AUDIO_URL_SECRET="$(openssl rand -hex 32)"
+          uv run uvicorn app.main:app --app-dir apps/api --no-proxy-headers --no-access-log --host 127.0.0.1 --port 8000 >var/e2e/api.log 2>&1 &
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/ready
+      - name: Install browser and build the web app
+        working-directory: apps/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps --only-shell chromium
+          pnpm build
+      - name: Run browser tests
+        working-directory: apps/web
+        run: pnpm exec playwright test
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: listening-e2e-failure
+          path: |
+            var/playwright/
+            var/e2e/api.log
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose down

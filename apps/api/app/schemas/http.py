@@ -217,6 +217,20 @@ class SignedAudio(BaseModel):
     expires_at: datetime
 
 
+class AdminAudioUpload(BaseModel):
+    """The ``audios`` row created by ``POST /admin/audio``, so the caller can link it."""
+
+    model_config = _example(
+        {
+            "id": "7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7",
+            "storage_key": "audio/7c6b5a49-3827-4615-a4b3-c2d1e0f9a8b7.mp3",
+        }
+    )
+
+    id: UUID
+    storage_key: str
+
+
 class SectionScore(BaseModel):
     section_no: SectionNo
     raw_score: int
@@ -284,6 +298,36 @@ class Feedback(BaseModel):
     items: list[FeedbackItem]
 
 
+class TranscriptLine(BaseModel):
+    """One transcript turn (§6 ``Segment`` without word timings)."""
+
+    start_s: float
+    end_s: float
+    speaker: str
+    text: str
+
+
+class SectionTranscript(BaseModel):
+    """The full transcript of one section of a submitted attempt (§4, §7)."""
+
+    model_config = _example(
+        {
+            "section_no": 1,
+            "segments": [
+                {
+                    "start_s": 12.0,
+                    "end_s": 18.5,
+                    "speaker": "Receptionist",
+                    "text": "The hotel is called the Greenfield, that's G-R-E-E-N-F-I-E-L-D.",
+                }
+            ],
+        }
+    )
+
+    section_no: SectionNo
+    segments: list[TranscriptLine]
+
+
 class AttemptSummary(BaseModel):
     id: UUID
     mode: Mode
@@ -328,21 +372,37 @@ class ProgressSummary(BaseModel):
     )
 
 
+RecommendationReason = Literal["weakest_type", "least_practiced"]
+
+
 class Recommendation(BaseModel):
+    """One practice set (a single section of a published test) the learner has not attempted
+    yet, chosen by code (§11). All recommendations of one response share ``question_type``,
+    ``reason`` and ``tip``."""
+
     model_config = _example(
         {
+            "test_id": _TEST_ID,
+            "section_no": 3,
             "question_type": "mcq_single",
+            "question_types": ["mcq_single", "matching"],
+            "reason": "weakest_type",
             "tip": "Read all options before the audio starts. Listen for the speaker "
             "correcting themselves.",
         }
     )
 
-    question_type: QuestionType
+    test_id: UUID
+    section_no: SectionNo
+    question_type: QuestionType = Field(description="The type this set is recommended for.")
+    question_types: list[QuestionType] = Field(
+        description="Every question type in the set, in question order."
+    )
+    reason: RecommendationReason = Field(
+        description="weakest_type: lowest accuracy among types with at least 10 answers. "
+        "least_practiced: no type has 10 answers yet, so the type with the fewest."
+    )
     tip: str | None
-
-
-class Reject(BaseModel):
-    reject_reason: str
 
 
 class ItemError(BaseModel):

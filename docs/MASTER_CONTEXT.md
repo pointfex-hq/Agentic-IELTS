@@ -139,6 +139,7 @@ Families: *text-answer* = the seven completion/short-answer types; *choice-answe
 **Modes**
 - *Exam*: each section's audio plays once. No pause, seek or replay. Section order is fixed and the learner cannot return to an earlier section's audio. After the last audio ends, a configurable review window (`EXAM_REVIEW_SECONDS`, default 120) allows answer edits. Server enforces all of this (§7, L-23).
 - *Practice*: pause, replay, speed 0.75/1/1.25, single-section attempts allowed, transcript available only after submit.
+- *After submit* (both modes): answers are locked. For review (feedback page) the learner can replay the audio of the attempt's sections without limit (these plays are not counted) and read each section's full transcript.
 
 **Marking**: 1 mark per correct answer. No negative marking. No partial marks. Blank = 0. Spelling must be correct. Word limit exceeded = 0. Details in §8.
 
@@ -163,7 +164,7 @@ All PKs are UUID (`gen_random_uuid()`), all tables have `created_at`, mutable on
 | `attempts` | id, user_id, test_id, mode (`exam`/`practice`), section_nos (int[]; all four for full), status (`in_progress`/`submitted`), started_at, submitted_at, raw_score, band_estimate (numeric nullable), section_scores (JSONB), current_section |
 | `attempt_sections` | attempt_id, section_no, started_at, deadline_at, audio_play_count, last_audio_url_issued_at |
 | `answers` | id, attempt_id, question_id, response (JSONB), saved_at, is_correct, reason_code, error_tags (text[]); unique (attempt_id, question_id) |
-| `feedback` | id, answer_id (unique), explanation (JSONB), lang, model, prompt_version, status (`pending`/`ready`/`failed`) |
+| `feedback` | id, answer_id, explanation (JSONB), lang (`en`/`bn`, the requested language), model, prompt_version, status (`pending`/`ready`/`failed`); unique (answer_id, lang) |
 | `user_type_stats` | user_id, question_type, attempted, correct (unique user+type) |
 | `user_error_stats` | user_id, error_tag, count (unique user+tag) |
 | `progress_processed_attempts` | attempt_id (PK) (makes progress updates idempotent) |
@@ -250,15 +251,16 @@ Errors always use `{"error":{"code":"snake_case_code","message":"human text"}}` 
 | `POST /attempts` `{test_id, mode, section_nos?}` | start, or return the existing in-progress attempt for same user+test+mode |
 | `GET /attempts/{id}` | `AttemptState`: sections, `QuestionPublic` groups, saved answers, deadlines, status |
 | `POST /attempts/{id}/sections/{n}/start` | marks the section started, sets deadline |
-| `GET /attempts/{id}/sections/{n}/audio` | returns `{url, expires_at}` signed URL. Exam: once per section else `403 audio_already_played` |
+| `GET /attempts/{id}/sections/{n}/audio` | returns `{url, expires_at}` signed URL. Exam: once per section else `403 audio_already_played`. After submit (both modes): any section of the attempt, unlimited, for review |
+| `GET /attempts/{id}/sections/{n}/transcript` | `SectionTranscript{section_no, segments:[{start_s,end_s,speaker,text}]}`: the section's full transcript. Owner only, only after submit (`409 attempt_not_submitted`), only the attempt's sections (`409 section_not_started`); `404 not_found` if the section has no readable transcript |
 | `GET /audio/files/{key}?expires&sig` | local-store audio via HMAC-signed URL (no bearer auth; `403` on bad or expired signature; supports `Range`) |
 | `PUT /attempts/{id}/answers/{question_id}` `{response}` | idempotent upsert |
 | `PUT /attempts/{id}/answers` `{answers:[...]}` | batch autosave (max 40) |
 | `POST /attempts/{id}/submit` | lock, grade, score, enqueue feedback |
 | `GET /attempts/{id}/result` | raw, accuracy_percent (0–100), band estimate, section/type scores, per-question graded rows with correct answer + evidence (only after submit) |
-| `GET /attempts/{id}/feedback` | explanations; `status: pending|ready` for polling |
-| `GET /me/progress`, `GET /me/recommendations` | progress + next practice |
-| `GET/PATCH /admin/questions`, `POST /admin/questions/{id}/approve|reject`, `POST /admin/audio` | review tool + uploads |
+| `GET /attempts/{id}/feedback?lang=en|bn` | explanations of wrong and blank answers in `lang` (default `FEEDBACK_DEFAULT_LANG`); `status: pending|ready` for polling. When `ready`, every item has an explanation: the LLM's, or the deterministic fallback text (§11). The first request in a language starts its explanations |
+| `GET /me/progress`, `GET /me/recommendations` | progress + next practice: up to 3 `Recommendation{test_id, section_no, question_type, question_types, reason, tip}`, one practice set (single section) each; `reason` is `weakest_type` or `least_practiced` |
+| `GET /admin/questions?status&test_id`, `GET/PATCH /admin/questions/{id}`, `POST /admin/questions/{id}/approve|reject` `{reason}`, `POST /admin/tests/{id}/publish`, `POST /admin/audio` (raw MP3 body, returns `{id, storage_key}` of the new `audios` row) | review tool + uploads; a test publishes only when all 40 questions are approved |
 | `GET /health`, `GET /ready` | ops |
 
 `docs/api/openapi.json` is generated (`make openapi`) and committed. CI fails if it is stale. The web client is generated from it (`make gen-api`).
@@ -305,14 +307,14 @@ Band is computed only when the attempt includes all 4 sections (40 questions). P
 
 ## §9 Content pipeline (LangGraph, `apps/pipeline`)
 
-State (`GenerationState`, Pydantic): `section_no, topic, accent_profile, blueprint_slice, script, audio_id, transcript, groups, validation, retry_count, status, cost_usd`.
+State (`GenerationState`, Pydantic): `section_no, topic, accent_profile, blueprint_slice, script, audio_id, audio, transcript, needs_transcript_review, groups, validation, retry_count, status, cost_usd`. `audio` is the TTS result without file paths: `duration_s, sample_rate, speakers, turns:[{index, speaker_id, text, start_s, end_s}]`.
 
 Nodes (file in `apps/pipeline/nodes/`, owner in brackets):
 1. `plan_section` [C]: choose topic, speakers, question types from blueprint + Rule Book.
 2. `write_script` [C, L-13]: LLM writes the script, plants "answer-bearing facts" with natural distractors.
 3. `check_script` [C]: word count (about 150 words/min x target duration, +-10%), speaker count by section type, no stage directions or markup.
-4. `synthesize_audio` [C, L-08]: TTS, one voice per speaker.
-5. `transcribe_align` [C, L-08/L-11; word level = stretch L-09]: MVP builds a `script_aligned` transcript from the per-turn timings returned by TTS (turn-level timestamps, `words` empty). Word-level timestamps via ASR (L-09) are a later improvement.
+4. `synthesize_audio` [C, L-08]: TTS, one voice per speaker. Stores the MP3 through the AudioStore, creates its `audios` row (`source` `tts`, `qa_status` `pending`) and sets `audio_id` and `audio`.
+5. `transcribe_align` [C, L-08/L-11; word level = stretch L-09]: builds a `script_aligned` transcript from the per-turn timings returned by TTS (turn-level timestamps, `words` empty). With `ASR_PROVIDER` set, the audio is also transcribed and every script word gets its ASR time (L-09); coverage below 95% is a warning. Audio without a script (a real recording) is only transcribed (`asr`) and sets `needs_transcript_review`.
 6. `store_transcript` [C, L-11]: persist transcript.
 7. `generate_questions` [B, L-14]: structured output `QuestionGroup`s from the **full section transcript** and Rule Book generation rules.
 8. `extract_keys_evidence` [B, L-15]: for each question: `correct_answer`, `accepted_answers`, exact `quote`, timestamps (via `find_quote`), `distractor_note`, `difficulty`.
@@ -323,7 +325,7 @@ Nodes (file in `apps/pipeline/nodes/`, owner in brackets):
 Edges: `validate_solver` fail and `retry_count < 2` -> back to `generate_questions` with the validator's feedback in the prompt. Fail after retries -> `needs_human`. Checkpointer: PostgreSQL (`langgraph-checkpoint-postgres`) so a run can resume.
 Assembly: `listening-gen assemble` combines four validated sections into one `tests` row, numbers questions 1..40, status `draft`. A test becomes `published` only when all 40 questions are `approved`.
 
-Audio source rule: default is TTS (script is known, transcript is exact). Real recordings (later) go through ASR (stretch task L-09) and need human transcript review. In the MVP, evidence timestamps are turn-level (start/end of the turn that contains the quote).
+Audio source rule: default is TTS (script is known, transcript is exact). Real recordings (later) go through ASR (stretch task L-09) and need human transcript review. Without word timings, evidence timestamps are turn-level (start/end of the turn that contains the quote).
 
 ---
 
@@ -348,10 +350,11 @@ With LLM_DAILY_BUDGET_USD configured, API and offline workers reserve estimated 
 Flow after `POST /submit`: grade (sync) -> score -> response returns -> background job: (1) tag errors, (2) explain wrong/blank answers, (3) update progress.
 - Error tagging: rule-based first (`spelling_near_miss` -> `spelling`, `plural_mismatch` -> `plural`, `exceeds_word_limit` -> `word_limit`, `blank` -> `blank`, digit pairs like 13/30 or 15/50 -> `number_confusion`). LLM only for the rest, returning one of `distractor_trap`, `paraphrase_miss`, `missed_signpost`, `other`, with a confidence.
 - Explanation input: question, learner answer, correct answer, evidence quote, +-20 s transcript window, relevant Rule Book snippet. Output `Explanation` (§6). Check in code that the explanation does not state a different correct answer. Cache by `(question_id, normalized_response, prompt_version, lang)`.
-- Language: `lang` param, default `en`; `bn` allowed (Bangla text with English technical terms).
-- Fallback if the LLM fails: deterministic template (correct answer + evidence quote + tag).
+- Language: `lang` param, default `en` (`FEEDBACK_DEFAULT_LANG`); `bn` allowed (Bangla text with English technical terms). Submit explains the default language; another language is explained when it is first requested. Each (answer, language) is explained once.
+- Fallback if the LLM fails: deterministic template (correct answer + evidence quote + tag), stored as `ready`. If an answer's stored data cannot be read, a fixed "explanation unavailable" text is stored as `failed`. Both templates are English only for now, also for a `bn` request. Learners always get text.
 - Progress: update `user_type_stats` and `user_error_stats` once per attempt (idempotent via `progress_processed_attempts`).
 - Recommendation: weakest question type by accuracy (min 10 attempted answers, else the least-seen type) plus top error tags, choose an unseen approved practice set. LLM writes only a 2-sentence tip from structured stats.
+  A practice set is one section of a published test that no attempt of the learner includes. The type is chosen among the types of those sets; up to 3 sets of it, newest test first; ties follow the `QuestionType` order. The tip input is the type, the accuracy rounded to 10 % and the type's top error tag; if the LLM fails, a fixed tip per error tag.
 
 ---
 

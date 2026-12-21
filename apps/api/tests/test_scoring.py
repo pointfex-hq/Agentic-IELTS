@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from types import ModuleType
 from typing import Any, cast
 from unittest.mock import Mock
 from uuid import UUID, uuid4
@@ -10,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.deps import Cursor
 from app.routers.results import feedback_queue, grader
-from app.services import scoring
+from app.services.feedback.worker import default_lang
 from app.services.scoring import GradedSlot, ScoredSlot, band_for, summarize
 from listening_core.schemas.question_bank import QuestionType
 
@@ -86,7 +85,7 @@ def test_submit_and_read_stored_result(
     first = client.post(path + "/submit", headers=headers)
     first.raise_for_status()
     assert client.post(path + "/submit", headers=headers).json() == first.json()
-    queue.enqueue.assert_called_once_with(UUID(attempt))
+    queue.enqueue.assert_called_once_with(UUID(attempt), default_lang())
     assert calls == [3]
     result = client.get(path + "/result", headers=headers).json()
     assert result["raw_score"] == sum(q["is_correct"] for q in result["questions"]) == 1
@@ -98,21 +97,50 @@ def test_submit_and_read_stored_result(
     assert client.get(path + "/result", headers=as_user(make_user())).status_code == 403
 
 
-def test_submit_returns_not_implemented_without_grade_attempt(
+def test_submit_grades_with_the_real_grader(
     client: TestClient,
+    db: Cursor,
     make_user: Callable[[], UUID],
     make_test: Callable[..., SeededTest],
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # L-25 provides the grading package while L-26 still owns its grade_attempt export.
-    monkeypatch.setattr(scoring, "import_module", ModuleType)
+    # No grader override: submit runs listening_core.grading.grade_attempt (L-26).
     seeded = make_test(sections=1)
     headers = as_user(make_user())
+    api = cast(FastAPI, client.app)
+    api.dependency_overrides[feedback_queue] = lambda: Mock()
+    first, second, choice = seeded.questions[1]
+    db.execute("SELECT correct_answer FROM questions WHERE id=%s", (first,))
+    row = db.fetchone()
+    assert row is not None
+    key = row["correct_answer"]
+
     attempt = client.post(
         "/api/v1/attempts", headers=headers, json={"test_id": str(seeded.id), "mode": "practice"}
-    )
-    attempt.raise_for_status()
+    ).json()["id"]
+    path = f"/api/v1/attempts/{attempt}"
+    client.post(path + "/sections/1/start", headers=headers).raise_for_status()
+    for question, response in (
+        (first, {"text": f"  {key.upper()} "}),
+        (second, {"text": "Elsewhere"}),
+        (choice, {"choice": "B"}),
+    ):
+        client.put(
+            f"{path}/answers/{question}", headers=headers, json={"response": response}
+        ).raise_for_status()
 
-    response = client.post(f"/api/v1/attempts/{attempt.json()['id']}/submit", headers=headers)
-    assert response.status_code == 501
-    assert response.json()["error"]["code"] == "not_implemented"
+    submitted = client.post(path + "/submit", headers=headers)
+    assert submitted.status_code == 200
+    assert submitted.json()["raw_score"] == 2
+    assert submitted.json()["section_scores"] == [{"section_no": 1, "raw_score": 2}]
+
+    result = client.get(path + "/result", headers=headers)
+    assert result.status_code == 200
+    grades = {
+        q["question_id"]: (q["is_correct"], q["reason_code"]) for q in result.json()["questions"]
+    }
+    assert grades == {
+        str(first): (True, "correct"),
+        str(second): (False, "wrong"),
+        str(choice): (True, "correct"),
+    }
+    assert result.json()["raw_score"] == 2

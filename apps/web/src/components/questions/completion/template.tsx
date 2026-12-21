@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { ScrollRegion } from "@/components/scroll-region";
+
 import { questionRangeLabel, type QuestionRendererProps } from "../types";
 import { GroupInstructions } from "./group-instructions";
 import { CompletionInput } from "./text-input";
@@ -43,22 +45,22 @@ function TemplateBody({ template, props, flowChart }: { template: string; props:
   const isTable = lines.some((line) => line.trim().startsWith("|"));
 
   const renderTextLine = (line: string, index: number) => {
-    if (line.startsWith("## ")) return <h3 key={index} className="text-lg font-bold text-ink">{line.slice(3)}</h3>;
+    if (line.startsWith("## ")) return <h2 key={index} className="text-lg font-bold text-ink">{line.slice(3)}</h2>;
     if (line.startsWith("- ")) return <p key={index} className="pl-4 before:mr-2 before:content-['•']">{inlineContent(line.slice(2), props)}</p>;
     return <p key={index}>{inlineContent(line, props)}</p>;
   };
 
   const renderTable = (tableLines: string[], key: number) => {
     const rows = tableLines.filter((line) => !/^\|?\s*:?-{3,}/.test(line.trim()));
-    return <div key={key} className="overflow-x-auto"><table className="w-full border-collapse text-left"><tbody>{rows.map((row, rowIndex) => {
+    return <ScrollRegion key={key} label={`${questionRangeLabel(props.group)} table`}><table className="w-full border-collapse text-left"><tbody>{rows.map((row, rowIndex) => {
       const cells = row.split("|").slice(1, -1);
       const Cell = rowIndex === 0 ? "th" : "td";
       return <tr key={rowIndex} className="border-b border-line">{cells.map((cell, cellIndex) => <Cell key={cellIndex} className="p-2 align-middle">{inlineContent(cell.trim(), props)}</Cell>)}</tr>;
-    })}</tbody></table></div>;
+    })}</tbody></table></ScrollRegion>;
   };
 
   if (flowChart) {
-    return <div className="space-y-2" aria-label="Flow chart">{lines.filter(Boolean).map((line, index) => line === "↓" ? <div key={`${line}-${index}`} aria-hidden="true" className="text-center text-2xl text-brand">↓</div> : <div key={`${line}-${index}`} className="rounded border border-line bg-surface p-3">{inlineContent(line, props)}</div>)}</div>;
+    return <div role="group" className="space-y-2" aria-label="Flow chart">{lines.filter(Boolean).map((line, index) => line === "↓" ? <div key={`${line}-${index}`} aria-hidden="true" className="text-center text-2xl text-brand">↓</div> : <div key={`${line}-${index}`} className="rounded border border-line bg-surface p-3">{inlineContent(line, props)}</div>)}</div>;
   }
 
   if (isTable) {

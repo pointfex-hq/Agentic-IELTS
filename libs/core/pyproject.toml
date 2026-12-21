@@ -9,6 +9,7 @@ dependencies = [
     "sqlalchemy>=2,<3",
     "psycopg[binary]>=3",
     "boto3>=1.35",
+    "rapidfuzz>=3.9",
 ]
 
 [build-system]

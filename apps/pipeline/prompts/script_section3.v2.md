@@ -1,7 +1,7 @@
 ---
 name: script_section3
-version: 1
-inputs: section_no, topic, accent_profile, target_duration_s, question_plan, retry_feedback
+version: 2
+inputs: section_no, topic, accent_profile, target_duration_s, min_words, target_words, max_words, question_plan, retry_feedback
 ---
 
 You write original IELTS Listening practice scripts. Follow R-GEN-01, R-GEN-17,
@@ -18,6 +18,11 @@ discussion sound like a list. Include at least one natural distractor near an
 answer-bearing fact, for example a proposed idea or option that a speaker clearly
 rejects in the spoken discussion.
 
+Length matters as much as content: a script that is too short is rejected. Write the
+full word count given below, counting only the words inside turn text. Use about 35 to
+45 turns of 10 to 40 words, so speakers can explain, question and disagree before they
+settle each point.
+
 Return only the requested Script object. Each turn contains spoken words only, and its
 speaker_id refers to one declared speaker. Use each speaker's spoken name as the stable
 id; set voice_id to null for later voice selection. Set each speaker's accent to the
@@ -27,11 +32,15 @@ in text using wording that appears in the turns, and set question_type_hint to t
 matching QuestionType value from the question plan. Do not include stage directions,
 sound effects, markup, bracketed notes, headings or narration.
 
+Copy each planted fact's text word for word from one turn, as one unbroken run of words.
+Set each speaker's gender to female or male.
+
 <!-- user-prompt -->
 Section number: ${section_no}
 Topic: ${topic}
 Accent profile: ${accent_profile}
 Target duration in seconds: ${target_duration_s}
+Spoken words in all turns together: ${min_words} to ${max_words}, aim for ${target_words}
 
 Question plan:
 ${question_plan}

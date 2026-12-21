@@ -1,0 +1,65 @@
+# Shared build for the team bug bash (docs/beta/README.md). It runs on top of docker-compose.yml
+# (paths are relative to that file) and serves the tests and audio generated on this computer:
+#   make beta-up       build and start on http://localhost:3000
+#   make beta-share    also open a temporary public HTTPS address
+# Secrets come from .env. Nothing starts while one of them is missing or still "change-me".
+services:
+  migrate:
+    build: &api-build {context: ., dockerfile: apps/api/Dockerfile}
+    image: listening-api:beta
+    depends_on:
+      db: {condition: service_healthy}
+    environment: &api-env
+      # The credentials of the db service in docker-compose.yml.
+      DATABASE_URL: postgresql://ielts:ielts@db:5432/ielts
+      JWT_SECRET: ${JWT_SECRET:?set it in .env (make env-secrets)}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?set it in .env (make env-secrets)}
+      AUDIO_URL_SECRET: ${AUDIO_URL_SECRET:?set it in .env (make env-secrets)}
+      AUDIO_STORE: ${AUDIO_STORE:-local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL_EXPLAINER: ${LLM_MODEL_EXPLAINER:-}
+      LLM_DAILY_BUDGET_USD: ${LLM_DAILY_BUDGET_USD:-}
+      EXAM_REVIEW_SECONDS: ${EXAM_REVIEW_SECONDS:-}
+      FEEDBACK_DEFAULT_LANG: ${FEEDBACK_DEFAULT_LANG:-en}
+    command:
+      - sh
+      - -c
+      - |
+        for name in JWT_SECRET ADMIN_API_KEY AUDIO_URL_SECRET; do
+          if [ "$$(printenv $$name)" = change-me ]; then
+            echo "$$name in .env is still change-me: run make env-secrets" >&2
+            exit 1
+          fi
+        done
+        exec alembic -c apps/api/alembic.ini upgrade head
+  api:
+    build: *api-build
+    image: listening-api:beta
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    environment: *api-env
+    volumes:
+      # LocalAudioStore looks for var/audio next to the installed package (audio_store.py).
+      - ./var/audio:/srv/.venv/lib/var/audio:ro,z
+  web:
+    build: {context: ., dockerfile: apps/web/Dockerfile}
+    image: listening-web:beta
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      API_BASE_URL: http://api:8000
+    # This computer only. Sign-in cookies need HTTPS on any other address: use `tunnel`.
+    ports: ["127.0.0.1:${BETA_PORT:-3000}:3000"]
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.1
+    profiles: [share]
+    depends_on:
+      web: {condition: service_healthy}
+    command: tunnel --no-autoupdate --url http://web:3000

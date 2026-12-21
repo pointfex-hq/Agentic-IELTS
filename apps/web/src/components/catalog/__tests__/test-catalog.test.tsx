@@ -13,7 +13,7 @@ describe("test catalog", () => {
     expect(markup).toContain("4 sections");
     expect(markup).toContain("1 section<");
     expect(markup).toContain("Question types: Multiple choice (single answer), Map labelling");
-    expect(markup).toContain('aria-label="Open Short practice"');
+    expect(markup).toContain('Open test <span class="sr-only">Short practice</span>');
   });
 
   it("says so when nothing is published", () => {

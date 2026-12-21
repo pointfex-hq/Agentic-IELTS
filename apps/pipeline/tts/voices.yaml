@@ -1,0 +1,25 @@
+{
+  "providers": {
+    "google_cloud_text_to_speech": {
+      "voice_families": ["-Chirp3-HD-", "-Neural2-", "-Wavenet-"]
+    }
+  },
+  "accents": {
+    "british": {
+      "language_codes": ["en-GB"],
+      "labels": ["british", "british english", "english (uk)", "uk"]
+    },
+    "australian": {
+      "language_codes": ["en-AU"],
+      "labels": ["australian", "australian english"]
+    },
+    "north_american": {
+      "language_codes": ["en-US", "en-CA"],
+      "labels": ["american", "american english", "north american", "canadian"]
+    },
+    "new_zealand": {
+      "language_codes": ["en-NZ"],
+      "labels": ["new zealand", "new zealand english"]
+    }
+  }
+}

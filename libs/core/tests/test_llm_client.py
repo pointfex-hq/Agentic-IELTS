@@ -11,13 +11,16 @@ from pydantic import BaseModel, SecretStr
 
 from listening_core.config import LLM_PRICES, LangfuseSettings, ModelPrice, load_llm_settings
 from listening_core.llm.client import (
+    OFFLINE_RETRIES,
     GroqProvider,
     LangfuseTracer,
     LLMClient,
     Message,
     NoopTracer,
     ProviderError,
+    ProviderLimitError,
     ProviderResponse,
+    RetryPolicy,
     StructuredLLM,
     TraceRecord,
     TransientProviderError,
@@ -244,6 +247,21 @@ def test_llm_client_transient_error_twice_raises() -> None:
     assert len(sleeps) == 1
 
 
+def test_offline_client_waits_out_rate_limits() -> None:
+    busy = [TransientProviderError("HTTP 429", retry_after_s=wait) for wait in (20.0, 50.0, 0.0)]
+    client, sleeps = make_client(ScriptedProvider(*busy, VALID), retries=OFFLINE_RETRIES)
+    explain(client)
+    assert sleeps == [20.0, 50.0, 4.0]
+
+
+def test_offline_client_stops_when_the_provider_asks_for_a_long_wait() -> None:
+    provider = ScriptedProvider(TransientProviderError("HTTP 429", retry_after_s=522.0), VALID)
+    client, sleeps = make_client(provider, retries=OFFLINE_RETRIES)
+    with pytest.raises(ProviderLimitError, match="asks to wait 522 s"):
+        explain(client)
+    assert sleeps == []
+
+
 def test_llm_client_non_transient_error_not_retried() -> None:
     provider = ScriptedProvider(ProviderError("HTTP 400"), VALID)
     client, sleeps = make_client(provider)
@@ -350,12 +368,47 @@ def test_groq_provider_maps_transient_status(status: int) -> None:
     assert excinfo.value.retry_after_s == 2.0
 
 
+def test_groq_rate_limit_error_names_the_limit_but_not_the_account() -> None:
+    body = {
+        "error": {"message": "Rate limit reached in organization `org_01abc` on tokens per day"}
+    }
+    provider = groq_with(lambda _: httpx.Response(429, json=body))
+    with pytest.raises(TransientProviderError, match="tokens per day") as excinfo:
+        provider.complete([], model=MODEL, temperature=0, max_tokens=1, json_mode=True)
+    assert "org_01abc" not in str(excinfo.value)
+
+
 def test_groq_provider_bad_request_is_not_transient() -> None:
     body = {"error": {"message": "model not found", "type": "invalid_request_error"}}
     provider = groq_with(lambda _: httpx.Response(404, json=body))
     with pytest.raises(ProviderError, match="model not found") as excinfo:
         provider.complete([], model=MODEL, temperature=0, max_tokens=1, json_mode=True)
     assert not isinstance(excinfo.value, TransientProviderError)
+
+
+def test_groq_json_refusal_gets_the_repair_retry() -> None:
+    refused = {"code": "json_validate_failed", "message": "bad", "failed_generation": '{"a": '}
+    responses = iter([httpx.Response(400, json={"error": refused}), groq_ok()])
+    client = LLMClient(groq_with(lambda _: next(responses)), prices=LLM_PRICES)
+    result = client.generate_structured_with_usage(
+        Explanation, "sys", "user", model=MODEL, temperature=0.3, max_tokens=500
+    )
+    assert result.value.error_tag is ErrorTag.SPELLING
+    assert result.usage.output_tokens == 500 + 300  # the refused call counts at its upper bound
+
+
+def test_groq_provider_sends_reasoning_effort_only_for_the_listed_model() -> None:
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return groq_ok()
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    provider = GroqProvider(SecretStr("k"), http_client=http, reasoning_effort={"writer": "low"})
+    for model in ("writer", "solver"):
+        provider.complete([], model=model, temperature=0, max_tokens=1, json_mode=True)
+    assert [body.get("reasoning_effort") for body in bodies] == ["low", None]
 
 
 def test_groq_provider_timeout_is_transient() -> None:
@@ -425,6 +478,22 @@ def test_create_llm_client_builds_groq_client() -> None:
     client = create_llm_client(settings)
     assert isinstance(client.provider, GroqProvider)
     assert isinstance(client.tracer, NoopTracer)
+
+
+def test_create_llm_client_offline_waits_longer_and_limits_only_the_writers_reasoning() -> None:
+    settings = load_llm_settings(
+        {
+            "LLM_PROVIDER": "groq",
+            "LLM_API_KEY": "gsk_x",
+            "LLM_MODEL_GENERATOR": "openai/gpt-oss-120b",
+            "LLM_MODEL_VALIDATOR": "openai/gpt-oss-20b",
+        }
+    )
+    online, offline = create_llm_client(settings), create_llm_client(settings, offline=True)
+    assert isinstance(online.provider, GroqProvider) and isinstance(offline.provider, GroqProvider)
+    assert online.retries == RetryPolicy() and offline.retries == OFFLINE_RETRIES
+    assert online.provider._reasoning_effort == {}
+    assert offline.provider._reasoning_effort == {"openai/gpt-oss-120b": "low"}
 
 
 def test_create_llm_client_with_langfuse_env_uses_langfuse_tracer() -> None:

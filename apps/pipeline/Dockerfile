@@ -1,3 +1,4 @@
+
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS build
 WORKDIR /srv
 COPY pyproject.toml uv.lock ./
@@ -8,6 +9,11 @@ COPY apps/review/pyproject.toml apps/review/
 RUN uv sync --locked --no-dev --no-editable --package listening-pipeline
 
 FROM python:3.12-slim-bookworm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /srv
 COPY --from=build /srv/.venv .venv
 COPY --from=build /srv/apps/pipeline apps/pipeline

@@ -1,0 +1,36 @@
+{
+  "accent_profiles": ["british", "australian", "north_american"],
+  "topics": [
+    {"section": 1, "accent_profile": "british", "topic": "Community centre membership enquiry"},
+    {"section": 1, "accent_profile": "australian", "topic": "Booking a holiday cottage"},
+    {"section": 1, "accent_profile": "north_american", "topic": "Registering for an evening cookery course"},
+    {"section": 1, "accent_profile": "australian", "topic": "Reporting a lost bicycle"},
+    {"section": 1, "accent_profile": "british", "topic": "Hiring a van for a house move"},
+    {"section": 1, "accent_profile": "australian", "topic": "Joining a local running club"},
+    {"section": 1, "accent_profile": "north_american", "topic": "Arranging a home internet installation"},
+
+    {"section": 2, "accent_profile": "australian", "topic": "Coastal wildlife visitor orientation"},
+    {"section": 2, "accent_profile": "british", "topic": "Opening of a new city library"},
+    {"section": 2, "accent_profile": "australian", "topic": "Volunteer briefing for a music festival"},
+    {"section": 2, "accent_profile": "british", "topic": "Guided tour of a restored railway station"},
+    {"section": 2, "accent_profile": "north_american", "topic": "Changes to the town recycling collection"},
+    {"section": 2, "accent_profile": "australian", "topic": "Welcome talk at a summer sports camp"},
+    {"section": 2, "accent_profile": "british", "topic": "Introduction to a weekend farmers market"},
+
+    {"section": 3, "accent_profile": "north_american", "topic": "University research project discussion"},
+    {"section": 3, "accent_profile": "british", "topic": "Planning a group presentation on urban gardens"},
+    {"section": 3, "accent_profile": "australian", "topic": "Tutorial feedback on a work placement report"},
+    {"section": 3, "accent_profile": "north_american", "topic": "Choosing a topic for a marketing case study"},
+    {"section": 3, "accent_profile": "australian", "topic": "Preparing a field trip to a wetland reserve"},
+    {"section": 3, "accent_profile": "british", "topic": "Reviewing a survey on student transport"},
+    {"section": 3, "accent_profile": "australian", "topic": "Designing an experiment on plant growth"},
+
+    {"section": 4, "accent_profile": "australian", "topic": "Urban climate and heat islands"},
+    {"section": 4, "accent_profile": "north_american", "topic": "The history of paper making"},
+    {"section": 4, "accent_profile": "british", "topic": "How honeybees navigate"},
+    {"section": 4, "accent_profile": "australian", "topic": "Water management in ancient cities"},
+    {"section": 4, "accent_profile": "australian", "topic": "The economics of second-hand clothing"},
+    {"section": 4, "accent_profile": "north_american", "topic": "Sleep and memory in young adults"},
+    {"section": 4, "accent_profile": "british", "topic": "The engineering of suspension bridges"}
+  ]
+}

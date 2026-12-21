@@ -92,6 +92,8 @@ def test_elevenlabs_adapter_lists_voices_and_synthesizes() -> None:
     assert requests[0].headers["xi-api-key"] == "secret"
     assert requests[1].url.path == "/v1/text-to-speech/voice-1"
     assert json.loads(requests[1].content)["text"] == "Hello there."
+    # 44.1 kHz WAV is refused below the ElevenLabs Pro plan.
+    assert requests[1].url.params["output_format"] == "wav_24000"
     assert provider.last_rate_limit_headers == {"x-ratelimit-remaining": "9"}
 
 
@@ -128,6 +130,24 @@ def test_google_tts_adapter_uses_documented_json_shapes() -> None:
     assert requests[1].url.path.endswith("/text:synthesize")
     assert requests[1].headers["authorization"] == "Bearer access-token"
     assert json.loads(requests[1].content)["input"] == {"ssml": "<speak>Hello.</speak>"}
+
+
+def test_google_tts_adapter_accepts_an_api_key() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"voices": []})
+
+    http = _client(httpx.MockTransport(handler))
+    assert GoogleCloudTTSProvider(api_key="key-1", http_client=http).list_voices() == []
+    assert requests[0].headers["x-goog-api-key"] == "key-1"
+    assert "authorization" not in requests[0].headers
+    assert "key-1" not in str(requests[0].url)
+    with pytest.raises(ValueError, match="either an access token or an API key"):
+        GoogleCloudTTSProvider()
+    with pytest.raises(ValueError, match="either an access token or an API key"):
+        GoogleCloudTTSProvider("token", api_key="key")
 
 
 def test_openai_whisper_adapter_returns_word_timestamps(tmp_path: Path) -> None:

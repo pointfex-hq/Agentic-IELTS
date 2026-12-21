@@ -182,10 +182,11 @@ class Answer(Record, Updated, Created, Base):
 
 class Feedback(Record, Updated, Created, Base):
     __tablename__ = "feedback"
-    __table_args__ = (CheckConstraint("status IN ('pending','ready','failed')"),)
-    answer_id: Mapped[UUID] = mapped_column(
-        ForeignKey("answers.id", ondelete="CASCADE"), unique=True
+    __table_args__ = (
+        CheckConstraint("status IN ('pending','ready','failed')"),
+        UniqueConstraint("answer_id", "lang"),  # one row per answer and language (§11)
     )
+    answer_id: Mapped[UUID] = mapped_column(ForeignKey("answers.id", ondelete="CASCADE"))
     explanation: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
     lang: Mapped[str] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(Text)

@@ -6,17 +6,23 @@ import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from string import Template
+from typing import TYPE_CHECKING
 
 from models import Script
 
 from listening_core.llm.client import StructuredLLM
 
+if TYPE_CHECKING:
+    from check_script import word_range
+else:
+    from nodes.check_script import word_range
+
 _PROMPT_DIR = Path(__file__).resolve().parents[1] / "prompts"
 _PROMPT_FILES = {
-    1: "script_section1.v1.md",
-    2: "script_section2.v1.md",
-    3: "script_section3.v1.md",
-    4: "script_section4.v1.md",
+    1: "script_section1.v2.md",
+    2: "script_section2.v2.md",
+    3: "script_section3.v2.md",
+    4: "script_section4.v2.md",
 }
 _USER_PROMPT_MARKER = "<!-- user-prompt -->"
 _FRONT_MATTER_PATTERN = re.compile(
@@ -24,7 +30,8 @@ _FRONT_MATTER_PATTERN = re.compile(
     re.DOTALL,
 )
 _VERSION_PATTERN = re.compile(r"(?m)^version:\s*(\d+)\s*$")
-_MAX_TOKENS = 4000
+# About 900 spoken words, the JSON around them, and the model's reasoning.
+_MAX_TOKENS = 6000
 QuestionPlan = Sequence[Mapping[str, object]]
 
 
@@ -68,6 +75,7 @@ def render_script_prompt(
     if not math.isfinite(target_duration_s) or target_duration_s <= 0:
         raise ValueError("target_duration_s must be a finite positive number")
 
+    min_words, target_words, max_words = word_range(target_duration_s)
     content = (_PROMPT_DIR / prompt_file).read_text(encoding="utf-8")
     content, prompt_version = _strip_front_matter(content, prompt_file)
     if content.count(_USER_PROMPT_MARKER) != 1:
@@ -78,6 +86,9 @@ def render_script_prompt(
         topic=topic,
         accent_profile=accent_profile,
         target_duration_s=target_duration_s,
+        min_words=min_words,
+        target_words=target_words,
+        max_words=max_words,
         question_plan=_format_question_plan(question_plan),
         retry_feedback=retry_feedback or "None.",
     )
