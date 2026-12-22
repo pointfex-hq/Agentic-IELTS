@@ -2,6 +2,7 @@ import json
 from collections.abc import Callable
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.deps import Cursor
@@ -309,8 +310,9 @@ def test_reading_test_detail_includes_passage_titles_without_text_or_private_dat
 
 
 def test_reading_exam_attempt_sets_shared_deadline_and_serves_passages(
-    client: TestClient, db: Cursor, make_user: MakeUser
+    client: TestClient, db: Cursor, make_user: MakeUser, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setenv("AUDIO_URL_SECRET", "test-audio-secret")
     reading, titles, _ = _seed_reading_test(db, exam_type="academic", status="published")
     headers = as_user(make_user())
 
