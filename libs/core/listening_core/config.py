@@ -48,6 +48,7 @@ class LLMSettings(BaseModel):
     api_key: SecretStr = SecretStr("")
     model_generator: str = ""
     model_validator: str = ""
+    model_validator_alt: str = ""
     model_explainer: str = ""
     timeout_s: float = Field(default=30.0, gt=0)
     # Model -> effort for models that reason before they answer; others use their default.
@@ -79,8 +80,41 @@ def load_llm_settings(env: Mapping[str, str] | None = None) -> LLMSettings:
         api_key=SecretStr(get("LLM_API_KEY")),
         model_generator=get("LLM_MODEL_GENERATOR"),
         model_validator=get("LLM_MODEL_VALIDATOR"),
+        model_validator_alt=get("LLM_MODEL_VALIDATOR_ALT"),
         model_explainer=get("LLM_MODEL_EXPLAINER"),
         langfuse=langfuse,
+    )
+
+
+DEFAULT_READING_EXAM_SECONDS = 3600
+DEFAULT_READING_GRACE_SECONDS = 10
+
+
+class ReadingSettings(BaseModel):
+    """Reading module timing settings (§R2, §R12). Build with :func:`load_reading_settings`."""
+
+    model_config = ConfigDict(frozen=True)
+
+    exam_seconds: int = Field(default=DEFAULT_READING_EXAM_SECONDS, gt=0)
+    grace_seconds: int = Field(default=DEFAULT_READING_GRACE_SECONDS, ge=0)
+
+
+def _int_env(env: Mapping[str, str], name: str, default: int) -> int:
+    raw = env.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer, got {raw!r}") from exc
+
+
+def load_reading_settings(env: Mapping[str, str] | None = None) -> ReadingSettings:
+    """Read Reading timing settings from ``env`` (defaults to ``os.environ``)."""
+    source = os.environ if env is None else env
+    return ReadingSettings(
+        exam_seconds=_int_env(source, "READING_EXAM_SECONDS", DEFAULT_READING_EXAM_SECONDS),
+        grace_seconds=_int_env(source, "READING_GRACE_SECONDS", DEFAULT_READING_GRACE_SECONDS),
     )
 
 
