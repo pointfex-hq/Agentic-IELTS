@@ -159,7 +159,7 @@
             "type": "array"
           },
           "audio_start_s": {
-            "description": "Audio position to start playback at (evidence - 3 s).",
+            "description": "Audio position to start playback at (evidence - 3 s); 0.0 for Reading.",
             "title": "Audio Start S",
             "type": "number"
           },
@@ -205,7 +205,27 @@
             "title": "Distractor Note"
           },
           "evidence": {
-            "$ref": "#/components/schemas/Evidence"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Evidence"
+              },
+              {
+                "$ref": "#/components/schemas/TextEvidence"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "evidence_paragraph_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Text of the passage paragraph named in Reading text evidence.",
+            "title": "Evidence Paragraph Text"
           },
           "group": {
             "$ref": "#/components/schemas/AdminGroup"
@@ -218,6 +238,15 @@
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "module": {
+            "default": "listening",
+            "enum": [
+              "listening",
+              "reading"
+            ],
+            "title": "Module",
             "type": "string"
           },
           "number": {
@@ -351,6 +380,16 @@
             ],
             "title": "Correct Answer"
           },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminTextEvidencePatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "options": {
             "anyOf": [
               {
@@ -387,6 +426,7 @@
           {
             "group_id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
             "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+            "module": "listening",
             "number": 1,
             "prompt": {
               "label": "Surname"
@@ -407,6 +447,15 @@
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "module": {
+            "default": "listening",
+            "enum": [
+              "listening",
+              "reading"
+            ],
+            "title": "Module",
             "type": "string"
           },
           "number": {
@@ -483,6 +532,60 @@
           "reason"
         ],
         "title": "AdminRejectRequest",
+        "type": "object"
+      },
+      "AdminTextEvidencePatch": {
+        "additionalProperties": false,
+        "description": "Editable Reading text evidence; character offsets are recomputed from the paragraph.",
+        "properties": {
+          "end_char": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Char"
+          },
+          "paragraph": {
+            "minLength": 1,
+            "title": "Paragraph",
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "role": {
+            "default": "supports",
+            "enum": [
+              "supports",
+              "contradicts",
+              "anchor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "start_char": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Char"
+          }
+        },
+        "required": [
+          "paragraph",
+          "quote"
+        ],
+        "title": "AdminTextEvidencePatch",
         "type": "object"
       },
       "AnswerItem": {
@@ -2092,6 +2195,49 @@
         "title": "TextAnswer",
         "type": "object"
       },
+      "TextEvidence": {
+        "additionalProperties": false,
+        "description": "Text evidence for Reading questions (\u00a7R5).\n\nTODO(R-02): import from listening_core.schemas.question_bank once R-02 merges.",
+        "properties": {
+          "end_char": {
+            "title": "End Char",
+            "type": "integer"
+          },
+          "paragraph": {
+            "minLength": 1,
+            "title": "Paragraph",
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "supports",
+              "contradicts",
+              "anchor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "start_char": {
+            "minimum": 0.0,
+            "title": "Start Char",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paragraph",
+          "start_char",
+          "end_char",
+          "quote",
+          "role"
+        ],
+        "title": "TextEvidence",
+        "type": "object"
+      },
       "Token": {
         "examples": [
           {
@@ -2314,9 +2460,23 @@
     },
     "/api/v1/admin/questions": {
       "get": {
-        "description": "Review queue, optionally filtered by status and test.",
+        "description": "Review queue, optionally filtered by module, status and test.",
         "operationId": "questions_api_v1_admin_questions_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "module",
+            "required": false,
+            "schema": {
+              "default": "listening",
+              "enum": [
+                "listening",
+                "reading"
+              ],
+              "title": "Module",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "status",
