@@ -1,0 +1,48 @@
+id	day	work_package	title	owner	role	depends_on	hours	done_when
+R-01	D1	WP0 Contracts and foundations	Migration 0004: module, exam_type, passages, section links	A	Backend lead	-	2.5	alembic upgrade/downgrade clean on Postgres; Listening tests unchanged and green; DB constraints tests pass
+R-02	D1	WP0 Contracts and foundations	Reading schemas: question types, TextEvidence, Passage, test validation	B	AI/LLM	-	3.5	new Pydantic models validate and reject bad input with rule ids; make schema updated; all Listening tests still green
+R-03	D1	WP0 Contracts and foundations	Band tables per module and exam type, config and env	A	Backend lead	-	1.5	band lookup returns the right band for every raw score 0-40 in all three tables; Listening result unchanged
+R-04	D1	WP1 Rule Book and fixtures	Reading fixtures: one Academic and one General Training sample test	E	Full-stack and QA	R-02	3	two valid TestContent JSON fixtures (40 questions each) load and validate; used by API tests and web mocks
+R-05	D1	WP1 Rule Book and fixtures	Reading Rule Book (structure, generation, grading)	E	Full-stack and QA	-	3.5	docs/rulebook/reading/ has 3 files, passes scripts/check_rulebook.py and the markdown link check
+R-07	D1	WP4 Grading, scoring, feedback	Reading graders: true/false/not given, yes/no/not given, matching family	E	Full-stack and QA	R-02	3	all new choice types graded deterministically; golden cases pass; Listening grading untouched
+R-09	D1	WP3 Learner API	Catalog API: module and exam_type filters, passages in test detail	A	Backend lead	R-01,R-02	2.5	GET /tests and /tests/{id} work for reading and listening; no answers or evidence exposed; openapi regenerated
+R-14	D1	WP2 Content pipeline (offline)	Reading generation state, graph skeleton and CLI entry	C	Content pipeline	R-02	3	reading graph runs end to end with stub nodes and FakeLLMClient; CLI shows help
+R-15	D1	WP2 Content pipeline (offline)	plan_passage node and Reading blueprint (Academic and General Training)	C	Content pipeline	R-02	3	blueprint yaml validates; plan_passage returns a plan with fact sheet for every section type
+R-16	D1	WP2 Content pipeline (offline)	Passage writer prompts (Academic S1-S3, General Training S1-S3)	B	AI/LLM	R-02	3	6 prompt files with header and schema; fake-LLM test loads and renders each
+R-18	D1	WP2 Content pipeline (offline)	Question generation prompts per question-type family	B	AI/LLM	R-02	3	prompt files for tfng/ynng, mcq, matching, completion families; renders in tests with fixture passage
+R-29	D1	WP5 Frontend	Reading session shell: split screen, passage pane, question pane	D	Frontend	R-02	5	page renders the Academic fixture from mocks with passage left and question groups right; tests pass
+R-31	D1	WP5 Frontend	Renderers: true/false/not given and yes/no/not given	D	Frontend	R-02	3	two registry entries, keyboard accessible, tests pass
+R-38	D1	WP6 Review tool and seed library	Admin API for Reading: list, review, approve, publish rule	A	Backend lead	R-01,R-02	2.5	admin endpoints are module aware; a reading test publishes only when all 40 questions are approved
+R-08	D2	WP4 Grading, scoring, feedback	Reading scoring: band by exam type, three section scores	E	Full-stack and QA	R-03,R-07	3	scoring service returns raw, band (estimated), section and type scores for reading; partial attempts have no band
+R-10	D2	WP3 Learner API	Reading attempts: sections 1-3, overall 60 min deadline, passages in attempt state	A	Backend lead	R-01,R-02,R-03,R-09	4.5	start, state, autosave and deadline rules work for reading exam and practice; tests pass
+R-11	D2	WP3 Learner API	Submit and result for Reading (scoring, text evidence after submit)	A	Backend lead	R-08,R-10	3.5	POST submit and GET result work for reading; evidence appears only after submit; tests pass
+R-17	D2	WP2 Content pipeline (offline)	write_passage and check_passage nodes	C	Content pipeline	R-14,R-16	3	passage generated with fake LLM, word counts and paragraph labels checked in code; tests pass
+R-19	D2	WP2 Content pipeline (offline)	generate_questions node for Reading (type dispatch, numbering, retry)	B	AI/LLM	R-14,R-18	3.5	question groups generated per blueprint slice; retry feedback loop tested with fake LLM
+R-20	D2	WP2 Content pipeline (offline)	extract_keys_evidence node (answers and text evidence)	B	AI/LLM	R-19	2.5	every question gets answer, accepted answers, paragraph and quote; tests with fake LLM
+R-21	D2	WP2 Content pipeline (offline)	verify_evidence and content validation rules (pure code)	E	Full-stack and QA	R-02,R-05	3.5	quote must be in its paragraph, completion answers must be in the passage, mix and order rules enforced; each rule has a test
+R-22	D2	WP2 Content pipeline (offline)	validate_solver for Reading (blind solvers, consensus, reject reasons)	B	AI/LLM	R-20,R-21,R-07	3.5	mismatch, ambiguity and not-given disagreement are rejected; tests with fake LLM
+R-23	D2	WP2 Content pipeline (offline)	save_to_bank and assemble for Reading (3 sections, numbering 1-40)	C	Content pipeline	R-01,R-22	3	validated sections become one draft reading test with numbers 1-40 and passages stored
+R-24	D2	WP2 Content pipeline (offline)	Reading pipeline integration test and live-run script	C	Content pipeline	R-23	3	full graph runs with fake LLM to a draft test; llm-live script exists and is documented
+R-28	D2	WP5 Frontend	Catalog and start-test UI for Reading (module and exam type)	D	Frontend	R-09	3	learner can filter, open a reading test and start exam or practice using mocks; tests pass
+R-30	D2	WP5 Frontend	Reading timer, question navigator and save status	D	Frontend	R-10,R-29	4	60 minute server-based timer, 1-40 navigator with answered and flagged state, autosave status; tests pass
+R-32	D2	WP5 Frontend	Renderers: matching headings, information, features, sentence endings	E	Full-stack and QA	R-02	3.5	four registry entries share the option list once per group; tests pass
+R-33	D2	WP5 Frontend	Completion renderers in Reading context and summary word bank	D	Frontend	R-02	3	sentence, summary, note, table, flow chart and short answer work with reading groups; word bank variant works
+R-12	D3	WP3 Learner API	Leak and security tests for Reading endpoints	E	Full-stack and QA	R-09,R-10	3	automated test proves no answer, accepted answer, evidence or note leaks before submit; rate limits cover reading
+R-13	D3	WP3 Learner API	Progress and recommendations by module	A	Backend lead	R-11	3	progress and recommendations accept module; reading practice set is one passage; Listening unchanged
+R-26	D3	WP4 Grading, scoring, feedback	Reading feedback: explainer, rule-based tags, fallback	B	AI/LLM	R-02	4	explanations use passage window and text evidence; tfng_confusion is rule-based; fallback text tested
+R-34	D3	WP5 Frontend	Reading results page	D	Frontend	R-11,R-29	4	raw, estimated band for the exam type, section and type scores, per-question rows
+R-35	D3	WP5 Frontend	Reading feedback page with evidence highlighted in the passage	D	Frontend	R-26,R-34	5	evidence span highlighted, explanation cards, polling and language switch work; tests pass
+R-37	D3	WP7 QA and release	Playwright end-to-end: Reading happy path	E	Full-stack and QA	R-34,R-04	3	seeded fixture: start, answer, submit, see result in e2e job
+R-39	D3	WP6 Review tool and seed library	Review tool UI for Reading (passage, evidence, approve, reject)	C	Content pipeline	R-38	4	reviewer sees passage with paragraph labels, evidence highlighted and approves or rejects
+R-40	D3	WP6 Review tool and seed library	Generate the seed library (3 Academic and 2 General Training tests)	C	Content pipeline	R-24	4	5 draft tests generated by the script; costs and rejects logged in the runbook
+R-41	D3	WP6 Review tool and seed library	Human review and publish (at least 2 Academic and 1 General Training)	B	AI/LLM	R-40,R-39	4	at least 3 reading tests published, each question reviewed by a human
+R-42	D3	WP7 QA and release	Reading runbooks, env docs and CI checks	A	Backend lead	R-11	2	docs/runbooks updated, .env.example complete, CI green on dev
+R-43	D3	WP7 QA and release	Team bug bash (everyone, 2 h) and fixes	E	Full-stack and QA	R-37	2	bug list triaged; blocking bugs fixed or ticketed
+R-44	D3	WP7 QA and release	Release checklist: dev to main, tag, beta build with Reading	A	Backend lead	R-42,R-43	2	checklist done; PM merges dev to main
+R-25	Stretch	WP4 Grading, scoring, feedback	Reading evals in fake mode (solver and explainer)	E	Full-stack and QA	R-22,R-26	2.5	make eval includes reading cases and regenerates the report
+R-36	Stretch	WP5 Frontend	Passage tools: highlight, notes, text size	D	Frontend	R-29	3	highlight and notes are local to the attempt, keyboard accessible; tests pass
+R-45	Stretch	WP2 Content pipeline (offline)	Diagram label completion with generated images	C	Content pipeline	R-24	4	diagram_label_completion groups generated with an image asset and verified
+R-46	Stretch	WP5 Frontend	Practice mode: optional per-passage timer	D	Frontend	R-30	2.5	practice attempts can show an optional timer; server rules unchanged
+R-47	Stretch	WP4 Grading, scoring, feedback	Bangla explanations for Reading (lang=bn) evals	B	AI/LLM	R-26	3	lang=bn explanations pass the fake eval and keep English technical terms
+R-48	Stretch	WP6 Review tool and seed library	More seed content: 3 extra General Training tests	C	Content pipeline	R-40	3	3 more draft tests generated and logged
+R-49	Stretch	WP7 QA and release	Light load smoke test for Reading endpoints	E	Full-stack and QA	R-12	2.5	script and report in docs/reports with numbers
