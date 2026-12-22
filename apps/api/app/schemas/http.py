@@ -66,6 +66,8 @@ _SECTION_EXAMPLE: dict[str, Any] = {
 }
 
 _SCORES_EXAMPLE: dict[str, Any] = {
+    "module": "listening",
+    "exam_type": None,
     "accuracy_percent": 77.5,
     "raw_score": 31,
     "band_estimate": 7.0,
@@ -278,13 +280,15 @@ class TypeAccuracy(BaseModel):
 class QuestionResult(GradeResult):
     response: Response | None
     correct_answer: str | list[str]
-    evidence: Evidence
+    evidence: Evidence | TextEvidence
 
 
 class SubmitResult(BaseModel):
     accuracy_percent: float = Field(ge=0, le=100)
     model_config = _example(_SCORES_EXAMPLE)
 
+    module: Module = "listening"
+    exam_type: ExamType | None = None
     raw_score: int
     band_estimate: float | None
     label: str

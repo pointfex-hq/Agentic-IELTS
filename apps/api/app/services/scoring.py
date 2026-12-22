@@ -1,4 +1,4 @@
-"""Deterministic totals over one grade per Listening question slot (§8)."""
+"""Deterministic totals over one grade per Listening or Reading question slot (§8, §R7)."""
 
 import json
 from collections.abc import Callable
@@ -15,18 +15,27 @@ from listening_core.grading import grade_attempt
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.question_bank import QuestionGroup, QuestionType
 
+_PLACEHOLDER_AUDIO_EVIDENCE = {"start_s": 0.0, "end_s": 1.0, "quote": "placeholder"}
+
 
 class Band(TypedDict):
     band: float | None
     label: str
 
 
-def band_for(raw: int, question_count: int) -> Band:
+def band_for(
+    raw: int,
+    question_count: int,
+    *,
+    module: str = "listening",
+    exam_type: str | None = None,
+) -> Band:
+    # TODO(R-08): delegate to R-08 scoring helper if its signature differs once merged.
     if not 0 <= raw <= question_count <= 40:
-        raise ValueError("invalid Listening score")
+        raise ValueError(f"invalid {module} score")
     if question_count != 40:
         return {"band": None, "label": "Partial attempt: raw score only"}
-    result = lookup_band("listening", None, raw)
+    result = lookup_band(module, exam_type, raw)
     return {"band": result.band, "label": result.label}
 
 
@@ -46,11 +55,16 @@ class Scores(TypedDict):
     type_counts: dict[QuestionType, tuple[int, int]]
 
 
-def summarize(slots: list[ScoredSlot]) -> Scores:
+def summarize(
+    slots: list[ScoredSlot],
+    *,
+    module: str = "listening",
+    exam_type: str | None = None,
+) -> Scores:
     if len({slot.question_id for slot in slots}) != len(slots):
         raise ValueError("duplicate grade")
     raw = sum(slot.is_correct for slot in slots)
-    band = band_for(raw, len(slots))
+    band = band_for(raw, len(slots), module=module, exam_type=exam_type)
     sections: dict[int, int] = {}
     counts: dict[QuestionType, tuple[int, int]] = {}
     for slot in slots:
@@ -75,12 +89,24 @@ class GradedSlot(TypedDict):
 Grader = Callable[[list[dict[str, Any]]], list[GradedSlot]]
 
 
+def _question_for_grading(question_data: dict[str, Any], group_type: str) -> dict[str, Any]:
+    """Adapt Reading TextEvidence rows until R-02/R-07 land in ``libs/core``.
+
+    TODO(R-07): remove placeholder evidence swap once R-02 and R-07 merge.
+    """
+    payload = {**question_data, "type": group_type}
+    evidence = payload.get("evidence")
+    if isinstance(evidence, dict) and "paragraph" in evidence:
+        payload["evidence"] = _PLACEHOLDER_AUDIO_EVIDENCE
+    return payload
+
+
 def grade_rows(rows: list[dict[str, Any]]) -> list[GradedSlot]:
     groups: dict[UUID, dict[str, Any]] = {}
     answers = {}
     for row in rows:
         group = groups.setdefault(row["group_id"], {**row["group_data"], "questions": []})
-        group["questions"].append({**row["question_data"], "type": group["type"]})
+        group["questions"].append(_question_for_grading(row["question_data"], group["type"]))
         if row["response"] is not None:
             value = row["response"]
             answers[row["question_id"]] = (
@@ -146,7 +172,7 @@ def submit_locked(
                 item["reason_code"],
             ),
         )
-    totals = summarize(slots)
+    totals = summarize(slots, module=attempt["module"], exam_type=attempt["exam_type"])
     db.execute(
         """UPDATE attempts SET status='submitted',submitted_at=now(),updated_at=now(),
         raw_score=%s,band_estimate=%s,section_scores=%s::jsonb WHERE id=%s RETURNING *""",
@@ -179,9 +205,13 @@ def stored_result(db: Cursor, user_id: UUID, attempt_id: UUID) -> Result:
         [
             ScoredSlot(r["question_id"], r["section_no"], QuestionType(r["type"]), r["is_correct"])
             for r in rows
-        ]
+        ],
+        module=attempt["module"],
+        exam_type=attempt["exam_type"],
     )
     return Result(
+        module=attempt["module"],
+        exam_type=attempt["exam_type"],
         raw_score=totals["raw_score"],
         band_estimate=totals["band_estimate"],
         label=totals["label"],
