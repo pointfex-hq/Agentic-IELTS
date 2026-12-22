@@ -695,6 +695,16 @@
             "title": "Instructions",
             "type": "string"
           },
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassagePublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "section_no": {
             "maximum": 4.0,
             "minimum": 1.0,
@@ -739,6 +749,7 @@
             "current_section": 1,
             "id": "5e4d3c2b-1a09-4f8e-a7d6-c5b4a3928170",
             "mode": "exam",
+            "module": "listening",
             "sections": [
               {
                 "deadline_at": "2026-01-15T09:08:30Z",
@@ -769,6 +780,7 @@
                 "started_at": "2026-01-15T09:00:00Z"
               }
             ],
+            "server_now": "2026-01-15T09:12:30Z",
             "status": "in_progress",
             "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f"
           }
@@ -794,6 +806,33 @@
             ],
             "title": "Current Section"
           },
+          "deadline_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline At"
+          },
+          "exam_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "academic",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Type"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -807,12 +846,26 @@
             "title": "Mode",
             "type": "string"
           },
+          "module": {
+            "default": "listening",
+            "enum": [
+              "listening",
+              "reading"
+            ],
+            "title": "Module",
+            "type": "string"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/AttemptSection"
             },
             "title": "Sections",
             "type": "array"
+          },
+          "server_now": {
+            "format": "date-time",
+            "title": "Server Now",
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -834,6 +887,7 @@
           "mode",
           "status",
           "current_section",
+          "server_now",
           "sections",
           "answers"
         ],
@@ -1337,6 +1391,100 @@
           "text"
         ],
         "title": "Option",
+        "type": "object"
+      },
+      "Paragraph": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "Paragraph",
+        "type": "object"
+      },
+      "PassagePublic": {
+        "description": "Public passage served during and after a Reading attempt (\u00a7R5).\n\nTODO(R-02): import from listening_core.schemas.reading once R-02 merges.",
+        "properties": {
+          "glossary": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glossary"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "section_no": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Section No",
+            "type": "integer"
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/PassageText"
+            },
+            "title": "Texts",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "section_no",
+          "title",
+          "texts"
+        ],
+        "title": "PassagePublic",
+        "type": "object"
+      },
+      "PassageText": {
+        "properties": {
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/Paragraph"
+            },
+            "title": "Paragraphs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paragraphs"
+        ],
+        "title": "PassageText",
         "type": "object"
       },
       "ProgressSummary": {
