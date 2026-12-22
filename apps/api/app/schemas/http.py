@@ -14,13 +14,14 @@ from app.errors import ErrorCode
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import GradeResult
-from listening_core.schemas.question_bank import Evidence, GroupPublic, QuestionType
+from listening_core.schemas.question_bank import Evidence, GroupPublic, QuestionType, TextEvidence
 
 Mode = Literal["exam", "practice"]
 Module = Literal["listening", "reading"]
 ExamType = Literal["academic", "general"]
 SectionNo = Annotated[int, Field(ge=1, le=4)]
 Response = TextAnswer | ChoiceAnswer
+
 
 _USER_ID = "8f9d3a52-3c1e-4b47-9a0e-1f2b3c4d5e6f"
 _TEST_ID = "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f"
