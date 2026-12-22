@@ -10,3 +10,9 @@ curl -fsS http://localhost:8000/ready
 ```
 
 Verify web, login, catalog and audio. If schema compatibility prevents rollback, coordinate a forward fix or approved [database restore](restore-database.md). A restore loses writes after the backup; record that loss window and obtain operator approval before switching traffic.
+
+## Reading module and migration `0004`
+
+- **Code rollback without schema downgrade:** Prefer rolling back only `API_IMAGE` and `WEB_IMAGE` when possible. Migration `0004` preserves Listening defaults (`tests.module = 'listening'`, `user_*_stats.module = 'listening'`), except pre-`0004` API builds expect the older two-column unique constraints on `user_type_stats` / `user_error_stats` (`ON CONFLICT (user_id, question_type)`). Verify compatibility with the backend owner before serving writes on a pre-`0004` API against a `0004` database.
+- **Downgrading `0004` (`alembic -c apps/api/alembic.ini downgrade 0003`):** Only safe on a database that contains **no** Reading rows (`sections.audio_id IS NULL`, `passages`, `tests.module = 'reading'`, or `user_*_stats.module = 'reading'`). Running `downgrade 0003` drops the `passages` table and the `module` / `exam_type` / `passage_id` columns, permanently discarding Reading data, and fails if any section has `audio_id IS NULL`.
+- If Reading traffic or seed tests have already been written, take a fresh backup first and use [restore-database.md](restore-database.md) to recover a pre-`0004` snapshot rather than downgrading in place.
