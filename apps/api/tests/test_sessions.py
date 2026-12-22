@@ -306,3 +306,85 @@ def test_reading_test_detail_includes_passage_titles_without_text_or_private_dat
         assert section["question_types"] == ["mcq_single", "sentence_completion"]
     # Passage body text and private marking fields must never appear in test detail.
     assert_no_private_data(body, reading.private_values | set(snippets))
+
+
+def test_reading_exam_attempt_sets_shared_deadline_and_serves_passages(
+    client: TestClient, db: Cursor, make_user: MakeUser
+) -> None:
+    reading, titles, _ = _seed_reading_test(db, exam_type="academic", status="published")
+    headers = as_user(make_user())
+
+    bad = client.post(
+        "/api/v1/attempts",
+        json={"test_id": str(reading.id), "mode": "exam", "section_nos": [1, 2]},
+        headers=headers,
+    )
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "invalid_sections"
+
+    first = client.post(
+        "/api/v1/attempts",
+        json={"test_id": str(reading.id), "mode": "exam"},
+        headers=headers,
+    )
+    assert first.status_code == 200
+    state = first.json()
+    assert state["module"] == "reading"
+    assert state["exam_type"] == "academic"
+    assert state["deadline_at"] == "2026-01-15T10:00:00Z"
+    assert state["server_now"] == "2026-01-15T09:00:00Z"
+    assert [s["section_no"] for s in state["sections"]] == [1, 2, 3]
+    for idx, section in enumerate(state["sections"], start=1):
+        assert section["started_at"] == "2026-01-15T09:00:00Z"
+        assert section["deadline_at"] == "2026-01-15T10:00:00Z"
+        passage = section["passage"]
+        assert passage is not None
+        assert passage["section_no"] == idx
+        assert passage["title"] == titles[idx - 1]
+        assert "topic" not in passage and "difficulty" not in passage
+    assert_no_private_data(state, reading.private_values)
+
+    # Idempotent start returns the same attempt.
+    second = client.post(
+        "/api/v1/attempts",
+        json={"test_id": str(reading.id), "mode": "exam"},
+        headers=headers,
+    )
+    assert second.status_code == 200
+    assert second.json()["id"] == state["id"]
+
+    # Section start is an idempotent no-op and preserves the deadline.
+    sec2 = client.post(f"/api/v1/attempts/{state['id']}/sections/2/start", headers=headers)
+    assert sec2.status_code == 200
+    assert sec2.json()["deadline_at"] == "2026-01-15T10:00:00Z"
+
+    # Audio and transcript endpoints return 404 on Reading attempts.
+    audio = client.get(f"/api/v1/attempts/{state['id']}/sections/1/audio", headers=headers)
+    assert audio.status_code == 404
+    assert audio.json()["error"]["code"] == "not_found"
+    transcript = client.get(
+        f"/api/v1/attempts/{state['id']}/sections/1/transcript", headers=headers
+    )
+    assert transcript.status_code == 404
+    assert transcript.json()["error"]["code"] == "not_found"
+
+
+def test_reading_practice_single_section_has_no_deadline(
+    client: TestClient, db: Cursor, make_user: MakeUser
+) -> None:
+    reading, titles, _ = _seed_reading_test(db, exam_type="general", status="published")
+    headers = as_user(make_user())
+
+    response = client.post(
+        "/api/v1/attempts",
+        json={"test_id": str(reading.id), "mode": "practice", "section_nos": [2]},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    state = response.json()
+    assert state["module"] == "reading"
+    assert state["exam_type"] == "general"
+    assert state["deadline_at"] is None
+    assert [s["section_no"] for s in state["sections"]] == [2]
+    assert state["sections"][0]["deadline_at"] is None
+    assert state["sections"][0]["passage"]["title"] == titles[1]
