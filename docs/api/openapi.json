@@ -1634,7 +1634,15 @@
             "title": "Correct Answer"
           },
           "evidence": {
-            "$ref": "#/components/schemas/Evidence"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Evidence"
+              },
+              {
+                "$ref": "#/components/schemas/TextEvidence"
+              }
+            ],
+            "title": "Evidence"
           },
           "is_correct": {
             "title": "Is Correct",
@@ -1826,6 +1834,7 @@
             "accuracy_percent": 77.5,
             "band_estimate": 7.0,
             "label": "Estimated",
+            "module": "listening",
             "questions": [
               {
                 "correct_answer": "Greenwood",
@@ -1888,8 +1897,32 @@
             ],
             "title": "Band Estimate"
           },
+          "exam_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "academic",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Type"
+          },
           "label": {
             "title": "Label",
+            "type": "string"
+          },
+          "module": {
+            "default": "listening",
+            "enum": [
+              "listening",
+              "reading"
+            ],
+            "title": "Module",
             "type": "string"
           },
           "questions": {
@@ -2141,6 +2174,7 @@
             "accuracy_percent": 77.5,
             "band_estimate": 7.0,
             "label": "Estimated",
+            "module": "listening",
             "raw_score": 31,
             "section_scores": [
               {
@@ -2187,8 +2221,32 @@
             ],
             "title": "Band Estimate"
           },
+          "exam_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "academic",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Type"
+          },
           "label": {
             "title": "Label",
+            "type": "string"
+          },
+          "module": {
+            "default": "listening",
+            "enum": [
+              "listening",
+              "reading"
+            ],
+            "title": "Module",
             "type": "string"
           },
           "raw_score": {
