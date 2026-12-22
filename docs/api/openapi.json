@@ -4265,6 +4265,22 @@
     "/api/v1/me/progress": {
       "get": {
         "operationId": "progress_api_v1_me_progress_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "module",
+            "required": false,
+            "schema": {
+              "default": "listening",
+              "enum": [
+                "listening",
+                "reading"
+              ],
+              "title": "Module",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4317,6 +4333,22 @@
       "get": {
         "description": "Up to 3 practice sets (single sections) the learner has not attempted, for their\nweakest question type, with a short tip. Empty when every published set is attempted.",
         "operationId": "recommendations_api_v1_me_recommendations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "module",
+            "required": false,
+            "schema": {
+              "default": "listening",
+              "enum": [
+                "listening",
+                "reading"
+              ],
+              "title": "Module",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
