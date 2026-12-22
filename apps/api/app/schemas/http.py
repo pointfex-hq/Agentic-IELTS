@@ -35,11 +35,35 @@ def _example(value: dict[str, Any]) -> ConfigDict:
     return ConfigDict(json_schema_extra={"examples": [value]})
 
 
+class Paragraph(BaseModel):
+    label: str
+    text: str
+
+
+class PassageText(BaseModel):
+    heading: str | None = None
+    paragraphs: list[Paragraph]
+
+
+class PassagePublic(BaseModel):
+    """Public passage served during and after a Reading attempt (§R5).
+
+    TODO(R-02): import from listening_core.schemas.reading once R-02 merges.
+    """
+
+    id: UUID
+    section_no: int = Field(ge=1, le=3)
+    title: str
+    texts: list[PassageText]
+    glossary: dict[str, str] | None = None
+
+
 _SECTION_EXAMPLE: dict[str, Any] = {
     "section_no": 1,
     "instructions": "You will hear a conversation about booking a hotel room.",
     "started_at": "2026-01-15T09:00:00Z",
     "deadline_at": "2026-01-15T09:08:30Z",
+    "passage": None,
     "groups": [
         {
             "id": _GROUP_ID,
@@ -194,6 +218,7 @@ class BatchAnswerUpsert(BaseModel):
 class AttemptSection(SectionBase):
     model_config = _example(_SECTION_EXAMPLE)
 
+    passage: PassagePublic | None = None
     groups: list[GroupPublic]
     started_at: datetime | None
     deadline_at: datetime | None
@@ -204,9 +229,13 @@ class AttemptState(BaseModel):
         {
             "id": _ATTEMPT_ID,
             "test_id": _TEST_ID,
+            "module": "listening",
+            "exam_type": None,
             "mode": "exam",
             "status": "in_progress",
             "current_section": 1,
+            "deadline_at": None,
+            "server_now": _SAVED_AT,
             "sections": [_SECTION_EXAMPLE],
             "answers": [
                 {
@@ -220,9 +249,13 @@ class AttemptState(BaseModel):
 
     id: UUID
     test_id: UUID
+    module: Module = "listening"
+    exam_type: ExamType | None = None
     mode: Mode
     status: Literal["in_progress", "submitted"]
     current_section: SectionNo | None
+    deadline_at: datetime | None = None
+    server_now: datetime
     sections: list[AttemptSection]
     answers: list[SavedAnswer]
 
