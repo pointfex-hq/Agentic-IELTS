@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable, Iterator
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -373,3 +374,130 @@ def test_an_llm_failure_gives_the_static_tip_of_the_top_error_tag(
     assert {item["tip"] for item in result} == {STATIC_TIPS[ErrorTag.SPELLING]}
     assert {UUID(item["test_id"]) for item in result} == {newest.id}
     assert_no_private_data(result, newest.private_values)
+
+
+def _seed_published_reading(db: Cursor, *, offset_mins: int) -> SeededTest:
+    db.execute(
+        """INSERT INTO tests (title, status, module, exam_type, blueprint, created_at)
+        VALUES (%s, 'published', 'reading', 'academic', '{}',
+                now() + make_interval(mins => %s)) RETURNING id""",
+        (f"Reading Rec {uuid4().hex[:6]}", offset_mins),
+    )
+    row = db.fetchone()
+    assert row is not None
+    seeded = SeededTest(UUID(str(row["id"])))
+    number = 0
+    for section_no in (1, 2, 3):
+        texts = [{"heading": None, "paragraphs": [{"label": "A", "text": "Passage text."}]}]
+        db.execute(
+            """INSERT INTO passages (exam_type, section_no, title, topic, texts, word_count,
+            difficulty, status)
+            VALUES ('academic', %s, %s, 'science', %s, 750, 3, 'approved') RETURNING id""",
+            (section_no, f"Passage {section_no}", json.dumps(texts)),
+        )
+        passage = db.fetchone()
+        assert passage is not None
+        db.execute(
+            """INSERT INTO sections (test_id, section_no, passage_id, instructions)
+            VALUES (%s, %s, %s, %s) RETURNING id""",
+            (seeded.id, section_no, passage["id"], f"Passage {section_no}"),
+        )
+        section = db.fetchone()
+        assert section is not None
+        groups = [
+            ("sentence_completion", {"max_words": 2, "allow_number": True}, None, 4),
+            ("mcq_single", None, [{"key": k, "text": f"Option {k}"} for k in "ABC"], 1),
+        ]
+        ids: list[UUID] = []
+        for pos, (kind, wl, opts, cnt) in enumerate(groups, start=1):
+            db.execute(
+                """INSERT INTO question_groups (section_id, position, type, instructions,
+                word_limit, options, allow_reuse)
+                VALUES (%s, %s, %s, 'Answer.', %s, %s, false) RETURNING id""",
+                (
+                    section["id"],
+                    pos,
+                    kind,
+                    None if wl is None else json.dumps(wl),
+                    None if opts is None else json.dumps(opts),
+                ),
+            )
+            group = db.fetchone()
+            assert group is not None
+            for _ in range(cnt):
+                number += 1
+                db.execute(
+                    """INSERT INTO questions (test_id, group_id, number, prompt, correct_answer,
+                    accepted_answers, evidence, difficulty, status, prompt_versions)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, 3, 'approved', '{}') RETURNING id""",
+                    (
+                        seeded.id,
+                        group["id"],
+                        number,
+                        json.dumps({"label": f"Q{number}"}),
+                        json.dumps("B" if opts else "word"),
+                        json.dumps([] if opts else ["word"]),
+                        json.dumps(
+                            {
+                                "paragraph": "A",
+                                "start_char": 0,
+                                "end_char": 7,
+                                "quote": "Passage",
+                                "role": "supports",
+                            }
+                        ),
+                    ),
+                )
+                q = db.fetchone()
+                assert q is not None
+                qid = UUID(str(q["id"]))
+                ids.append(qid)
+                if opts:
+                    seeded.choice_questions.add(qid)
+        seeded.questions[section_no] = ids
+    return seeded
+
+
+def test_recommendations_are_isolated_by_module(
+    db: Cursor,
+    client: TestClient,
+    tips: Callable[[TipWriter], None],
+    make_user: Callable[[], UUID],
+    published: Callable[..., SeededTest],
+) -> None:
+    user = make_user()
+    headers = as_user(user)
+
+    listening_test = published()
+    reading_done = _seed_published_reading(db, offset_mins=10)
+    reading_open = _seed_published_reading(db, offset_mins=20)
+
+    # Make the learner weak at sentence_completion in Reading (>=10 wrong answers).
+    _answer_all(
+        db,
+        _attempt(db, user, reading_done, [1, 2, 3]),
+        reading_done,
+        correct=reading_done.choice_questions,
+    )
+
+    reading_recs = client.get(f"{PATH}?module=reading", headers=headers)
+    assert reading_recs.status_code == 200
+    r_items = reading_recs.json()
+    assert [(UUID(i["test_id"]), i["section_no"]) for i in r_items] == [
+        (reading_open.id, 1),
+        (reading_open.id, 2),
+        (reading_open.id, 3),
+    ]
+    assert {i["question_type"] for i in r_items} == {"sentence_completion"}
+    assert {i["reason"] for i in r_items} == {"weakest_type"}
+    assert str(listening_test.id) not in {i["test_id"] for i in r_items}
+
+    listening_recs = client.get(f"{PATH}?module=listening", headers=headers)
+    assert listening_recs.status_code == 200
+    l_items = listening_recs.json()
+    assert {UUID(i["test_id"]) for i in l_items} == {listening_test.id}
+    assert str(reading_open.id) not in {i["test_id"] for i in l_items}
+
+    bad = client.get(f"{PATH}?module=writing", headers=headers)
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "invalid_request"
