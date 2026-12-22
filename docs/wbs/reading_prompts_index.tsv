@@ -1,0 +1,48 @@
+id	title	file
+R-01	Migration 0004: module, exam_type, passages, section links	prompts/R-01.md
+R-02	Reading schemas: question types, TextEvidence, Passage, test validation	prompts/R-02.md
+R-03	Band tables per module and exam type, config and env	prompts/R-03.md
+R-04	Reading fixtures: one Academic and one General Training sample test	prompts/R-04.md
+R-05	Reading Rule Book (structure, generation, grading)	prompts/R-05.md
+R-07	Reading graders: true/false/not given, yes/no/not given, matching family	prompts/R-07.md
+R-09	Catalog API: module and exam_type filters, passages in test detail	prompts/R-09.md
+R-14	Reading generation state, graph skeleton and CLI entry	prompts/R-14.md
+R-15	plan_passage node and Reading blueprint (Academic and General Training)	prompts/R-15.md
+R-16	Passage writer prompts (Academic S1-S3, General Training S1-S3)	prompts/R-16.md
+R-18	Question generation prompts per question-type family	prompts/R-18.md
+R-29	Reading session shell: split screen, passage pane, question pane	prompts/R-29.md
+R-31	Renderers: true/false/not given and yes/no/not given	prompts/R-31.md
+R-38	Admin API for Reading: list, review, approve, publish rule	prompts/R-38.md
+R-08	Reading scoring: band by exam type, three section scores	prompts/R-08.md
+R-10	Reading attempts: sections 1-3, overall 60 min deadline, passages in attempt state	prompts/R-10.md
+R-11	Submit and result for Reading (scoring, text evidence after submit)	prompts/R-11.md
+R-17	write_passage and check_passage nodes	prompts/R-17.md
+R-19	generate_questions node for Reading (type dispatch, numbering, retry)	prompts/R-19.md
+R-20	extract_keys_evidence node (answers and text evidence)	prompts/R-20.md
+R-21	verify_evidence and content validation rules (pure code)	prompts/R-21.md
+R-22	validate_solver for Reading (blind solvers, consensus, reject reasons)	prompts/R-22.md
+R-23	save_to_bank and assemble for Reading (3 sections, numbering 1-40)	prompts/R-23.md
+R-24	Reading pipeline integration test and live-run script	prompts/R-24.md
+R-28	Catalog and start-test UI for Reading (module and exam type)	prompts/R-28.md
+R-30	Reading timer, question navigator and save status	prompts/R-30.md
+R-32	Renderers: matching headings, information, features, sentence endings	prompts/R-32.md
+R-33	Completion renderers in Reading context and summary word bank	prompts/R-33.md
+R-12	Leak and security tests for Reading endpoints	prompts/R-12.md
+R-13	Progress and recommendations by module	prompts/R-13.md
+R-26	Reading feedback: explainer, rule-based tags, fallback	prompts/R-26.md
+R-34	Reading results page	prompts/R-34.md
+R-35	Reading feedback page with evidence highlighted in the passage	prompts/R-35.md
+R-37	Playwright end-to-end: Reading happy path	prompts/R-37.md
+R-39	Review tool UI for Reading (passage, evidence, approve, reject)	prompts/R-39.md
+R-40	Generate the seed library (3 Academic and 2 General Training tests)	prompts/R-40.md
+R-41	Human review and publish (at least 2 Academic and 1 General Training)	prompts/R-41.md
+R-42	Reading runbooks, env docs and CI checks	prompts/R-42.md
+R-43	Team bug bash (everyone, 2 h) and fixes	prompts/R-43.md
+R-44	Release checklist: dev to main, tag, beta build with Reading	prompts/R-44.md
+R-25	Reading evals in fake mode (solver and explainer)	prompts/R-25.md
+R-36	Passage tools: highlight, notes, text size	prompts/R-36.md
+R-45	Diagram label completion with generated images	prompts/R-45.md
+R-46	Practice mode: optional per-passage timer	prompts/R-46.md
+R-47	Bangla explanations for Reading (lang=bn) evals	prompts/R-47.md
+R-48	More seed content: 3 extra General Training tests	prompts/R-48.md
+R-49	Light load smoke test for Reading endpoints	prompts/R-49.md
