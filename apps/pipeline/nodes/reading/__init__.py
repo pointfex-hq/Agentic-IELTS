@@ -1,6 +1,16 @@
-"""Reading content-pipeline nodes."""
+﻿"""Reading content-pipeline nodes."""
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
+
+from reading_models import ReadingGenerationState
+
+from . import check_passage, write_passage
+
+NODE_REGISTRY: dict[str, Callable[..., ReadingGenerationState]] = {
+    "write_passage": write_passage.write_passage,
+    "check_passage": check_passage.check_passage,
+}
 
 if TYPE_CHECKING:
     from reading.plan_passage import (
@@ -32,6 +42,7 @@ else:
     )
 
 __all__ = [
+    "NODE_REGISTRY",
     "FactClaim",
     "FactSheet",
     "PassagePlan",
