@@ -1201,7 +1201,8 @@ export interface components {
         QuestionResult: {
             /** Correct Answer */
             correct_answer: string | string[];
-            evidence: components["schemas"]["Evidence"];
+            /** Evidence */
+            evidence: components["schemas"]["Evidence"] | components["schemas"]["TextEvidence"];
             /** Is Correct */
             is_correct: boolean;
             /** Matched Answer */
@@ -1281,6 +1282,7 @@ export interface components {
          *       "accuracy_percent": 77.5,
          *       "band_estimate": 7,
          *       "label": "Estimated",
+         *       "module": "listening",
          *       "questions": [
          *         {
          *           "correct_answer": "Greenwood",
@@ -1330,8 +1332,16 @@ export interface components {
             accuracy_percent: number;
             /** Band Estimate */
             band_estimate: number | null;
+            /** Exam Type */
+            exam_type?: ("academic" | "general") | null;
             /** Label */
             label: string;
+            /**
+             * Module
+             * @default listening
+             * @enum {string}
+             */
+            module: "listening" | "reading";
             /** Questions */
             questions: components["schemas"]["QuestionResult"][];
             /** Raw Score */
@@ -1446,6 +1456,7 @@ export interface components {
          *       "accuracy_percent": 77.5,
          *       "band_estimate": 7,
          *       "label": "Estimated",
+         *       "module": "listening",
          *       "raw_score": 31,
          *       "section_scores": [
          *         {
@@ -1479,8 +1490,16 @@ export interface components {
             accuracy_percent: number;
             /** Band Estimate */
             band_estimate: number | null;
+            /** Exam Type */
+            exam_type?: ("academic" | "general") | null;
             /** Label */
             label: string;
+            /**
+             * Module
+             * @default listening
+             * @enum {string}
+             */
+            module: "listening" | "reading";
             /** Raw Score */
             raw_score: number;
             /** Section Scores */

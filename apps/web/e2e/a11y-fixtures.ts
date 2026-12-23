@@ -89,7 +89,7 @@ const typeAccuracy: Schemas["TypeAccuracy"][] = [
   { question_type: "flow_chart_completion", attempted: 20, correct: 3 },
 ];
 export const result: Schemas["Result"] = {
-  raw_score: 16, accuracy_percent: 40, band_estimate: 5, label: "Estimated",
+  module: "listening", raw_score: 16, accuracy_percent: 40, band_estimate: 5, label: "Estimated",
   section_scores: [1, 2, 3, 4].map((section_no) => ({ section_no, raw_score: 4 })), type_accuracy: typeAccuracy,
   questions: Array.from({ length: 40 }, (_, index) => {
     const reason_code = reasons[index % reasons.length];

@@ -14,7 +14,7 @@ from app.errors import ErrorCode
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import GradeResult
-from listening_core.schemas.question_bank import Evidence, GroupPublic, QuestionType
+from listening_core.schemas.question_bank import Evidence, GroupPublic, QuestionType, TextEvidence
 from listening_core.schemas.reading import PassagePublic
 
 Mode = Literal["exam", "practice"]

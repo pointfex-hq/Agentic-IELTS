@@ -15,8 +15,6 @@ from listening_core.grading import grade_attempt
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.question_bank import QuestionGroup, QuestionType
 
-_PLACEHOLDER_AUDIO_EVIDENCE = {"start_s": 0.0, "end_s": 1.0, "quote": "placeholder"}
-
 
 class Band(TypedDict):
     band: float | None
@@ -89,24 +87,12 @@ class GradedSlot(TypedDict):
 Grader = Callable[[list[dict[str, Any]]], list[GradedSlot]]
 
 
-def _question_for_grading(question_data: dict[str, Any], group_type: str) -> dict[str, Any]:
-    """Adapt Reading TextEvidence rows until R-02/R-07 land in ``libs/core``.
-
-    TODO(R-07): remove placeholder evidence swap once R-02 and R-07 merge.
-    """
-    payload = {**question_data, "type": group_type}
-    evidence = payload.get("evidence")
-    if isinstance(evidence, dict) and "paragraph" in evidence:
-        payload["evidence"] = _PLACEHOLDER_AUDIO_EVIDENCE
-    return payload
-
-
 def grade_rows(rows: list[dict[str, Any]]) -> list[GradedSlot]:
     groups: dict[UUID, dict[str, Any]] = {}
     answers = {}
     for row in rows:
         group = groups.setdefault(row["group_id"], {**row["group_data"], "questions": []})
-        group["questions"].append(_question_for_grading(row["question_data"], group["type"]))
+        group["questions"].append({**row["question_data"], "type": group["type"]})
         if row["response"] is not None:
             value = row["response"]
             answers[row["question_id"]] = (
