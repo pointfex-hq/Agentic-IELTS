@@ -30,10 +30,14 @@ For matching_features, the reader matches statements to people, places, theories
 For matching_sentence_endings, the reader completes sentences:
 - Put the beginning of each sentence in prompt as {"item": "..."}, without a final full
   stop.
-- options are the endings, with keys A, B, C and so on. Write at least two more endings than
+- options are the endings, with keys A, B, C and so on. Write exactly two more endings than
   there are beginnings, and set allow_reuse to false.
 - Every ending must follow every beginning grammatically, so that grammar does not give the
-  answer away. Only one ending makes each sentence true according to the passage.
+  answer away. To make this work, write every beginning as a singular subject only, such as
+  "The rule about late returns", and start every ending with a verb that fits a singular
+  subject, such as "was introduced to ..." or "makes it easier to ...". Read each beginning
+  with each ending to check. Only one ending makes each sentence true according to the
+  passage.
 
 Rules for every question:
 - The passage is the only source of truth. A question must be answerable from the passage

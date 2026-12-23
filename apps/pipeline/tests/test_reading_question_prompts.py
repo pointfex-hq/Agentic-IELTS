@@ -7,12 +7,13 @@ from string import Template
 
 import pytest
 
+from listening_core.schemas.question_bank import READING_TYPES
+
 PROMPT_DIR = Path(__file__).resolve().parents[1] / "prompts" / "reading"
 USER_MARKER = "<!-- user-prompt -->"
 FRONT_MATTER = re.compile(r"\A---\s*\n(?P<header>.*?)\n---\s*\n(?P<body>.*)\Z", re.DOTALL)
 
 # Every Reading type of §R2 -> the one family prompt that writes it.
-# TODO(R-02): compare the keys with READING_TYPES when merged.
 FAMILY_OF_TYPE = {
     "true_false_not_given": "qgen_tfng",
     "yes_no_not_given": "qgen_tfng",
@@ -79,7 +80,7 @@ def inputs_of(name: str) -> set[str]:
 
 
 def test_every_reading_type_is_covered_by_exactly_one_family_prompt() -> None:
-    assert len(FAMILY_OF_TYPE) == 16
+    assert set(FAMILY_OF_TYPE) == READING_TYPES
     files = {path.name.removesuffix(".v1.md") for path in PROMPT_DIR.glob("qgen_*.md")}
     assert files == set(FAMILIES)
     for question_type, family in FAMILY_OF_TYPE.items():
@@ -164,6 +165,7 @@ def test_question_prompt_states_the_shared_rules(name: str) -> None:
                 "at least two more headings than questions",
                 "states its main idea",
                 "No heading may fit two paragraphs",
+                "Check each extra heading against every paragraph",
                 "same four words",
             ],
         ),
@@ -173,7 +175,7 @@ def test_question_prompt_states_the_shared_rules(name: str) -> None:
                 '{"item": "..."}',
                 "options are all the paragraph labels",
                 "options are features that the passage names",
-                "at least two more endings",
+                "exactly two more endings",
             ],
         ),
         (
@@ -181,6 +183,8 @@ def test_question_prompt_states_the_shared_rules(name: str) -> None:
             [
                 '{"label": "..."}',
                 "{{Q:k}}",
+                "A template that holds only placeholders is wrong",
+                "all entries are the same part of speech",
                 "occurs in the passage in exactly that form",
                 "must fit the word limit",
                 "exactly two more entries than there are questions",

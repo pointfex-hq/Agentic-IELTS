@@ -14,9 +14,11 @@ How to write the items and headings:
   are more paragraphs than questions, leave out those without one clear main idea.
 - For each chosen paragraph, write one heading that states its main idea, not a detail or an
   example from it. The heading must cover the paragraph as a whole.
-- Write at least two extra headings that fit no paragraph. Make them tempting: build them on
-  a striking detail in a paragraph, or on an idea near the subject that no paragraph
-  develops.
+- Write at least two extra headings that fit no paragraph of the passage. An extra heading
+  must not be the main idea of a paragraph that you left out of the questions. Make it
+  tempting: build it on a small detail that a paragraph mentions in passing, or on an idea
+  near the subject that no paragraph develops. Check each extra heading against every
+  paragraph.
 - No heading may fit two paragraphs, including paragraphs that are not in the questions. If
   a heading could describe another paragraph, make it more specific.
 - Keep headings short, about three to ten words, and similar in style. No two headings may
