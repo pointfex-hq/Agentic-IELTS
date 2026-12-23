@@ -775,6 +775,43 @@ def test_patch_reading_evidence_recomputes_offsets_and_rejects_bad_quote(
     assert detail["evidence_paragraph_text"] == READING_PARA_B
 
 
+def test_patch_reading_evidence_preserves_role_when_omitted(client: TestClient, db: Cursor) -> None:
+    seeded = seed_reading_questions(db, count=1, status="validated", validation=PASSED)
+    qid = seeded.questions[0]
+    start = READING_PARA_A.index(READING_QUOTE)
+    db.execute(
+        "UPDATE questions SET evidence = %s WHERE id = %s",
+        (
+            json.dumps(
+                {
+                    "paragraph": "A",
+                    "start_char": start,
+                    "end_char": start + len(READING_QUOTE),
+                    "quote": READING_QUOTE,
+                    "role": "contradicts",
+                }
+            ),
+            qid,
+        ),
+    )
+
+    new_quote = "oil lamps"
+    resp = client.patch(
+        f"/api/v1/admin/questions/{qid}",
+        headers=admin_headers(),
+        json={"evidence": {"paragraph": "B", "quote": new_quote}},
+    )
+    assert resp.status_code == 200
+    expected_start = READING_PARA_B.index(new_quote)
+    assert resp.json()["evidence"] == {
+        "paragraph": "B",
+        "start_char": expected_start,
+        "end_char": expected_start + len(new_quote),
+        "quote": new_quote,
+        "role": "contradicts",
+    }
+
+
 def test_reading_approve_and_reject(client: TestClient, db: Cursor) -> None:
     good = seed_reading_questions(db, count=1, validation=PASSED)
     approved = client.post(

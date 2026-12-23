@@ -560,14 +560,20 @@
             "type": "string"
           },
           "role": {
-            "default": "supports",
-            "enum": [
-              "supports",
-              "contradicts",
-              "anchor"
+            "anyOf": [
+              {
+                "enum": [
+                  "supports",
+                  "contradicts",
+                  "anchor"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Role",
-            "type": "string"
+            "title": "Role"
           },
           "start_char": {
             "anyOf": [
@@ -2197,19 +2203,17 @@
       },
       "TextEvidence": {
         "additionalProperties": false,
-        "description": "Text evidence for Reading questions (\u00a7R5).\n\nTODO(R-02): import from listening_core.schemas.question_bank once R-02 merges.",
+        "description": "Where a Reading passage proves the answer (\u00a7R5). Code sets the offsets, never an LLM.",
         "properties": {
           "end_char": {
             "title": "End Char",
             "type": "integer"
           },
           "paragraph": {
-            "minLength": 1,
             "title": "Paragraph",
             "type": "string"
           },
           "quote": {
-            "minLength": 1,
             "title": "Quote",
             "type": "string"
           },
