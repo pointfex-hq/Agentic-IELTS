@@ -24,6 +24,8 @@ Use this runbook after changing `README.md`, `CONTRIBUTING.md`, `docs/architectu
    ```bash
    uv run python scripts/check_markdown_links.py
    uv run python scripts/check_rulebook.py
+   # Once the Reading Rule Book (R-05) is merged, also run:
+   # uv run python scripts/check_rulebook.py docs/rulebook/reading
    make lint test
    ```
 
@@ -39,7 +41,7 @@ Use this runbook after changing `README.md`, `CONTRIBUTING.md`, `docs/architectu
 
 ## Success criteria
 
-- The link checker reports zero missing local targets and `scripts/check_rulebook.py` passes with zero errors (covering both Listening and Reading Rule Book files).
+- The link checker reports zero missing local targets, `uv run python scripts/check_rulebook.py` passes for the Listening Rule Book, and (once `docs/rulebook/reading/` lands via R-05) `uv run python scripts/check_rulebook.py docs/rulebook/reading` passes with zero errors for the Reading Rule Book.
 - `.env.example` lists every documented environment variable (names only, including `READING_EXAM_SECONDS`, `READING_GRACE_SECONDS`, and `LLM_MODEL_VALIDATOR_ALT`), and Reading generation/review instructions link cleanly to [seed-library.md](seed-library.md) and [MASTER_CONTEXT_READING.md](../MASTER_CONTEXT_READING.md).
 - `make lint test` exits 0: Ruff, formatting, mypy, pytest, ESLint, TypeScript and Vitest all pass.
 - `/health` and `/ready` return `{"status":"ok"}`; the web server responds. A redirect from `/` is expected.

@@ -52,7 +52,11 @@ jobs:
       - name: Markdown local links
         run: uv run python scripts/check_markdown_links.py
       - name: Rule Book check
-        run: uv run python scripts/check_rulebook.py
+        run: |
+          uv run python scripts/check_rulebook.py
+          if [ -d docs/rulebook/reading ]; then
+            uv run python scripts/check_rulebook.py docs/rulebook/reading
+          fi
       - name: pytest
         run: uv run pytest
       - name: pipeline Docker MP3 conversion
