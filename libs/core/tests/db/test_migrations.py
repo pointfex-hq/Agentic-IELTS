@@ -163,9 +163,9 @@ def test_downgrade_0004_refuses_when_reading_data_exists(scratch_url: str) -> No
                 text(
                     "INSERT INTO passages(exam_type,section_no,title,topic,texts,word_count,"
                     "difficulty,status) VALUES ('academic',1,'Passage 1','history',"
-                    '\'[{"heading":null,"paragraphs":[{"label":"A","text":"Text."}]}]\'::jsonb,'
-                    "750,3,'approved') RETURNING id"
-                )
+                    "CAST(:texts AS jsonb),750,3,'approved') RETURNING id"
+                ),
+                {"texts": '[{"heading":null,"paragraphs":[{"label":"A","text":"Text."}]}]'},
             ).scalar_one()
             section_id = conn.execute(
                 text(
