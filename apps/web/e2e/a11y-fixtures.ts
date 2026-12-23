@@ -59,7 +59,7 @@ const sections: Schemas["AttemptSection"][] = groupsBySection.map((groups, index
 }));
 
 export const practiceAttempt: Schemas["AttemptState"] = {
-  id: attemptId, test_id: testId, mode: "practice", status: "in_progress", current_section: null, sections,
+  id: attemptId, test_id: testId, module: "listening", mode: "practice", status: "in_progress", current_section: null, server_now: "2026-12-01T10:00:00Z", sections,
   answers: [{ question_id: questionId(1), response: { text: "Greenwood" }, saved_at: "2026-12-01T10:00:00Z" }],
 };
 

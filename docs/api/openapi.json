@@ -1394,6 +1394,7 @@
         "type": "object"
       },
       "Paragraph": {
+        "additionalProperties": false,
         "properties": {
           "label": {
             "title": "Label",
@@ -1412,7 +1413,8 @@
         "type": "object"
       },
       "PassagePublic": {
-        "description": "Public passage served during and after a Reading attempt (\u00a7R5).\n\nTODO(R-02): import from listening_core.schemas.reading once R-02 merges.",
+        "additionalProperties": false,
+        "description": "What the learner receives: no topic and no difficulty.",
         "properties": {
           "glossary": {
             "anyOf": [
@@ -1434,8 +1436,6 @@
             "type": "string"
           },
           "section_no": {
-            "maximum": 3.0,
-            "minimum": 1.0,
             "title": "Section No",
             "type": "integer"
           },
@@ -1455,12 +1455,14 @@
           "id",
           "section_no",
           "title",
-          "texts"
+          "texts",
+          "glossary"
         ],
         "title": "PassagePublic",
         "type": "object"
       },
       "PassageText": {
+        "additionalProperties": false,
         "properties": {
           "heading": {
             "anyOf": [
@@ -1482,6 +1484,7 @@
           }
         },
         "required": [
+          "heading",
           "paragraphs"
         ],
         "title": "PassageText",

@@ -10,9 +10,9 @@ from uuid import UUID
 
 from app.deps import Cursor
 from app.errors import ApiError, ErrorCode
-from app.schemas.http import PassagePublic
 from app.services import modes
 from listening_core.schemas.question_bank import GroupPublic, QuestionPublic
+from listening_core.schemas.reading import PassagePublic
 
 ALL_SECTIONS = [1, 2, 3, 4]
 ALL_SECTIONS_BY_MODULE: dict[str, list[int]] = {

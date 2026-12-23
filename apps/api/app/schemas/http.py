@@ -15,6 +15,7 @@ from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import GradeResult
 from listening_core.schemas.question_bank import Evidence, GroupPublic, QuestionType
+from listening_core.schemas.reading import PassagePublic
 
 Mode = Literal["exam", "practice"]
 Module = Literal["listening", "reading"]
@@ -33,29 +34,6 @@ _SAVED_AT = "2026-01-15T09:12:30Z"
 
 def _example(value: dict[str, Any]) -> ConfigDict:
     return ConfigDict(json_schema_extra={"examples": [value]})
-
-
-class Paragraph(BaseModel):
-    label: str
-    text: str
-
-
-class PassageText(BaseModel):
-    heading: str | None = None
-    paragraphs: list[Paragraph]
-
-
-class PassagePublic(BaseModel):
-    """Public passage served during and after a Reading attempt (§R5).
-
-    TODO(R-02): import from listening_core.schemas.reading once R-02 merges.
-    """
-
-    id: UUID
-    section_no: int = Field(ge=1, le=3)
-    title: str
-    texts: list[PassageText]
-    glossary: dict[str, str] | None = None
 
 
 _SECTION_EXAMPLE: dict[str, Any] = {
