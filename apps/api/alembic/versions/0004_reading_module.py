@@ -15,8 +15,22 @@ down_revision: str | Sequence[str] | None = "0003"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+_READING_QUESTION_TYPES: tuple[str, ...] = (
+    "true_false_not_given",
+    "yes_no_not_given",
+    "matching_headings",
+    "matching_information",
+    "matching_features",
+    "matching_sentence_endings",
+    "summary_completion_bank",
+    "diagram_label_completion",
+)
+
 
 def upgrade() -> None:
+    for question_type in _READING_QUESTION_TYPES:
+        op.execute(f"ALTER TYPE question_type ADD VALUE IF NOT EXISTS '{question_type}'")
+
     op.add_column(
         "tests",
         sa.Column("module", sa.Text(), server_default="listening", nullable=False),
@@ -122,7 +136,30 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DELETE FROM user_error_stats WHERE module <> 'listening'")
+    # Refuse destructive downgrade while any Reading rows exist so we never turn
+    # Reading tests into 0-section Listening tests or silently drop Reading data.
+    # PostgreSQL cannot remove enum values from `question_type` in place; the 8
+    # added Reading values stay unused under 0003 and are dropped if 0001 is
+    # downgraded to base.
+    op.execute(
+        """DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM tests WHERE module = 'reading')
+               OR EXISTS (SELECT 1 FROM passages)
+               OR EXISTS (
+                   SELECT 1 FROM sections WHERE audio_id IS NULL OR passage_id IS NOT NULL
+               )
+               OR EXISTS (SELECT 1 FROM generation_runs WHERE module = 'reading')
+               OR EXISTS (SELECT 1 FROM user_type_stats WHERE module = 'reading')
+               OR EXISTS (SELECT 1 FROM user_error_stats WHERE module = 'reading')
+            THEN
+                RAISE EXCEPTION
+                    'Cannot downgrade migration 0004 while Reading rows exist; '
+                    'remove Reading data or restore a pre-0004 backup instead.';
+            END IF;
+        END $$;"""
+    )
+
     op.drop_constraint(
         "user_error_stats_user_id_error_tag_module_key", "user_error_stats", type_="unique"
     )
@@ -132,7 +169,6 @@ def downgrade() -> None:
     op.drop_constraint("ck_user_error_stats_module", "user_error_stats", type_="check")
     op.drop_column("user_error_stats", "module")
 
-    op.execute("DELETE FROM user_type_stats WHERE module <> 'listening'")
     op.drop_constraint(
         "user_type_stats_user_id_question_type_module_key", "user_type_stats", type_="unique"
     )
@@ -150,7 +186,6 @@ def downgrade() -> None:
     op.drop_constraint("ck_sections_single_content_source", "sections", type_="check")
     op.drop_constraint("sections_passage_id_fkey", "sections", type_="foreignkey")
     op.drop_column("sections", "passage_id")
-    op.execute("DELETE FROM sections WHERE audio_id IS NULL")
     op.alter_column("sections", "audio_id", existing_type=sa.Uuid(), nullable=False)
 
     op.drop_table("passages")
