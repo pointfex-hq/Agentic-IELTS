@@ -1,4 +1,4 @@
-﻿"""Reading content-pipeline nodes."""
+"""Reading content-pipeline nodes."""
 
 from collections.abc import Callable
 from typing import TYPE_CHECKING
