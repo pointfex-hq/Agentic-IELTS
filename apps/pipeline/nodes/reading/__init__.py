@@ -4,4 +4,9 @@ from collections.abc import Callable
 
 from reading_models import ReadingGenerationState
 
-NODE_REGISTRY: dict[str, Callable[..., ReadingGenerationState]] = {}
+from . import check_passage, write_passage
+
+NODE_REGISTRY: dict[str, Callable[..., ReadingGenerationState]] = {
+    "write_passage": write_passage.write_passage,
+    "check_passage": check_passage.check_passage,
+}
