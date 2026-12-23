@@ -1,0 +1,70 @@
+{
+  "id": "3cfd1a85-c788-5f7b-953a-870adfc60966",
+  "type": "matching_sentence_endings",
+  "instructions": "Complete each sentence with the correct ending, A-D.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "A",
+      "text": "needed more oil."
+    },
+    {
+      "key": "B",
+      "text": "gave too much light."
+    },
+    {
+      "key": "C",
+      "text": "stayed in one town."
+    },
+    {
+      "key": "D",
+      "text": "shared the design with other harbours."
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "29ae4120-4373-55e3-9e69-cb322981b6ac",
+      "number": 1,
+      "type": "matching_sentence_endings",
+      "prompt": {
+        "item": "The crews thought that the lamps"
+      },
+      "correct_answer": "B",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "B",
+        "start_char": 39,
+        "end_char": 68,
+        "quote": "the new lamps were too bright",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "aec90eff-511d-5cf1-96c4-804323d8567d",
+      "number": 2,
+      "type": "matching_sentence_endings",
+      "prompt": {
+        "item": "The designer of the lens"
+      },
+      "correct_answer": "D",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "C",
+        "start_char": 45,
+        "end_char": 79,
+        "quote": "sold the plan to three other ports",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

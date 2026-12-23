@@ -1,0 +1,241 @@
+{
+  "title": "Reading schema sample (general)",
+  "exam_type": "general",
+  "sections": [
+    {
+      "section_no": 1,
+      "instructions": "Read the passage and answer question 1.",
+      "passage": {
+        "id": "a56dfb9e-cfc4-51a0-8b60-fbb92660ad37",
+        "exam_type": "general",
+        "section_no": 1,
+        "title": "New lamps for the harbour",
+        "topic": "local history",
+        "texts": [
+          {
+            "heading": "Harbour notice",
+            "paragraphs": [
+              {
+                "label": "A",
+                "text": "The harbour council replaced its oil lamps in the spring. Two keepers recorded the change in a shared notebook."
+              }
+            ]
+          },
+          {
+            "heading": "Harbour history",
+            "paragraphs": [
+              {
+                "label": "B",
+                "text": "Fishing crews complained at first that the new lamps were too bright. Within a year most of them had changed their minds."
+              },
+              {
+                "label": "C",
+                "text": "Mara Lindqvist, who designed the lens, later sold the plan to three other ports. No record of the price survives."
+              }
+            ]
+          }
+        ],
+        "word_count": 61,
+        "difficulty": 3,
+        "glossary": {
+          "lens": "a curved piece of glass"
+        }
+      },
+      "groups": [
+        {
+          "id": "be32903e-282d-5694-bba8-3c8b1a2718b0",
+          "type": "sentence_completion",
+          "instructions": "Complete the sentence. Write ONE WORD ONLY.",
+          "word_limit": {
+            "max_words": 1,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4e851bc0-6f38-58f3-8841-c82952b04ffb",
+              "number": 1,
+              "type": "sentence_completion",
+              "prompt": {
+                "label": "The change was recorded in a shared"
+              },
+              "correct_answer": "notebook",
+              "accepted_answers": [
+                "notebook"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 90,
+                "end_char": 110,
+                "quote": "in a shared notebook",
+                "role": "supports"
+              },
+              "distractor_note": null,
+              "difficulty": 3,
+              "status": "approved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section_no": 2,
+      "instructions": "Read the passage and answer question 14.",
+      "passage": {
+        "id": "c1f7c183-4555-587a-8bd5-5284cc6a7e21",
+        "exam_type": "general",
+        "section_no": 2,
+        "title": "New lamps for the harbour",
+        "topic": "local history",
+        "texts": [
+          {
+            "heading": "Harbour notice",
+            "paragraphs": [
+              {
+                "label": "A",
+                "text": "The harbour council replaced its oil lamps in the spring. Two keepers recorded the change in a shared notebook."
+              }
+            ]
+          },
+          {
+            "heading": "Harbour history",
+            "paragraphs": [
+              {
+                "label": "B",
+                "text": "Fishing crews complained at first that the new lamps were too bright. Within a year most of them had changed their minds."
+              },
+              {
+                "label": "C",
+                "text": "Mara Lindqvist, who designed the lens, later sold the plan to three other ports. No record of the price survives."
+              }
+            ]
+          }
+        ],
+        "word_count": 61,
+        "difficulty": 3,
+        "glossary": {
+          "lens": "a curved piece of glass"
+        }
+      },
+      "groups": [
+        {
+          "id": "2886bc10-9cc7-5aba-b82d-b1c9e7a59552",
+          "type": "sentence_completion",
+          "instructions": "Complete the sentence. Write ONE WORD ONLY.",
+          "word_limit": {
+            "max_words": 1,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "2d49af24-e448-56b6-a56b-388ad10b379c",
+              "number": 14,
+              "type": "sentence_completion",
+              "prompt": {
+                "label": "The change was recorded in a shared"
+              },
+              "correct_answer": "notebook",
+              "accepted_answers": [
+                "notebook"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 90,
+                "end_char": 110,
+                "quote": "in a shared notebook",
+                "role": "supports"
+              },
+              "distractor_note": null,
+              "difficulty": 3,
+              "status": "approved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section_no": 3,
+      "instructions": "Read the passage and answer question 27.",
+      "passage": {
+        "id": "f0058643-5b08-5919-b567-dda3eea079e7",
+        "exam_type": "general",
+        "section_no": 3,
+        "title": "New lamps for the harbour",
+        "topic": "local history",
+        "texts": [
+          {
+            "heading": null,
+            "paragraphs": [
+              {
+                "label": "A",
+                "text": "The harbour council replaced its oil lamps in the spring. Two keepers recorded the change in a shared notebook."
+              },
+              {
+                "label": "B",
+                "text": "Fishing crews complained at first that the new lamps were too bright. Within a year most of them had changed their minds."
+              },
+              {
+                "label": "C",
+                "text": "Mara Lindqvist, who designed the lens, later sold the plan to three other ports. No record of the price survives."
+              }
+            ]
+          }
+        ],
+        "word_count": 61,
+        "difficulty": 3,
+        "glossary": {
+          "lens": "a curved piece of glass"
+        }
+      },
+      "groups": [
+        {
+          "id": "163e782c-b71c-50fe-bc6b-88282041d1a5",
+          "type": "sentence_completion",
+          "instructions": "Complete the sentence. Write ONE WORD ONLY.",
+          "word_limit": {
+            "max_words": 1,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "0adf3ed5-edf0-5e61-b122-68c4567d4b88",
+              "number": 27,
+              "type": "sentence_completion",
+              "prompt": {
+                "label": "The change was recorded in a shared"
+              },
+              "correct_answer": "notebook",
+              "accepted_answers": [
+                "notebook"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 90,
+                "end_char": 110,
+                "quote": "in a shared notebook",
+                "role": "supports"
+              },
+              "distractor_note": null,
+              "difficulty": 3,
+              "status": "approved"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
