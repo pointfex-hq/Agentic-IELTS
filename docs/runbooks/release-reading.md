@@ -14,28 +14,33 @@
 Tick each item with concrete evidence (CI run URL, commit SHA, or command output) on the final integrated `dev` commit before handing off to the PM.
 
 - [ ] **1. CI green on `dev`**
-  - *Required:* `CI/python (ruff, mypy, pytest)`, `CI/web (eslint, tsc, vitest, build)`, `Listening E2E/playwright`, `Dependency audit`, `scripts/check_markdown_links.py`, and `scripts/check_rulebook.py` all green on the release candidate `dev` commit.
-  - *Current status (pre-integration):* Backend Reading stack PRs (`R-01` #213, `R-03` #214, `R-09` #215, `R-38` #216, `R-10` #217, `R-11` #218, `R-13` #219, `R-42` #220) pass `CI/python`, `CI/web`, and `Listening E2E`. Pre-existing `Dependency audit` advisory on `pillow 13.0.0` (`CVE-2026-137940`) in `dev`'s `uv.lock` must be resolved or allowlisted before release.
+  - *Required:* `CI/python (ruff, mypy, pytest)`, `CI/web (eslint, tsc, vitest, build)`, `Listening E2E/playwright`, `Dependency audit`, `scripts/check_markdown_links.py`, and `scripts/check_rulebook.py` (for both Listening and `docs/rulebook/reading`) all green on the release candidate `dev` commit.
+  - *Current status (pre-integration):* `R-02` (#222) and `R-03` (#214) are merged on `dev`; backend Reading stack PRs (`R-01` #213, `R-09` #215, `R-38` #216, `R-10` #217, `R-11` #218, `R-13` #219, `R-42` #220) are stacked on `dev` with CI verified. Pre-existing `Dependency audit` advisory on `pillow 13.0.0` (`CVE-2026-137940`) in `dev`'s `uv.lock` must be resolved or allowlisted before release.
 - [ ] **2. All blocker bugs closed**
   - *Required:* All Reading P0/blocker issues from the team bug bash (`R-43`) closed and verified on `dev`.
-  - *Current status:* Pending merge of remaining Reading WBS PRs (`R-02`, pipeline `R-15`–`R-24`, frontend `R-28`–`R-37`, seed library `R-40`–`R-41`) and execution of `R-43`.
+  - *Current status:* Pending merge of remaining Reading WBS PRs (`R-04`, `R-05`, `R-07`, pipeline `R-15`–`R-24`, feedback `R-26`, frontend `R-28`–`R-37`, seed library `R-40`–`R-41`) and execution of `R-43`.
 - [ ] **3. Migration `0004` tested on a copy of the real database**
-  - *Required:* Restore a copy of the target database into an isolated database per [restore-database.md](restore-database.md), run `alembic -c apps/api/alembic.ini upgrade head`, and verify existing Listening rows (`tests.module = 'listening'`, `user_*_stats.module = 'listening'`) and constraints stay intact.
-  - *Current status:* Upgrade, downgrade, and Listening data-preservation checks pass on PostgreSQL 16 in CI (`libs/core/tests/db/test_migrations.py`, `test_constraints.py`). Production/staging DB-copy rehearsal still required before cutover.
+  - *Required:* Restore a copy of the target database into an isolated database per [restore-database.md](restore-database.md), run `alembic -c apps/api/alembic.ini upgrade head`, and verify existing Listening rows (`tests.module = 'listening'`, `user_*_stats.module = 'listening'`), all 8 Reading `question_type` enum values, and constraints stay intact.
+  - *Current status:* Upgrade, safe downgrade guard (refuses when Reading data exists), 8 Reading enum inserts, and Listening data-preservation checks pass on PostgreSQL 16 in CI (`libs/core/tests/db/test_migrations.py`, `test_constraints.py`). Production/staging DB-copy rehearsal still required before cutover.
 - [x] **4. Environment variables documented and wired for beta/staging**
   - *Evidence:* `.env.example` lists `READING_EXAM_SECONDS` (default `3600`), `READING_GRACE_SECONDS` (default `10`), and `LLM_MODEL_VALIDATOR_ALT` (optional). `infra/compose.beta.yml` forwards `READING_EXAM_SECONDS` and `READING_GRACE_SECONDS` into `migrate` and `api`. Target staging/production override must still be confirmed by the operator before deploy.
 - [ ] **5. At least 3 published Reading tests**
   - *Required:* At least 3 original Reading tests (covering Academic and General Training) generated, human-reviewed (`POST /api/v1/admin/questions/{id}/approve` for all 40 questions), and published (`POST /api/v1/admin/tests/{id}/publish` with 3 linked passages each).
   - *Current status:* Pending `R-40` (Reading seed library generation) and `R-41` (human review and publication).
-- [ ] **6. Reading E2E tests green**
+- [ ] **6. Reading feedback worker (`R-26`) merged and verified**
+  - *Required:* `R-26` (Reading feedback generation & `TextEvidence` context builder) merged to `dev` and verified on submitted Reading attempts so wrong answers receive `ReadingExplanation` payloads instead of failing in the Listening feedback worker.
+  - *Current status:* Pending `R-26`. Until `R-26` merges, submitting a Reading attempt enqueues the Listening feedback worker, whose `build_context` raises `ValidationError` on `TextEvidence` and stores status `failed` ("unavailable" feedback; see #218). **Reading must not be released before `R-26` lands.**
+- [ ] **7. Reading E2E tests green**
   - *Required:* Playwright Reading end-to-end suite (`R-37`) passes on `dev` covering catalog filtering, split-screen session, 60-minute timer, autosave, submit, band display, and evidence highlight.
   - *Current status:* Pending `R-37` merge.
-- [x] **7. Listening smoke test and E2E green**
+- [x] **8. Listening smoke test and E2E green**
   - *Evidence:* `Listening E2E/playwright` and all existing Listening API/core/pipeline pytest suites pass unchanged across the Reading backend stack. Re-verify on the final integrated `dev` SHA.
-- [x] **8. Runbooks updated and link/Rule Book checks passing**
-  - *Evidence:* `R-42` updated [deploy.md](deploy.md), [rollback.md](rollback.md), [regenerate-api.md](regenerate-api.md), [restore-database.md](restore-database.md), and [validate-docs.md](validate-docs.md), and added `scripts/check_rulebook.py` to `.github/workflows/ci.yml`. Both `scripts/check_markdown_links.py` (0 errors) and `scripts/check_rulebook.py` pass.
-- [x] **9. Rollback plan documented**
-  - *Evidence:* [rollback.md](rollback.md) and [restore-database.md](restore-database.md) document image rollback, `0004` downgrade constraints (`sections.audio_id IS NULL` / Reading data loss warning), and isolated `pg_restore` recovery.
+- [ ] **9. Runbooks updated and link/Rule Book checks passing on `dev`**
+  - *Required:* `R-42` (#220) merged to `dev` with [deploy.md](deploy.md), [rollback.md](rollback.md), [regenerate-api.md](regenerate-api.md), [restore-database.md](restore-database.md), and [validate-docs.md](validate-docs.md) verified, `scripts/check_markdown_links.py` passing, and `scripts/check_rulebook.py` passing for both Listening and `docs/rulebook/reading` (after `R-05` #211 merges).
+  - *Current status:* Updated in stacked PR #220 (`R-42`); unticked until #213, #220, and #211 (`R-05`) merge on `dev`.
+- [ ] **10. Rollback plan documented and verified on `dev`**
+  - *Required:* [rollback.md](rollback.md) and [restore-database.md](restore-database.md) merged on `dev`, matching the `0004` downgrade guard in #213 (refusing downgrade while Reading rows exist and documenting `pg_restore` recovery).
+  - *Current status:* Updated in stacked PR #220 (`R-42`) to match #213; unticked until #213 and #220 merge on `dev`.
 
 ## Beta build verification (`make beta-up`)
 
