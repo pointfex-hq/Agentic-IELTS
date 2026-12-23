@@ -5,11 +5,12 @@ from collections.abc import Iterable, Sequence
 from string import ascii_uppercase
 from unicodedata import normalize
 
+from listening_core.grading.normalize import count_words
 from listening_core.schemas.reading import GENERAL_TEXT_COUNTS, ExamType, PassageText
 
 _GENERAL_RANGES = {1: (600, 800), 2: (650, 850), 3: (800, 1100)}
 _MARKUP = re.compile(
-    r"(?m)[*_\x60#•●◦▪‣\u2043]|~~|\[[^\]]*\]|<[^>]+>|^\s*(?:[-+>]\s|\d+[.)]\s|---+|===+)"
+    r"(?m)[*_\x60#|•●◦▪‣\u2043]|~~|\[[^\]]*\]|<[^>]+>|^\s*(?:[-+>]\s|\d+[.)]\s|---+|===+)"
 )
 
 
@@ -24,7 +25,7 @@ def _words(text: str) -> list[str]:
 
 def word_count(texts: Sequence[PassageText]) -> int:
     """Count paragraph bodies across texts, excluding headings and labels."""
-    return sum(len(_words(p.text)) for text in texts for p in text.paragraphs)
+    return sum(count_words(p.text) for text in texts for p in text.paragraphs)
 
 
 def _windows(words: list[str], size: int) -> set[tuple[str, ...]]:

@@ -65,6 +65,7 @@ def state() -> ReadingGenerationState:
         (draft(labels="AC"), "paragraph_labels"),
         (draft(labels="Ab"), "paragraph_labels"),
         (draft(prefix="**bold**"), "markup"),
+        (draft(prefix="a | b | c"), "markup"),
         (draft(prefix="• item"), "markup"),
         (draft(prefix="[pause]"), "markup"),
         (draft(prefix="\uff24\uff21\uff2d!"), "forbidden_terms"),
@@ -91,6 +92,24 @@ def test_general_texts(state: ReadingGenerationState) -> None:
     state.passage.texts[1].paragraphs[0].label = "A"
     with pytest.raises(PassageCheckError, match="paragraph_labels"):
         check_passage(state)
+
+
+def test_general_word_count_uses_whitespace(state: ReadingGenerationState) -> None:
+    state.exam_type = "general"
+    notice = "A well-known long-term plan costs $4.50 at 10:30. About 1,200 people. The U.S. office."
+    first = Paragraph(label="A", text=notice)  # 14 words under §8.
+    second = Paragraph(label="B", text="river " * 585)
+    state.passage = PassageDraft(
+        texts=[
+            PassageText(heading="Notice", paragraphs=[first]),
+            PassageText(heading="Schedule", paragraphs=[second]),
+        ]
+    )
+    with pytest.raises(PassageCheckError, match=r"\[passage_words\].*got 599"):
+        check_passage(state)
+    second.text += "bank"
+    checked = check_passage(state).passage
+    assert isinstance(checked, CheckedPassage) and checked.word_count == 600
 
 
 def test_boundaries(state: ReadingGenerationState) -> None:
