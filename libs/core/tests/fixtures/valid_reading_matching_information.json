@@ -1,0 +1,66 @@
+{
+  "id": "57b68e97-1a16-5dec-b03f-e11fbba4add5",
+  "type": "matching_information",
+  "instructions": "Which paragraph contains the following information? You may use any letter more than once.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "A",
+      "text": "Paragraph A"
+    },
+    {
+      "key": "B",
+      "text": "Paragraph B"
+    },
+    {
+      "key": "C",
+      "text": "Paragraph C"
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": true,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "68d238b6-c0eb-5bc8-9ba9-0af28b122588",
+      "number": 1,
+      "type": "matching_information",
+      "prompt": {
+        "item": "a reference to written notes"
+      },
+      "correct_answer": "A",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "A",
+        "start_char": 90,
+        "end_char": 110,
+        "quote": "in a shared notebook",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "f4cf080f-b410-5356-81a1-c4b09ee339c9",
+      "number": 2,
+      "type": "matching_information",
+      "prompt": {
+        "item": "a mention of other towns using the design"
+      },
+      "correct_answer": "C",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "C",
+        "start_char": 62,
+        "end_char": 79,
+        "quote": "three other ports",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

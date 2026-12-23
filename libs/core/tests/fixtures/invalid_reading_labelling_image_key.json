@@ -1,0 +1,38 @@
+{
+  "id": "f93cebde-8661-563e-b835-971ff075511d",
+  "type": "diagram_label_completion",
+  "instructions": "Label the diagram. Write ONE WORD ONLY.",
+  "word_limit": {
+    "max_words": 1,
+    "allow_number": false
+  },
+  "options": null,
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "89bf9b86-eaef-5181-80e8-0dfcf2cdf385",
+      "number": 1,
+      "type": "diagram_label_completion",
+      "prompt": {
+        "label": "Part designed by Lindqvist"
+      },
+      "correct_answer": "lens",
+      "accepted_answers": [
+        "lens"
+      ],
+      "evidence": {
+        "paragraph": "C",
+        "start_char": 16,
+        "end_char": 37,
+        "quote": "who designed the lens",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

@@ -947,6 +947,8 @@
           "distractor_trap",
           "paraphrase_miss",
           "missed_signpost",
+          "tfng_confusion",
+          "main_idea_miss",
           "other"
         ],
         "title": "ErrorTag",
@@ -1413,7 +1415,15 @@
           "matching",
           "map_labelling",
           "plan_labelling",
-          "diagram_labelling"
+          "diagram_labelling",
+          "true_false_not_given",
+          "yes_no_not_given",
+          "matching_headings",
+          "matching_information",
+          "matching_features",
+          "matching_sentence_endings",
+          "summary_completion_bank",
+          "diagram_label_completion"
         ],
         "title": "QuestionType",
         "type": "string"

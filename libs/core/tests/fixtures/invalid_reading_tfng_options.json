@@ -1,0 +1,90 @@
+{
+  "id": "d66ab5d7-5bdf-51bc-a651-ad4d18c701f8",
+  "type": "true_false_not_given",
+  "instructions": "Do the statements agree with the passage? Choose True, False or Not given.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "TRUE",
+      "text": "True"
+    },
+    {
+      "key": "FALSE",
+      "text": "False"
+    },
+    {
+      "key": "NOT_GIVEN",
+      "text": "Not given"
+    },
+    {
+      "key": "MAYBE",
+      "text": "Maybe"
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "74bfe391-f852-5973-afa7-ff61f5d86a17",
+      "number": 1,
+      "type": "true_false_not_given",
+      "prompt": {
+        "statement": "The lamps were changed in spring."
+      },
+      "correct_answer": "TRUE",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "A",
+        "start_char": 20,
+        "end_char": 56,
+        "quote": "replaced its oil lamps in the spring",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "e608fa5f-4302-55e7-b216-014862f82f3c",
+      "number": 2,
+      "type": "true_false_not_given",
+      "prompt": {
+        "statement": "Most crews still disliked the lamps a year later."
+      },
+      "correct_answer": "FALSE",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "B",
+        "start_char": 84,
+        "end_char": 120,
+        "quote": "most of them had changed their minds",
+        "role": "contradicts"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "daf768a5-94b2-5bb0-8b0e-5283807c4864",
+      "number": 3,
+      "type": "true_false_not_given",
+      "prompt": {
+        "statement": "The plan was sold for a high price."
+      },
+      "correct_answer": "NOT_GIVEN",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "C",
+        "start_char": 81,
+        "end_char": 112,
+        "quote": "No record of the price survives",
+        "role": "anchor"
+      },
+      "distractor_note": "The passage says the price is unknown.",
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}
