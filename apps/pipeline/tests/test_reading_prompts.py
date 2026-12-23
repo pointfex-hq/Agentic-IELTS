@@ -134,6 +134,7 @@ def test_passage_prompt_states_the_shared_rules(name: str) -> None:
         "Never use any entry of forbidden_terms",
         "Include natural distractors",
         "Give every paragraph at least the number of words stated below",
+        "keep the parts that were right, and do not make the passage shorter",
         "none are left over for the last one",
         "Do not use markdown",
         "PassageDraft",
