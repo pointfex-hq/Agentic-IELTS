@@ -10,6 +10,8 @@
         "distractor_trap",
         "paraphrase_miss",
         "missed_signpost",
+        "tfng_confusion",
+        "main_idea_miss",
         "other"
       ],
       "title": "ErrorTag",

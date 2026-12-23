@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from listening_core.schemas.question_bank import QuestionType
+from listening_core.schemas.question_bank import LISTENING_TYPES
 
 DEFAULT_DIR = Path(__file__).resolve().parents[1] / "docs" / "rulebook"
 
@@ -106,7 +106,7 @@ def load(directory: Path) -> dict[str, str]:
 def main(argv: list[str]) -> int:
     directory = Path(argv[1]) if len(argv) > 1 else DEFAULT_DIR
     files = load(directory)
-    errors = check(files, [t.value for t in QuestionType])
+    errors = check(files, sorted(t.value for t in LISTENING_TYPES))
     for error in errors:
         print(error)
     if errors:

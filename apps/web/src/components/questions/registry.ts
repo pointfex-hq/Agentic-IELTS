@@ -6,6 +6,10 @@ import { PromptCompletion } from "./completion/prompt";
 import { TemplateCompletion } from "./completion/template";
 import type { QuestionRendererComponent, QuestionRendererProps, QuestionType } from "./types";
 
+function UnsupportedQuestionType({ group }: QuestionRendererProps) {
+  return createElement("p", { role: "alert", className: "rounded border border-line p-3 text-ink" }, "Unsupported question type: " + group.type);
+}
+
 export const questionRendererRegistry: Record<QuestionType, QuestionRendererComponent> = {
   form_completion: TemplateCompletion,
   note_completion: TemplateCompletion,
@@ -20,11 +24,20 @@ export const questionRendererRegistry: Record<QuestionType, QuestionRendererComp
   map_labelling: Labelling,
   plan_labelling: Labelling,
   diagram_labelling: Labelling,
+  // Reading types: placeholders until their renderers exist.
+  true_false_not_given: UnsupportedQuestionType, // TODO(R-31)
+  yes_no_not_given: UnsupportedQuestionType, // TODO(R-31)
+  matching_headings: UnsupportedQuestionType, // TODO(R-32)
+  matching_information: UnsupportedQuestionType, // TODO(R-32)
+  matching_features: UnsupportedQuestionType, // TODO(R-32)
+  matching_sentence_endings: UnsupportedQuestionType, // TODO(R-32)
+  summary_completion_bank: UnsupportedQuestionType, // TODO(R-33)
+  diagram_label_completion: UnsupportedQuestionType, // TODO(R-45)
 };
 
 /** Mount once per question group (MASTER_CONTEXT §12). */
 export function QuestionRenderer(props: QuestionRendererProps) {
   const type = props.group.type;
   if (Object.hasOwn(questionRendererRegistry, type)) return createElement(questionRendererRegistry[type], props);
-  return createElement("p", { role: "alert", className: "rounded border border-line p-3 text-ink" }, "Unsupported question type: " + type);
+  return createElement(UnsupportedQuestionType, props);
 }

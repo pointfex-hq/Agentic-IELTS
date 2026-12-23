@@ -1,0 +1,23 @@
+{
+  "id": "c1f7c183-4555-587a-8bd5-5284cc6a7e21",
+  "exam_type": "general",
+  "section_no": 2,
+  "title": "New lamps for the harbour",
+  "topic": "local history",
+  "texts": [
+    {
+      "heading": "Harbour notice",
+      "paragraphs": [
+        {
+          "label": "A",
+          "text": "The harbour council replaced its oil lamps in the spring. Two keepers recorded the change in a shared notebook."
+        }
+      ]
+    }
+  ],
+  "word_count": 61,
+  "difficulty": 3,
+  "glossary": {
+    "lens": "a curved piece of glass"
+  }
+}

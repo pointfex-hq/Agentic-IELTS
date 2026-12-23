@@ -9,6 +9,7 @@ from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.grading import ReasonCode
 from listening_core.schemas.question_bank import (
     CHOICE_ANSWER_TYPES,
+    LISTENING_TYPES,
     TEXT_ANSWER_TYPES,
     QuestionGroup,
     QuestionType,
@@ -23,7 +24,7 @@ def _group(kind: QuestionType) -> QuestionGroup:
     )
 
 
-@pytest.mark.parametrize("kind", sorted(TEXT_ANSWER_TYPES))
+@pytest.mark.parametrize("kind", sorted(TEXT_ANSWER_TYPES & LISTENING_TYPES))
 def test_text_question_types(kind: QuestionType) -> None:
     group = _group(kind)
     question = group.questions[0]
@@ -43,7 +44,7 @@ def test_text_question_types(kind: QuestionType) -> None:
         assert grade.is_correct is (reason == ReasonCode.CORRECT)
 
 
-@pytest.mark.parametrize("kind", sorted(CHOICE_ANSWER_TYPES))
+@pytest.mark.parametrize("kind", sorted(CHOICE_ANSWER_TYPES & LISTENING_TYPES))
 def test_choice_question_types(kind: QuestionType) -> None:
     group = _group(kind)
     question = group.questions[0]
@@ -180,7 +181,7 @@ def test_attempt_keeps_group_order_and_ignores_unknown_answers() -> None:
 
 def test_forty_question_attempt_finishes_within_fifty_milliseconds() -> None:
     kinds = [
-        *QuestionType,
+        *LISTENING_TYPES,
         QuestionType.FLOW_CHART_COMPLETION,
         QuestionType.FORM_COMPLETION,
         QuestionType.MAP_LABELLING,
