@@ -18,6 +18,7 @@ from listening_core.db.models import (
     Passage,
     ProcessedAttempt,
     Question,
+    QuestionGroup,
     Section,
     User,
     UserErrorStats,
@@ -318,3 +319,67 @@ def test_stats_unique_keys_are_scoped_per_module(db: Session) -> None:
     with pytest.raises(IntegrityError), db.begin_nested():
         db.add(UserErrorStats(user_id=user.id, error_tag="spelling", count=1, module="reading"))
         db.flush()
+
+
+def test_all_reading_question_types_can_be_inserted(db: Session) -> None:
+    """Migration 0004 extends PostgreSQL enum `question_type` with all 8 Reading types (§R2)."""
+    reading_types = [
+        QuestionType.TRUE_FALSE_NOT_GIVEN,
+        QuestionType.YES_NO_NOT_GIVEN,
+        QuestionType.MATCHING_HEADINGS,
+        QuestionType.MATCHING_INFORMATION,
+        QuestionType.MATCHING_FEATURES,
+        QuestionType.MATCHING_SENTENCE_ENDINGS,
+        QuestionType.SUMMARY_COMPLETION_BANK,
+        QuestionType.DIAGRAM_LABEL_COMPLETION,
+    ]
+    reading_test = ListeningTest(
+        title="Reading Types Test",
+        status="draft",
+        blueprint={},
+        module="reading",
+        exam_type="academic",
+    )
+    passage = Passage(
+        exam_type="academic",
+        section_no=1,
+        title="All Types Passage",
+        topic="science",
+        texts=[{"heading": None, "paragraphs": [{"label": "A", "text": "Paragraph A."}]}],
+        word_count=800,
+        difficulty=3,
+        status="draft",
+    )
+    db.add_all([reading_test, passage])
+    db.flush()
+
+    section = Section(
+        test_id=reading_test.id,
+        section_no=1,
+        audio_id=None,
+        passage_id=passage.id,
+        instructions="Read the passage.",
+    )
+    db.add(section)
+    db.flush()
+
+    for pos, qtype in enumerate(reading_types, start=1):
+        db.add(
+            QuestionGroup(
+                section_id=section.id,
+                position=pos,
+                type=qtype,
+                instructions=f"Group {pos}",
+                allow_reuse=False,
+            )
+        )
+    db.flush()
+
+    stored = list(
+        db.scalars(
+            select(QuestionGroup.type)
+            .where(QuestionGroup.section_id == section.id)
+            .order_by(QuestionGroup.position)
+        )
+    )
+    assert stored == reading_types
