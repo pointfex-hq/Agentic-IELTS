@@ -1,0 +1,1158 @@
+{
+  "title": "General Training Reading sample",
+  "exam_type": "general",
+  "sections": [
+    {
+      "section_no": 1,
+      "instructions": "Read the passage and answer questions 1 to 13.",
+      "passage": {
+        "id": "4a7d0002-154b-4020-802b-000000000001",
+        "exam_type": "general",
+        "section_no": 1,
+        "title": "Services around Harbour Square",
+        "topic": "Community facilities",
+        "texts": [
+          {
+            "heading": "Harbour Library equipment loans",
+            "paragraphs": [
+              {
+                "label": "A",
+                "text": "Harbour Library lends members a folding trolley or a hand pump. Book a trolley using the online form. You can ask for a pump on the day. Collect either item at the side desk and show your membership card. The loan lasts two days, and the desk confirms the return date when you collect."
+              },
+              {
+                "label": "B",
+                "text": "Mina can change a reservation before collection. Tari shows borrowers how to unfold a trolley and fits a clip to hold it closed. Take items back to the return hatch, which closes at six. Write your phone number on the tag if you find that a borrowed item's label has come loose."
+              }
+            ]
+          },
+          {
+            "heading": "Alder Square bicycle stand",
+            "paragraphs": [
+              {
+                "label": "C",
+                "text": "The Alder Square stand has a covered space where anyone can make a small bicycle repair. Put your bicycle next to the yellow line while waiting. Jules puts a metal tag on each basket left at the stand. Borrow tools from the tray and return them before you go."
+              },
+              {
+                "label": "D",
+                "text": "Oren adjusts brakes and points out tyre damage. Test borrowed lamps only inside the shelter, where a socket is available. The stand holds a box of spare lamps behind the counter. Bring it to the attention of a volunteer if one of the lamps fails to switch on."
+              }
+            ]
+          }
+        ],
+        "word_count": 203,
+        "difficulty": 2
+      },
+      "groups": [
+        {
+          "id": "4a7d0002-154b-4020-802b-000000000002",
+          "type": "matching_information",
+          "instructions": "Match each detail to the paragraph that contains it. A letter may be used more than once.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "Paragraph A"
+            },
+            {
+              "key": "B",
+              "text": "Paragraph B"
+            },
+            {
+              "key": "C",
+              "text": "Paragraph C"
+            },
+            {
+              "key": "D",
+              "text": "Paragraph D"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": true,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000003",
+              "number": 1,
+              "type": "matching_information",
+              "prompt": {
+                "item": "The location of replacement lights"
+              },
+              "correct_answer": "D",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 122,
+                "end_char": 178,
+                "quote": "The stand holds a box of spare lamps behind the counter.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000004",
+              "number": 2,
+              "type": "matching_information",
+              "prompt": {
+                "item": "A closing time for returning items"
+              },
+              "correct_answer": "B",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 129,
+                "end_char": 186,
+                "quote": "Take items back to the return hatch, which closes at six.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000005",
+              "number": 3,
+              "type": "matching_information",
+              "prompt": {
+                "item": "What a borrower must show when collecting equipment"
+              },
+              "correct_answer": "A",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 178,
+                "end_char": 203,
+                "quote": "show your membership card",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000006",
+              "number": 4,
+              "type": "matching_information",
+              "prompt": {
+                "item": "What to record if a label is loose"
+              },
+              "correct_answer": "B",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 187,
+                "end_char": 278,
+                "quote": "Write your phone number on the tag if you find that a borrowed item's label has come loose.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            }
+          ]
+        },
+        {
+          "id": "4a7d0002-154b-4020-802b-000000000007",
+          "type": "matching_features",
+          "instructions": "Match each duty to the person who carries it out. A letter may be used more than once.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "Mina"
+            },
+            {
+              "key": "B",
+              "text": "Tari"
+            },
+            {
+              "key": "C",
+              "text": "Jules"
+            },
+            {
+              "key": "D",
+              "text": "Oren"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": true,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000008",
+              "number": 5,
+              "type": "matching_features",
+              "prompt": {
+                "item": "Secures an item so it stays folded"
+              },
+              "correct_answer": "B",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 49,
+                "end_char": 128,
+                "quote": "Tari shows borrowers how to unfold a trolley and fits a clip to hold it closed.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000009",
+              "number": 6,
+              "type": "matching_features",
+              "prompt": {
+                "item": "Marks baskets left behind"
+              },
+              "correct_answer": "C",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 145,
+                "end_char": 201,
+                "quote": "Jules puts a metal tag on each basket left at the stand.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000000a",
+              "number": 7,
+              "type": "matching_features",
+              "prompt": {
+                "item": "Makes a change to an existing booking"
+              },
+              "correct_answer": "A",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 0,
+                "end_char": 48,
+                "quote": "Mina can change a reservation before collection.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000000b",
+              "number": 8,
+              "type": "matching_features",
+              "prompt": {
+                "item": "Demonstrates how to open loan equipment"
+              },
+              "correct_answer": "B",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 49,
+                "end_char": 93,
+                "quote": "Tari shows borrowers how to unfold a trolley",
+                "role": "supports"
+              },
+              "difficulty": 2
+            }
+          ]
+        },
+        {
+          "id": "4a7d0002-154b-4020-802b-00000000000c",
+          "type": "short_answer",
+          "instructions": "Answer the questions. Write no more than two words from the texts for each answer.",
+          "word_limit": {
+            "max_words": 2,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000000d",
+              "number": 9,
+              "type": "short_answer",
+              "prompt": {
+                "label": "What should you use to reserve a trolley?"
+              },
+              "correct_answer": "online form",
+              "accepted_answers": [
+                "online form"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 64,
+                "end_char": 101,
+                "quote": "Book a trolley using the online form.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000000e",
+              "number": 10,
+              "type": "short_answer",
+              "prompt": {
+                "label": "Where do you pick up a loan?"
+              },
+              "correct_answer": "side desk",
+              "accepted_answers": [
+                "side desk"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 137,
+                "end_char": 173,
+                "quote": "Collect either item at the side desk",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000000f",
+              "number": 11,
+              "type": "short_answer",
+              "prompt": {
+                "label": "How long can you borrow the equipment for?"
+              },
+              "correct_answer": "two days",
+              "accepted_answers": [
+                "two days"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 205,
+                "end_char": 228,
+                "quote": "The loan lasts two days",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000010",
+              "number": 12,
+              "type": "short_answer",
+              "prompt": {
+                "label": "What shows where to leave your bicycle while you wait?"
+              },
+              "correct_answer": "yellow line",
+              "accepted_answers": [
+                "yellow line"
+              ],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 89,
+                "end_char": 144,
+                "quote": "Put your bicycle next to the yellow line while waiting.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000011",
+              "number": 13,
+              "type": "short_answer",
+              "prompt": {
+                "label": "Where should you check that a borrowed lamp works?"
+              },
+              "correct_answer": "shelter",
+              "accepted_answers": [
+                "shelter"
+              ],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 48,
+                "end_char": 91,
+                "quote": "Test borrowed lamps only inside the shelter",
+                "role": "supports"
+              },
+              "difficulty": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section_no": 2,
+      "instructions": "Read the passage and answer questions 14 to 26.",
+      "passage": {
+        "id": "4a7d0002-154b-4020-802b-000000000012",
+        "exam_type": "general",
+        "section_no": 2,
+        "title": "A shift in the museum print studio",
+        "topic": "Workplace instructions",
+        "texts": [
+          {
+            "heading": "Starting a shift",
+            "paragraphs": [
+              {
+                "label": "A",
+                "text": "The Ridge Museum's print studio opens to staff at eight. Put personal bags in a locker before going to the workroom. Go to the sign-in station and attach a green badge to your apron. The badge lets other staff know that you are joining a supervised shift. A trainer gives new starters a brush and a pair of gloves."
+              },
+              {
+                "label": "B",
+                "text": "Start at the small press if the black mark on the floor is visible. If boxes cover it, ask the trainer to clear them before moving any equipment. Read the day's job sheet to check the paper size. Write the name of the shift supervisor in the top right corner."
+              }
+            ]
+          },
+          {
+            "heading": "Closing and dispatch",
+            "paragraphs": [
+              {
+                "label": "C",
+                "text": "At the end of a run, put unused paper on the top shelf. Take wet cloths to the sink. Collect any spare labels in a jar and note the number on the tally card. Turn off the desk lamp before walking back to the office."
+              },
+              {
+                "label": "D",
+                "text": "Deliver completed packs to the trolley beside the goods lift. Clip the yellow slip onto the front of each pack so the night team can see what was printed. If the trolley is full, leave the packs on the steel bench and telephone the duty clerk."
+              }
+            ]
+          }
+        ],
+        "word_count": 200,
+        "difficulty": 3
+      },
+      "groups": [
+        {
+          "id": "4a7d0002-154b-4020-802b-000000000013",
+          "type": "matching_sentence_endings",
+          "instructions": "Choose the best ending for each sentence. Use each ending at most once.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "count the number of pages per pack."
+            },
+            {
+              "key": "B",
+              "text": "recognise who is working under supervision."
+            },
+            {
+              "key": "C",
+              "text": "move the obstruction out of the way."
+            },
+            {
+              "key": "D",
+              "text": "see what the pack contains."
+            },
+            {
+              "key": "E",
+              "text": "record how many unused labels were collected."
+            },
+            {
+              "key": "F",
+              "text": "arrange for the print studio to open earlier."
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000014",
+              "number": 14,
+              "type": "matching_sentence_endings",
+              "prompt": {
+                "item": "By wearing the badge, a new starter helps colleagues to"
+              },
+              "correct_answer": "B",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 183,
+                "end_char": 255,
+                "quote": "The badge lets other staff know that you are joining a supervised shift.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000015",
+              "number": 15,
+              "type": "matching_sentence_endings",
+              "prompt": {
+                "item": "If boxes hide the mark on the floor, ask the trainer to"
+              },
+              "correct_answer": "C",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 68,
+                "end_char": 145,
+                "quote": "If boxes cover it, ask the trainer to clear them before moving any equipment.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000016",
+              "number": 16,
+              "type": "matching_sentence_endings",
+              "prompt": {
+                "item": "The tally card is used to"
+              },
+              "correct_answer": "E",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 85,
+                "end_char": 157,
+                "quote": "Collect any spare labels in a jar and note the number on the tally card.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000017",
+              "number": 17,
+              "type": "matching_sentence_endings",
+              "prompt": {
+                "item": "The coloured slip allows the next shift to"
+              },
+              "correct_answer": "D",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 111,
+                "end_char": 153,
+                "quote": "so the night team can see what was printed",
+                "role": "supports"
+              },
+              "difficulty": 3
+            }
+          ]
+        },
+        {
+          "id": "4a7d0002-154b-4020-802b-000000000018",
+          "type": "note_completion",
+          "instructions": "Complete the notes. Write no more than two words from the texts for each answer.",
+          "word_limit": {
+            "max_words": 2,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": "### Before printing\n- Store personal bags in a {{Q:4a7d0002-154b-4020-802b-000000000019}}.\n- Fasten the badge to your {{Q:4a7d0002-154b-4020-802b-00000000001a}}.\n- The trainer hands out a brush and {{Q:4a7d0002-154b-4020-802b-00000000001b}}.\n- The trainer clears boxes from the marking by the {{Q:4a7d0002-154b-4020-802b-00000000001c}}.\n- Confirm the {{Q:4a7d0002-154b-4020-802b-00000000001d}} on the job sheet.",
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000019",
+              "number": 18,
+              "type": "note_completion",
+              "prompt": {
+                "label": "Storage for bags"
+              },
+              "correct_answer": "locker",
+              "accepted_answers": [
+                "locker"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 57,
+                "end_char": 86,
+                "quote": "Put personal bags in a locker",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000001a",
+              "number": 19,
+              "type": "note_completion",
+              "prompt": {
+                "label": "Badge attachment"
+              },
+              "correct_answer": "apron",
+              "accepted_answers": [
+                "apron"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 147,
+                "end_char": 181,
+                "quote": "attach a green badge to your apron",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000001b",
+              "number": 20,
+              "type": "note_completion",
+              "prompt": {
+                "label": "Item handed out in a pair"
+              },
+              "correct_answer": "gloves",
+              "accepted_answers": [
+                "gloves"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 297,
+                "end_char": 313,
+                "quote": "a pair of gloves",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000001c",
+              "number": 21,
+              "type": "note_completion",
+              "prompt": {
+                "label": "Machine by the marking"
+              },
+              "correct_answer": "small press",
+              "accepted_answers": [
+                "small press"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 0,
+                "end_char": 67,
+                "quote": "Start at the small press if the black mark on the floor is visible.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000001d",
+              "number": 22,
+              "type": "note_completion",
+              "prompt": {
+                "label": "Detail on the job sheet"
+              },
+              "correct_answer": "paper size",
+              "accepted_answers": [
+                "paper size"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 146,
+                "end_char": 195,
+                "quote": "Read the day's job sheet to check the paper size.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            }
+          ]
+        },
+        {
+          "id": "4a7d0002-154b-4020-802b-00000000001e",
+          "type": "summary_completion",
+          "instructions": "Complete the summary. Write no more than two words from the texts for each answer.",
+          "word_limit": {
+            "max_words": 2,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": "Move the remaining paper to the {{Q:4a7d0002-154b-4020-802b-00000000001f}} and take the damp cloths to the {{Q:4a7d0002-154b-4020-802b-000000000020}}. Switch off the {{Q:4a7d0002-154b-4020-802b-000000000021}} before returning to the office. If there is no room on the trolley, contact the {{Q:4a7d0002-154b-4020-802b-000000000022}}.",
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000001f",
+              "number": 23,
+              "type": "summary_completion",
+              "prompt": {
+                "label": "Place to store unused paper"
+              },
+              "correct_answer": "top shelf",
+              "accepted_answers": [
+                "top shelf"
+              ],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 21,
+                "end_char": 54,
+                "quote": "put unused paper on the top shelf",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000020",
+              "number": 24,
+              "type": "summary_completion",
+              "prompt": {
+                "label": "Place for damp cloths"
+              },
+              "correct_answer": "sink",
+              "accepted_answers": [
+                "sink"
+              ],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 56,
+                "end_char": 84,
+                "quote": "Take wet cloths to the sink.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000021",
+              "number": 25,
+              "type": "summary_completion",
+              "prompt": {
+                "label": "What to switch off"
+              },
+              "correct_answer": "desk lamp",
+              "accepted_answers": [
+                "desk lamp"
+              ],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 158,
+                "end_char": 180,
+                "quote": "Turn off the desk lamp",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000022",
+              "number": 26,
+              "type": "summary_completion",
+              "prompt": {
+                "label": "Person to contact if the trolley is full"
+              },
+              "correct_answer": "duty clerk",
+              "accepted_answers": [
+                "duty clerk"
+              ],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 218,
+                "end_char": 242,
+                "quote": "telephone the duty clerk",
+                "role": "supports"
+              },
+              "difficulty": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section_no": 3,
+      "instructions": "Read the passage and answer questions 27 to 40.",
+      "passage": {
+        "id": "4a7d0002-154b-4020-802b-000000000023",
+        "exam_type": "general",
+        "section_no": 3,
+        "title": "What a repair workshop counts",
+        "topic": "Community repair",
+        "texts": [
+          {
+            "heading": null,
+            "paragraphs": [
+              {
+                "label": "A",
+                "text": "On Friday evenings a workshop in Birch Lane opens its long table to anyone who wants to repair a household item. Lila, the founder, started with a borrowed toolbox in the old post office. She advertised through a notice in the market. By the third month she had enough volunteers to add a Saturday session."
+              },
+              {
+                "label": "B",
+                "text": "Each visitor picks up a numbered card and writes the item's fault in a ledger. A volunteer then checks whether the repair can be done at the table. Items that need a new electrical cable go to a licensed shop. The team keeps a particular space clear for people who come with pushchairs."
+              },
+              {
+                "label": "C",
+                "text": "The organisers used to count the number of repaired items, but that missed much of the workshop's aim. They now give people a short survey about changes they can make at home. Reported changes include oiling a hinge before it jams and sewing the edge of a loose lining before it tears."
+              },
+              {
+                "label": "D",
+                "text": "The council offered newer tools last winter. The group asked for a second lamp instead, because evening visitors often had to wait for the brightest spot at the table. A receipt is pinned to the noticeboard so that the next organiser can check the cost."
+              }
+            ]
+          }
+        ],
+        "word_count": 205,
+        "difficulty": 4
+      },
+      "groups": [
+        {
+          "id": "4a7d0002-154b-4020-802b-000000000024",
+          "type": "true_false_not_given",
+          "instructions": "Do the statements agree with the information in the passage?",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "TRUE",
+              "text": "True"
+            },
+            {
+              "key": "FALSE",
+              "text": "False"
+            },
+            {
+              "key": "NOT_GIVEN",
+              "text": "Not given"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000025",
+              "number": 27,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "A market trader lent Lila the toolbox."
+              },
+              "correct_answer": "NOT_GIVEN",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 113,
+                "end_char": 187,
+                "quote": "Lila, the founder, started with a borrowed toolbox in the old post office.",
+                "role": "anchor"
+              },
+              "difficulty": 4,
+              "distractor_note": "The toolbox was borrowed, and its owner is unspecified."
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000026",
+              "number": 28,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "Having enough volunteers allowed Lila to add a weekend session."
+              },
+              "correct_answer": "TRUE",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 235,
+                "end_char": 306,
+                "quote": "By the third month she had enough volunteers to add a Saturday session.",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000027",
+              "number": 29,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The workshop replaces damaged electrical cables at its own table."
+              },
+              "correct_answer": "FALSE",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 148,
+                "end_char": 209,
+                "quote": "Items that need a new electrical cable go to a licensed shop.",
+                "role": "contradicts"
+              },
+              "difficulty": 4,
+              "distractor_note": "Those items are referred to a licensed shop."
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000028",
+              "number": 30,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The workshop reserves space for visitors with pushchairs."
+              },
+              "correct_answer": "TRUE",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 210,
+                "end_char": 286,
+                "quote": "The team keeps a particular space clear for people who come with pushchairs.",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000029",
+              "number": 31,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The tally of finished repairs is still the workshop's only measure of its work."
+              },
+              "correct_answer": "FALSE",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 0,
+                "end_char": 138,
+                "quote": "The organisers used to count the number of repaired items, but that missed much of the workshop's aim. They now give people a short survey",
+                "role": "contradicts"
+              },
+              "difficulty": 4,
+              "distractor_note": "The workshop now asks about changes visitors make at home."
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000002a",
+              "number": 32,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The receipt is replaced every month."
+              },
+              "correct_answer": "NOT_GIVEN",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 168,
+                "end_char": 206,
+                "quote": "A receipt is pinned to the noticeboard",
+                "role": "anchor"
+              },
+              "difficulty": 4,
+              "distractor_note": "The passage describes where the receipt is kept without giving a replacement schedule."
+            }
+          ]
+        },
+        {
+          "id": "4a7d0002-154b-4020-802b-00000000002b",
+          "type": "table_completion",
+          "instructions": "Complete the table. Write no more than three words from the passage for each answer.",
+          "word_limit": {
+            "max_words": 3,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": "| Part of the workshop | Detail |\n| --- | --- |\n| Regular weekday session | {{Q:4a7d0002-154b-4020-802b-00000000002c}} |\n| First venue | {{Q:4a7d0002-154b-4020-802b-00000000002d}} |\n| Check-in item | {{Q:4a7d0002-154b-4020-802b-00000000002e}} |\n| Feedback tool | {{Q:4a7d0002-154b-4020-802b-00000000002f}} |",
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000002c",
+              "number": 33,
+              "type": "table_completion",
+              "prompt": {
+                "label": "Regular weekday session"
+              },
+              "correct_answer": "Friday evenings",
+              "accepted_answers": [
+                "Friday evenings"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 0,
+                "end_char": 49,
+                "quote": "On Friday evenings a workshop in Birch Lane opens",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000002d",
+              "number": 34,
+              "type": "table_completion",
+              "prompt": {
+                "label": "First venue"
+              },
+              "correct_answer": "old post office",
+              "accepted_answers": [
+                "old post office"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 164,
+                "end_char": 186,
+                "quote": "in the old post office",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000002e",
+              "number": 35,
+              "type": "table_completion",
+              "prompt": {
+                "label": "Check-in item"
+              },
+              "correct_answer": "numbered card",
+              "accepted_answers": [
+                "numbered card"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 0,
+                "end_char": 37,
+                "quote": "Each visitor picks up a numbered card",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-00000000002f",
+              "number": 36,
+              "type": "table_completion",
+              "prompt": {
+                "label": "Feedback tool"
+              },
+              "correct_answer": "short survey",
+              "accepted_answers": [
+                "short survey"
+              ],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 103,
+                "end_char": 138,
+                "quote": "They now give people a short survey",
+                "role": "supports"
+              },
+              "difficulty": 4
+            }
+          ]
+        },
+        {
+          "id": "4a7d0002-154b-4020-802b-000000000030",
+          "type": "mcq_single",
+          "instructions": "Choose the correct answer.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "To learn what visitors do differently at home"
+            },
+            {
+              "key": "B",
+              "text": "To estimate how much a licensed shop charges"
+            },
+            {
+              "key": "C",
+              "text": "To find out which tools staff borrow"
+            },
+            {
+              "key": "D",
+              "text": "To decide whether the Saturday session is too long"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000031",
+              "number": 37,
+              "type": "mcq_single",
+              "prompt": {
+                "stem": "What is the purpose of the workshop's newer feedback method?"
+              },
+              "correct_answer": "A",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 103,
+                "end_char": 175,
+                "quote": "They now give people a short survey about changes they can make at home.",
+                "role": "supports"
+              },
+              "difficulty": 4
+            }
+          ]
+        },
+        {
+          "id": "4a7d0002-154b-4020-802b-000000000032",
+          "type": "mcq_single",
+          "instructions": "Choose the correct answer.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "To replace a broken street light"
+            },
+            {
+              "key": "B",
+              "text": "To make storage labels easier to read in the morning"
+            },
+            {
+              "key": "C",
+              "text": "To reduce the wait for a well-lit place to work"
+            },
+            {
+              "key": "D",
+              "text": "To show people where to queue outside"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000033",
+              "number": 38,
+              "type": "mcq_single",
+              "prompt": {
+                "stem": "Why did the group request another lamp?"
+              },
+              "correct_answer": "C",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 96,
+                "end_char": 166,
+                "quote": "evening visitors often had to wait for the brightest spot at the table",
+                "role": "supports"
+              },
+              "difficulty": 4
+            }
+          ]
+        },
+        {
+          "id": "4a7d0002-154b-4020-802b-000000000034",
+          "type": "sentence_completion",
+          "instructions": "Complete the sentences. Write one word from the passage for each answer.",
+          "word_limit": {
+            "max_words": 1,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000035",
+              "number": 39,
+              "type": "sentence_completion",
+              "prompt": {
+                "label": "One example of preventive care is lubricating a ____."
+              },
+              "correct_answer": "hinge",
+              "accepted_answers": [
+                "hinge"
+              ],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 201,
+                "end_char": 230,
+                "quote": "oiling a hinge before it jams",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0002-154b-4020-802b-000000000036",
+              "number": 40,
+              "type": "sentence_completion",
+              "prompt": {
+                "label": "The next organiser can find the receipt on the ____."
+              },
+              "correct_answer": "noticeboard",
+              "accepted_answers": [
+                "noticeboard"
+              ],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 168,
+                "end_char": 206,
+                "quote": "A receipt is pinned to the noticeboard",
+                "role": "supports"
+              },
+              "difficulty": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

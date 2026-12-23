@@ -1,0 +1,1190 @@
+{
+  "title": "Academic Reading sample",
+  "exam_type": "academic",
+  "sections": [
+    {
+      "section_no": 1,
+      "instructions": "Read the passage and answer questions 1 to 13.",
+      "passage": {
+        "id": "4a7d0001-154b-4020-801b-000000000001",
+        "exam_type": "academic",
+        "section_no": 1,
+        "title": "A small trial on a coastal roof",
+        "topic": "Urban microclimates",
+        "texts": [
+          {
+            "heading": null,
+            "paragraphs": [
+              {
+                "label": "A",
+                "text": "When the weather station at a coastal college was moved to a lower roof, its team used the chance to compare trays planted with moss. Each tray stood on felt pads rather than directly on the metal roof. The pads kept air moving underneath. The team put the sensors along the outer edge of each tray, where they could be reached without disturbing the plants."
+              },
+              {
+                "label": "B",
+                "text": "Half the trays sat above ceramic tiles, and half above a sheet of bare aluminium. The students took readings in the afternoon because by then the two surfaces had warmed at different rates. They logged the temperature with a portable meter and left the trays where they were until the next measurement."
+              },
+              {
+                "label": "C",
+                "text": "A storm interrupted the trial just as the moss began to spread. Three trays tipped over, and their readings were removed from the analysis. The researchers ran a second trial in spring with heavier trays. They treated the results as a local comparison, since shade and salt carried by the wind could differ at another site."
+              }
+            ]
+          }
+        ],
+        "word_count": 173,
+        "difficulty": 2
+      },
+      "groups": [
+        {
+          "id": "4a7d0001-154b-4020-801b-000000000002",
+          "type": "matching_headings",
+          "instructions": "Choose the best heading for each paragraph. Each heading may be used once.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "i",
+              "text": "Setting up trays for easy access"
+            },
+            {
+              "key": "ii",
+              "text": "Timing a comparison between surfaces"
+            },
+            {
+              "key": "iii",
+              "text": "Repeating a trial after a setback"
+            },
+            {
+              "key": "iv",
+              "text": "Detecting salt in the wind"
+            },
+            {
+              "key": "v",
+              "text": "Designing a new roof structure"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000003",
+              "number": 1,
+              "type": "matching_headings",
+              "prompt": {
+                "item": "Paragraph A"
+              },
+              "correct_answer": "i",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 240,
+                "end_char": 358,
+                "quote": "The team put the sensors along the outer edge of each tray, where they could be reached without disturbing the plants.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000004",
+              "number": 2,
+              "type": "matching_headings",
+              "prompt": {
+                "item": "Paragraph B"
+              },
+              "correct_answer": "ii",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 82,
+                "end_char": 189,
+                "quote": "The students took readings in the afternoon because by then the two surfaces had warmed at different rates.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000005",
+              "number": 3,
+              "type": "matching_headings",
+              "prompt": {
+                "item": "Paragraph C"
+              },
+              "correct_answer": "iii",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 0,
+                "end_char": 204,
+                "quote": "A storm interrupted the trial just as the moss began to spread. Three trays tipped over, and their readings were removed from the analysis. The researchers ran a second trial in spring with heavier trays.",
+                "role": "supports"
+              },
+              "difficulty": 2
+            }
+          ]
+        },
+        {
+          "id": "4a7d0001-154b-4020-801b-000000000006",
+          "type": "true_false_not_given",
+          "instructions": "Do the statements agree with the information in the passage?",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "TRUE",
+              "text": "True"
+            },
+            {
+              "key": "FALSE",
+              "text": "False"
+            },
+            {
+              "key": "NOT_GIVEN",
+              "text": "Not given"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000007",
+              "number": 4,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The weather station was relocated to a lower level."
+              },
+              "correct_answer": "TRUE",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 5,
+                "end_char": 71,
+                "quote": "the weather station at a coastal college was moved to a lower roof",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000008",
+              "number": 5,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The sensors were fitted at the centre of each tray."
+              },
+              "correct_answer": "FALSE",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 240,
+                "end_char": 298,
+                "quote": "The team put the sensors along the outer edge of each tray",
+                "role": "contradicts"
+              },
+              "difficulty": 2,
+              "distractor_note": "The sensors were on the edge."
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000009",
+              "number": 6,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The tiles came from a local factory."
+              },
+              "correct_answer": "NOT_GIVEN",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 0,
+                "end_char": 38,
+                "quote": "Half the trays sat above ceramic tiles",
+                "role": "anchor"
+              },
+              "difficulty": 2,
+              "distractor_note": "The passage identifies the material but gives no source for the tiles."
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000000a",
+              "number": 7,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The students used equipment they could carry."
+              },
+              "correct_answer": "TRUE",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 190,
+                "end_char": 239,
+                "quote": "They logged the temperature with a portable meter",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000000b",
+              "number": 8,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The analysis included data from the fallen trays."
+              },
+              "correct_answer": "FALSE",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 93,
+                "end_char": 138,
+                "quote": "their readings were removed from the analysis",
+                "role": "contradicts"
+              },
+              "difficulty": 2,
+              "distractor_note": "The affected readings were excluded."
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000000c",
+              "number": 9,
+              "type": "true_false_not_given",
+              "prompt": {
+                "statement": "The repeat trial lasted longer than the original trial."
+              },
+              "correct_answer": "NOT_GIVEN",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 140,
+                "end_char": 204,
+                "quote": "The researchers ran a second trial in spring with heavier trays.",
+                "role": "anchor"
+              },
+              "difficulty": 2,
+              "distractor_note": "The passage gives a season for the repeat trial and no duration for either trial."
+            }
+          ]
+        },
+        {
+          "id": "4a7d0001-154b-4020-801b-00000000000d",
+          "type": "sentence_completion",
+          "instructions": "Complete the sentences. Write no more than two words from the passage for each answer.",
+          "word_limit": {
+            "max_words": 2,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000000e",
+              "number": 10,
+              "type": "sentence_completion",
+              "prompt": {
+                "label": "The trays were raised from the metal surface on ____."
+              },
+              "correct_answer": "felt pads",
+              "accepted_answers": [
+                "felt pads"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 134,
+                "end_char": 162,
+                "quote": "Each tray stood on felt pads",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000000f",
+              "number": 11,
+              "type": "sentence_completion",
+              "prompt": {
+                "label": "The non-metal surface used under half the trays was made of ____."
+              },
+              "correct_answer": "ceramic tiles",
+              "accepted_answers": [
+                "ceramic tiles"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 0,
+                "end_char": 38,
+                "quote": "Half the trays sat above ceramic tiles",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000010",
+              "number": 12,
+              "type": "sentence_completion",
+              "prompt": {
+                "label": "The students did their measuring in the ____."
+              },
+              "correct_answer": "afternoon",
+              "accepted_answers": [
+                "afternoon"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 82,
+                "end_char": 125,
+                "quote": "The students took readings in the afternoon",
+                "role": "supports"
+              },
+              "difficulty": 2
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000011",
+              "number": 13,
+              "type": "sentence_completion",
+              "prompt": {
+                "label": "The team repeated the study in ____."
+              },
+              "correct_answer": "spring",
+              "accepted_answers": [
+                "spring"
+              ],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 140,
+                "end_char": 184,
+                "quote": "The researchers ran a second trial in spring",
+                "role": "supports"
+              },
+              "difficulty": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section_no": 2,
+      "instructions": "Read the passage and answer questions 14 to 26.",
+      "passage": {
+        "id": "4a7d0001-154b-4020-801b-000000000012",
+        "exam_type": "academic",
+        "section_no": 2,
+        "title": "Reusing heat at the Larch Street bakery",
+        "topic": "Heat recovery",
+        "texts": [
+          {
+            "heading": null,
+            "paragraphs": [
+              {
+                "label": "A",
+                "text": "A small bakery on Larch Street once sent warm air from its ovens straight outside. A designer fitted a heat exchanger to the exhaust duct. The two air streams stay apart inside the unit, so crumbs and smells from the ovens cannot enter the bakery's packing room. The system starts before the first loaves emerge."
+              },
+              {
+                "label": "B",
+                "text": "The oven air passes through a mesh first. In the exchanger, heat crosses a thin wall to fresh intake air in sealed channels. The warmed intake air is directed towards the packing bench. The cooled oven air leaves through a chimney."
+              },
+              {
+                "label": "C",
+                "text": "The trial lasted six weeks. A meter by the door recorded electricity use. Staff entered opening hours in a workbook so the manager could compare similar days. The bakery closed for two afternoons to repair a drain, and the manager set those days aside."
+              },
+              {
+                "label": "D",
+                "text": "The exchanger worked without changing the oven settings. Cleaning the mesh took a brush and a few minutes. Because the shop had only collected data during autumn, the designer advised against using the trial to predict savings for a full year."
+              }
+            ]
+          }
+        ],
+        "word_count": 181,
+        "difficulty": 3
+      },
+      "groups": [
+        {
+          "id": "4a7d0001-154b-4020-801b-000000000013",
+          "type": "mcq_single",
+          "instructions": "Choose the correct answer.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "To keep oven smells away from the packing area"
+            },
+            {
+              "key": "B",
+              "text": "To deliver crumbs to an outside tray"
+            },
+            {
+              "key": "C",
+              "text": "To cool the ovens before baking"
+            },
+            {
+              "key": "D",
+              "text": "To let the oven use the shop's indoor air"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000014",
+              "number": 14,
+              "type": "mcq_single",
+              "prompt": {
+                "stem": "Why are the paths for the two air streams kept separate?"
+              },
+              "correct_answer": "A",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 139,
+                "end_char": 262,
+                "quote": "The two air streams stay apart inside the unit, so crumbs and smells from the ovens cannot enter the bakery's packing room.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            }
+          ]
+        },
+        {
+          "id": "4a7d0001-154b-4020-801b-000000000015",
+          "type": "mcq_single",
+          "instructions": "Choose the correct answer.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "Their electricity records had been erased."
+            },
+            {
+              "key": "B",
+              "text": "The shop was operating on an unusual schedule."
+            },
+            {
+              "key": "C",
+              "text": "A change to the oven temperature affected production."
+            },
+            {
+              "key": "D",
+              "text": "The packing bench was outdoors on those days."
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000016",
+              "number": 15,
+              "type": "mcq_single",
+              "prompt": {
+                "stem": "Why did the manager exclude two days from the comparison?"
+              },
+              "correct_answer": "B",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 159,
+                "end_char": 252,
+                "quote": "The bakery closed for two afternoons to repair a drain, and the manager set those days aside.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            }
+          ]
+        },
+        {
+          "id": "4a7d0001-154b-4020-801b-000000000017",
+          "type": "mcq_single",
+          "instructions": "Choose the correct answer.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "The meter ran only when the oven was idle."
+            },
+            {
+              "key": "B",
+              "text": "The staff changed the measuring method each week."
+            },
+            {
+              "key": "C",
+              "text": "The measurements came from just one season."
+            },
+            {
+              "key": "D",
+              "text": "The mesh had never been cleaned."
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000018",
+              "number": 16,
+              "type": "mcq_single",
+              "prompt": {
+                "stem": "What makes the measurements unsuitable for an annual forecast?"
+              },
+              "correct_answer": "C",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 115,
+                "end_char": 161,
+                "quote": "the shop had only collected data during autumn",
+                "role": "supports"
+              },
+              "difficulty": 3
+            }
+          ]
+        },
+        {
+          "id": "4a7d0001-154b-4020-801b-000000000019",
+          "type": "mcq_multi",
+          "instructions": "Choose two answers.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "Number of items baked"
+            },
+            {
+              "key": "B",
+              "text": "Electricity consumption"
+            },
+            {
+              "key": "C",
+              "text": "Oven repair costs"
+            },
+            {
+              "key": "D",
+              "text": "Hours the bakery was open"
+            },
+            {
+              "key": "E",
+              "text": "Air temperature at the shop door"
+            }
+          ],
+          "n_correct": 2,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000001a",
+              "number": 17,
+              "type": "mcq_multi",
+              "prompt": {
+                "stem": "Which two kinds of information were recorded during the trial?"
+              },
+              "correct_answer": "B",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 28,
+                "end_char": 73,
+                "quote": "A meter by the door recorded electricity use.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000001b",
+              "number": 18,
+              "type": "mcq_multi",
+              "prompt": {
+                "stem": "Which two kinds of information were recorded during the trial?"
+              },
+              "correct_answer": "D",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 74,
+                "end_char": 115,
+                "quote": "Staff entered opening hours in a workbook",
+                "role": "supports"
+              },
+              "difficulty": 3
+            }
+          ]
+        },
+        {
+          "id": "4a7d0001-154b-4020-801b-00000000001c",
+          "type": "table_completion",
+          "instructions": "Complete the table. Write no more than two words from the passage for each answer.",
+          "word_limit": {
+            "max_words": 2,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": "| Feature | Trial detail |\n| --- | --- |\n| Fitting location | {{Q:4a7d0001-154b-4020-801b-00000000001d}} |\n| Room protected from oven smells | {{Q:4a7d0001-154b-4020-801b-00000000001e}} |\n| Trial duration | {{Q:4a7d0001-154b-4020-801b-00000000001f}} |\n| Mesh-cleaning tool | {{Q:4a7d0001-154b-4020-801b-000000000020}} |",
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000001d",
+              "number": 19,
+              "type": "table_completion",
+              "prompt": {
+                "label": "Fitting location"
+              },
+              "correct_answer": "exhaust duct",
+              "accepted_answers": [
+                "exhaust duct"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 94,
+                "end_char": 137,
+                "quote": "fitted a heat exchanger to the exhaust duct",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000001e",
+              "number": 20,
+              "type": "table_completion",
+              "prompt": {
+                "label": "Room protected from oven smells"
+              },
+              "correct_answer": "packing room",
+              "accepted_answers": [
+                "packing room"
+              ],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 201,
+                "end_char": 261,
+                "quote": "smells from the ovens cannot enter the bakery's packing room",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000001f",
+              "number": 21,
+              "type": "table_completion",
+              "prompt": {
+                "label": "Trial duration"
+              },
+              "correct_answer": "six weeks",
+              "accepted_answers": [
+                "six weeks"
+              ],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 0,
+                "end_char": 27,
+                "quote": "The trial lasted six weeks.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000020",
+              "number": 22,
+              "type": "table_completion",
+              "prompt": {
+                "label": "Mesh-cleaning tool"
+              },
+              "correct_answer": "brush",
+              "accepted_answers": [
+                "brush"
+              ],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 57,
+                "end_char": 87,
+                "quote": "Cleaning the mesh took a brush",
+                "role": "supports"
+              },
+              "difficulty": 3
+            }
+          ]
+        },
+        {
+          "id": "4a7d0001-154b-4020-801b-000000000021",
+          "type": "flow_chart_completion",
+          "instructions": "Complete the flow chart. Write no more than two words from the passage for each answer.",
+          "word_limit": {
+            "max_words": 2,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": "1. Filter the oven air through a {{Q:4a7d0001-154b-4020-801b-000000000022}}.\n2. Heat the incoming air in {{Q:4a7d0001-154b-4020-801b-000000000023}}.\n3. Send the incoming air towards the {{Q:4a7d0001-154b-4020-801b-000000000024}}.\n4. Vent the oven air through a {{Q:4a7d0001-154b-4020-801b-000000000025}}.",
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000022",
+              "number": 23,
+              "type": "flow_chart_completion",
+              "prompt": {
+                "label": "Oven-air filter"
+              },
+              "correct_answer": "mesh",
+              "accepted_answers": [
+                "mesh"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 0,
+                "end_char": 41,
+                "quote": "The oven air passes through a mesh first.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000023",
+              "number": 24,
+              "type": "flow_chart_completion",
+              "prompt": {
+                "label": "Incoming-air paths"
+              },
+              "correct_answer": "sealed channels",
+              "accepted_answers": [
+                "sealed channels"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 60,
+                "end_char": 123,
+                "quote": "heat crosses a thin wall to fresh intake air in sealed channels",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000024",
+              "number": 25,
+              "type": "flow_chart_completion",
+              "prompt": {
+                "label": "Warm-air destination"
+              },
+              "correct_answer": "packing bench",
+              "accepted_answers": [
+                "packing bench"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 125,
+                "end_char": 185,
+                "quote": "The warmed intake air is directed towards the packing bench.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000025",
+              "number": 26,
+              "type": "flow_chart_completion",
+              "prompt": {
+                "label": "Oven-air outlet"
+              },
+              "correct_answer": "chimney",
+              "accepted_answers": [
+                "chimney"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 186,
+                "end_char": 231,
+                "quote": "The cooled oven air leaves through a chimney.",
+                "role": "supports"
+              },
+              "difficulty": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section_no": 3,
+      "instructions": "Read the passage and answer questions 27 to 40.",
+      "passage": {
+        "id": "4a7d0001-154b-4020-801b-000000000026",
+        "exam_type": "academic",
+        "section_no": 3,
+        "title": "When has a tidal channel moved?",
+        "topic": "Coastal field measurements",
+        "texts": [
+          {
+            "heading": null,
+            "paragraphs": [
+              {
+                "label": "A",
+                "text": "A map drawn after a storm can show a tidal channel in an unfamiliar place. I favour observing the same stretch on several days. A single survey should not be taken as proof that the channel has moved, because a patch of shallow water can look like a new bank."
+              },
+              {
+                "label": "B",
+                "text": "The simplest gauge uses a fixed post at the water's edge. A hinged arm reaches out towards the channel. A float hangs from the outer end, and a scale runs down the upright part of the gauge. In my view, a volunteer can learn to read it without specialist training."
+              },
+              {
+                "label": "C",
+                "text": "At each visit, the team checks the gauge against a marker on the path. The observer records the water level in a notebook before taking a photograph. If mud hides part of the bank, the observer adds a note in the margin and ties a ribbon beside the part that is still visible."
+              },
+              {
+                "label": "D",
+                "text": "The coastal office publishes a map with an uncertainty band around the estimated channel edge. I would keep that band even in a map for casual visitors. Good evidence of a change would justify another field visit before anyone moves a marker."
+              }
+            ]
+          }
+        ],
+        "word_count": 195,
+        "difficulty": 4
+      },
+      "groups": [
+        {
+          "id": "4a7d0001-154b-4020-801b-000000000027",
+          "type": "yes_no_not_given",
+          "instructions": "Do the claims agree with the writer's views?",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "YES",
+              "text": "Yes"
+            },
+            {
+              "key": "NO",
+              "text": "No"
+            },
+            {
+              "key": "NOT_GIVEN",
+              "text": "Not given"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000028",
+              "number": 27,
+              "type": "yes_no_not_given",
+              "prompt": {
+                "statement": "The writer prefers observers to revisit the same area."
+              },
+              "correct_answer": "YES",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 75,
+                "end_char": 127,
+                "quote": "I favour observing the same stretch on several days.",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000029",
+              "number": 28,
+              "type": "yes_no_not_given",
+              "prompt": {
+                "statement": "The writer considers one survey sufficient to prove a change in the channel's position."
+              },
+              "correct_answer": "NO",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "A",
+                "start_char": 128,
+                "end_char": 199,
+                "quote": "A single survey should not be taken as proof that the channel has moved",
+                "role": "contradicts"
+              },
+              "difficulty": 4,
+              "distractor_note": "The writer explicitly calls for more evidence."
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000002a",
+              "number": 29,
+              "type": "yes_no_not_given",
+              "prompt": {
+                "statement": "The writer favours using recycled wood when making the gauge."
+              },
+              "correct_answer": "NOT_GIVEN",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 0,
+                "end_char": 57,
+                "quote": "The simplest gauge uses a fixed post at the water's edge.",
+                "role": "anchor"
+              },
+              "difficulty": 4,
+              "distractor_note": "The writer describes the gauge without commenting on the post's material."
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000002b",
+              "number": 30,
+              "type": "yes_no_not_given",
+              "prompt": {
+                "statement": "The writer thinks beginners can learn to take a reading."
+              },
+              "correct_answer": "YES",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 191,
+                "end_char": 264,
+                "quote": "In my view, a volunteer can learn to read it without specialist training.",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000002c",
+              "number": 31,
+              "type": "yes_no_not_given",
+              "prompt": {
+                "statement": "The writer would remove the uncertainty band from a visitor map."
+              },
+              "correct_answer": "NO",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 95,
+                "end_char": 152,
+                "quote": "I would keep that band even in a map for casual visitors.",
+                "role": "contradicts"
+              },
+              "difficulty": 4,
+              "distractor_note": "The writer says to retain the band."
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000002d",
+              "number": 32,
+              "type": "yes_no_not_given",
+              "prompt": {
+                "statement": "The writer thinks a follow-up visit should be led by the coastal office."
+              },
+              "correct_answer": "NOT_GIVEN",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "D",
+                "start_char": 153,
+                "end_char": 242,
+                "quote": "Good evidence of a change would justify another field visit before anyone moves a marker.",
+                "role": "anchor"
+              },
+              "difficulty": 4,
+              "distractor_note": "The passage recommends a visit without saying who should lead it."
+            }
+          ]
+        },
+        {
+          "id": "4a7d0001-154b-4020-801b-00000000002e",
+          "type": "summary_completion_bank",
+          "instructions": "Complete the summary using the word bank. Use each option at most once.",
+          "word_limit": null,
+          "options": [
+            {
+              "key": "A",
+              "text": "ribbon"
+            },
+            {
+              "key": "B",
+              "text": "notebook"
+            },
+            {
+              "key": "C",
+              "text": "sand"
+            },
+            {
+              "key": "D",
+              "text": "marker"
+            },
+            {
+              "key": "E",
+              "text": "photograph"
+            },
+            {
+              "key": "F",
+              "text": "margin"
+            },
+            {
+              "key": "G",
+              "text": "bucket"
+            }
+          ],
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": null,
+          "template": "Start by checking the gauge against a {{Q:4a7d0001-154b-4020-801b-00000000002f}}. Log the level in a {{Q:4a7d0001-154b-4020-801b-000000000030}}, then take a {{Q:4a7d0001-154b-4020-801b-000000000031}}. When the bank is hard to see, use the {{Q:4a7d0001-154b-4020-801b-000000000032}} for a written remark and a {{Q:4a7d0001-154b-4020-801b-000000000033}} to mark the visible area.",
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-00000000002f",
+              "number": 33,
+              "type": "summary_completion_bank",
+              "prompt": {
+                "label": "Reference point"
+              },
+              "correct_answer": "D",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 15,
+                "end_char": 69,
+                "quote": "the team checks the gauge against a marker on the path",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000030",
+              "number": 34,
+              "type": "summary_completion_bank",
+              "prompt": {
+                "label": "Level record"
+              },
+              "correct_answer": "B",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 71,
+                "end_char": 121,
+                "quote": "The observer records the water level in a notebook",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000031",
+              "number": 35,
+              "type": "summary_completion_bank",
+              "prompt": {
+                "label": "Image record"
+              },
+              "correct_answer": "E",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 122,
+                "end_char": 148,
+                "quote": "before taking a photograph",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000032",
+              "number": 36,
+              "type": "summary_completion_bank",
+              "prompt": {
+                "label": "Place for a remark"
+              },
+              "correct_answer": "F",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 194,
+                "end_char": 219,
+                "quote": "adds a note in the margin",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000033",
+              "number": 37,
+              "type": "summary_completion_bank",
+              "prompt": {
+                "label": "Visible bank marker"
+              },
+              "correct_answer": "A",
+              "accepted_answers": [],
+              "evidence": {
+                "paragraph": "C",
+                "start_char": 224,
+                "end_char": 275,
+                "quote": "ties a ribbon beside the part that is still visible",
+                "role": "supports"
+              },
+              "difficulty": 4
+            }
+          ]
+        },
+        {
+          "id": "4a7d0001-154b-4020-801b-000000000034",
+          "type": "diagram_label_completion",
+          "instructions": "Label the parts of the simple gauge. Write one word from the passage for each answer.",
+          "word_limit": {
+            "max_words": 1,
+            "allow_number": false
+          },
+          "options": null,
+          "n_correct": null,
+          "allow_reuse": false,
+          "image_key": "fixtures/reading/tidal-channel-gauge.png",
+          "template": null,
+          "questions": [
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000035",
+              "number": 38,
+              "type": "diagram_label_completion",
+              "prompt": {
+                "label": "Fixed upright support on the bank"
+              },
+              "correct_answer": "post",
+              "accepted_answers": [
+                "post"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 0,
+                "end_char": 57,
+                "quote": "The simplest gauge uses a fixed post at the water's edge.",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000036",
+              "number": 39,
+              "type": "diagram_label_completion",
+              "prompt": {
+                "label": "Part that pivots out over the water"
+              },
+              "correct_answer": "arm",
+              "accepted_answers": [
+                "arm"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 58,
+                "end_char": 103,
+                "quote": "A hinged arm reaches out towards the channel.",
+                "role": "supports"
+              },
+              "difficulty": 4
+            },
+            {
+              "id": "4a7d0001-154b-4020-801b-000000000037",
+              "number": 40,
+              "type": "diagram_label_completion",
+              "prompt": {
+                "label": "Part hanging from the far end"
+              },
+              "correct_answer": "float",
+              "accepted_answers": [
+                "float"
+              ],
+              "evidence": {
+                "paragraph": "B",
+                "start_char": 104,
+                "end_char": 136,
+                "quote": "A float hangs from the outer end",
+                "role": "supports"
+              },
+              "difficulty": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
