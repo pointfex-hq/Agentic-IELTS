@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 import check_rulebook
-from listening_core.schemas.question_bank import QuestionType
+from listening_core.schemas.question_bank import LISTENING_TYPES
 
-ALL_TYPES = [t.value for t in QuestionType]
+ALL_TYPES = sorted(t.value for t in LISTENING_TYPES)
 
 
 def minimal_files(**overrides: str) -> dict[str, str]:

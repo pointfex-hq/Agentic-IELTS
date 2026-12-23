@@ -39,10 +39,59 @@
         "matching",
         "map_labelling",
         "plan_labelling",
-        "diagram_labelling"
+        "diagram_labelling",
+        "true_false_not_given",
+        "yes_no_not_given",
+        "matching_headings",
+        "matching_information",
+        "matching_features",
+        "matching_sentence_endings",
+        "summary_completion_bank",
+        "diagram_label_completion"
       ],
       "title": "QuestionType",
       "type": "string"
+    },
+    "TextEvidence": {
+      "additionalProperties": false,
+      "description": "Where a Reading passage proves the answer (§R5). Code sets the offsets, never an LLM.",
+      "properties": {
+        "end_char": {
+          "title": "End Char",
+          "type": "integer"
+        },
+        "paragraph": {
+          "title": "Paragraph",
+          "type": "string"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "supports",
+            "contradicts",
+            "anchor"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "start_char": {
+          "minimum": 0,
+          "title": "Start Char",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "paragraph",
+        "start_char",
+        "end_char",
+        "quote",
+        "role"
+      ],
+      "title": "TextEvidence",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -89,7 +138,15 @@
       "title": "Distractor Note"
     },
     "evidence": {
-      "$ref": "#/$defs/Evidence"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Evidence"
+        },
+        {
+          "$ref": "#/$defs/TextEvidence"
+        }
+      ],
+      "title": "Evidence"
     },
     "id": {
       "format": "uuid",

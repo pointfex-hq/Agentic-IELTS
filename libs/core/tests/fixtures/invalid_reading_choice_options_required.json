@@ -1,0 +1,53 @@
+{
+  "id": "85c36468-a815-5040-84ee-b6c6ab989a65",
+  "type": "summary_completion_bank",
+  "instructions": "Complete the summary with the words A-D.",
+  "word_limit": null,
+  "options": null,
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": "The new lamps were noted by the {{Q:a629ac45-5190-5af7-88de-a1b55d7bcad1}}. The first complaints came from {{Q:a68896e3-35f1-5a83-a2dd-e0aaf83ae4b4}}.",
+  "questions": [
+    {
+      "id": "a629ac45-5190-5af7-88de-a1b55d7bcad1",
+      "number": 1,
+      "type": "summary_completion_bank",
+      "prompt": {
+        "label": "The change was noted by the"
+      },
+      "correct_answer": "C",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "A",
+        "start_char": 58,
+        "end_char": 89,
+        "quote": "Two keepers recorded the change",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "a68896e3-35f1-5a83-a2dd-e0aaf83ae4b4",
+      "number": 2,
+      "type": "summary_completion_bank",
+      "prompt": {
+        "label": "The first complaints came from"
+      },
+      "correct_answer": "A",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "B",
+        "start_char": 0,
+        "end_char": 33,
+        "quote": "Fishing crews complained at first",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

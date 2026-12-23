@@ -39,6 +39,14 @@ export const questionTypeLabels = {
   map_labelling: "Map labelling",
   plan_labelling: "Plan labelling",
   diagram_labelling: "Diagram labelling",
+  true_false_not_given: "True, false, not given",
+  yes_no_not_given: "Yes, no, not given",
+  matching_headings: "Matching headings",
+  matching_information: "Matching information",
+  matching_features: "Matching features",
+  matching_sentence_endings: "Matching sentence endings",
+  summary_completion_bank: "Summary completion (word bank)",
+  diagram_label_completion: "Diagram label completion",
 } satisfies Record<QuestionType, string>;
 
 const percentFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
