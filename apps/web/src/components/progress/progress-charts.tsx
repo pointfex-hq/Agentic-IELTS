@@ -17,6 +17,8 @@ const labels = {
   distractor_trap: "Distractors",
   paraphrase_miss: "Missed paraphrases",
   missed_signpost: "Missed signposts",
+  tfng_confusion: "True, false or not given mix-ups",
+  main_idea_miss: "Missed main ideas",
   other: "Other",
 } satisfies Record<ErrorTag, string>;
 

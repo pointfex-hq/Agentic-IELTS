@@ -228,11 +228,10 @@ def question_detail(
     """Full private view, including the transcript window and a signed audio URL."""
     row = _detail_row(db, question_id)
     question = _question(row)
+    evidence = _audio_evidence(question)
     transcript = _load_transcript(db, row["audio_id"])
     window = (
-        get_window(transcript, question.evidence.start_s, question.evidence.end_s)
-        if transcript is not None
-        else []
+        get_window(transcript, evidence.start_s, evidence.end_s) if transcript is not None else []
     )
     return AdminQuestionDetail(
         id=question.id,
@@ -246,7 +245,7 @@ def question_detail(
         prompt=question.prompt,
         correct_answer=question.correct_answer,
         accepted_answers=question.accepted_answers,
-        evidence=question.evidence,
+        evidence=evidence,
         distractor_note=question.distractor_note,
         difficulty=question.difficulty,
         status=question.status,
@@ -258,7 +257,7 @@ def question_detail(
             for s in window
         ],
         audio_url=sign_audio(row["storage_key"]) if sign_audio is not None else None,
-        audio_start_s=max(0.0, question.evidence.start_s - 3.0),
+        audio_start_s=max(0.0, evidence.start_s - 3.0),
     )
 
 
@@ -424,6 +423,13 @@ def _question(row: dict[str, Any]) -> Question:
         )
     except ValidationError as exc:
         raise ApiError(422, ErrorCode.INVALID_REQUEST) from exc
+
+
+def _audio_evidence(question: Question) -> Evidence:
+    """Audio evidence of a Listening question; text evidence is unreadable here until R-38."""
+    if not isinstance(question.evidence, Evidence):
+        raise ApiError(422, ErrorCode.INVALID_REQUEST)
+    return question.evidence
 
 
 def _group_questions(db: Cursor, group_id: UUID) -> list[Question]:

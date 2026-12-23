@@ -13,6 +13,7 @@ from pydantic import BaseModel, ValidationError
 from listening_core.llm.fake import FakeCall, FakeLLMClient
 from listening_core.schemas.question_bank import (
     LABELLING_TYPES,
+    LISTENING_TYPES,
     TEMPLATE_PLACEHOLDER,
     QuestionGroup,
     QuestionType,
@@ -153,7 +154,7 @@ def _with_evidence(draft: Any) -> QuestionGroup:
     SAMPLE_TRANSCRIPTS,
     ids=["s1-cottage", "s2-museum", "s3-project", "s4-paper", "s1-gym"],
 )
-@pytest.mark.parametrize("question_type", list(QuestionType))
+@pytest.mark.parametrize("question_type", sorted(LISTENING_TYPES))
 def test_every_type_produces_schema_valid_questions(
     question_type: QuestionType, sample: tuple[int, Transcript]
 ) -> None:
@@ -219,7 +220,7 @@ def test_a_section_is_numbered_in_blueprint_order_across_groups() -> None:
 # ---------------------------------------------------------------- prompts
 
 
-@pytest.mark.parametrize("question_type", list(QuestionType))
+@pytest.mark.parametrize("question_type", sorted(LISTENING_TYPES))
 def test_prompt_injects_the_rule_book_rules_for_its_type(question_type: QuestionType) -> None:
     section_no, transcript = SAMPLE_TRANSCRIPTS[0]
     prompt = gq.render_question_prompt(
@@ -513,10 +514,10 @@ def test_copied_ngrams_allows_seven_words_and_merges_overlapping_runs() -> None:
 
 
 def test_every_question_type_has_its_rule_book_subsection() -> None:
-    for question_type in QuestionType:
+    for question_type in LISTENING_TYPES:
         rules = gq.rules_for_type(question_type, RULES)
         assert any(rule.question_type == question_type for rule in rules)
-    assert {rule.question_type for rule in RULES} >= set(QuestionType)
+    assert {rule.question_type for rule in RULES} >= LISTENING_TYPES
 
 
 def test_rules_for_type_fails_when_the_rule_book_lacks_a_rule() -> None:
