@@ -96,8 +96,8 @@ def test_general_texts(state: ReadingGenerationState) -> None:
 
 def test_general_word_count_uses_whitespace(state: ReadingGenerationState) -> None:
     state.exam_type = "general"
-    notice = "A well-known long-term plan costs $4.50 at 10:30. About 1,200 people. The U.S. office."
-    first = Paragraph(label="A", text=notice)  # 14 words under §8.
+    text = "A well-known long-term plan costs $4.50 at 10:30. About 1,200 people. The U.S. office."
+    first = Paragraph(label="A", text=text)  # 14 words under §8.
     second = Paragraph(label="B", text="river " * 585)
     state.passage = PassageDraft(
         texts=[
