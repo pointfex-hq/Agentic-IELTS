@@ -276,15 +276,15 @@ Tips = Annotated[TipWriter, Depends(default_tip_writer)]
 # --------------------------------------------------------------------------- queries
 
 
-def _open_sets(db: Cursor, user_id: UUID) -> list[PracticeSet]:
-    """Sections of published tests that no attempt of the learner includes, newest first."""
+def _open_sets(db: Cursor, user_id: UUID, *, module: str = "listening") -> list[PracticeSet]:
+    """Sections of published tests for ``module`` that no attempt includes, newest first."""
     db.execute(
         """SELECT s.test_id,s.section_no,g.type FROM sections s
         JOIN tests t ON t.id=s.test_id JOIN question_groups g ON g.section_id=s.id
-        WHERE t.status='published' AND NOT EXISTS (SELECT 1 FROM attempts a
+        WHERE t.status='published' AND t.module=%s AND NOT EXISTS (SELECT 1 FROM attempts a
             WHERE a.user_id=%s AND a.test_id=s.test_id AND s.section_no=ANY(a.section_nos))
         ORDER BY t.created_at DESC,t.id,s.section_no,g.position""",
-        (user_id,),
+        (module, user_id),
     )
     sets: dict[tuple[UUID, int], list[QuestionType]] = {}
     for row in db.fetchall():
@@ -294,10 +294,13 @@ def _open_sets(db: Cursor, user_id: UUID) -> list[PracticeSet]:
     return [PracticeSet(test, section, tuple(types)) for (test, section), types in sets.items()]
 
 
-def _type_stats(db: Cursor, user_id: UUID) -> dict[QuestionType, TypeStats]:
+def _type_stats(
+    db: Cursor, user_id: UUID, *, module: str = "listening"
+) -> dict[QuestionType, TypeStats]:
     db.execute(
-        "SELECT question_type,attempted,correct FROM user_type_stats WHERE user_id=%s",
-        (user_id,),
+        """SELECT question_type,attempted,correct FROM user_type_stats
+        WHERE user_id=%s AND module=%s""",
+        (user_id, module),
     )
     return {
         QuestionType(row["question_type"]): TypeStats(row["attempted"], row["correct"])
@@ -305,27 +308,32 @@ def _type_stats(db: Cursor, user_id: UUID) -> dict[QuestionType, TypeStats]:
     }
 
 
-def _error_counts(db: Cursor, user_id: UUID, question_type: QuestionType) -> dict[str, int]:
-    """Error tags of the learner's answers of one type, from attempts already in progress."""
+def _error_counts(
+    db: Cursor, user_id: UUID, question_type: QuestionType, *, module: str = "listening"
+) -> dict[str, int]:
+    """Error tags of the learner's answers of one type in ``module``, from processed attempts."""
     db.execute(
         """SELECT tag,count(*) AS n FROM attempts t
+        JOIN tests tst ON tst.id=t.test_id
         JOIN progress_processed_attempts p ON p.attempt_id=t.id
         JOIN answers a ON a.attempt_id=t.id JOIN questions q ON q.id=a.question_id
         JOIN question_groups g ON g.id=q.group_id CROSS JOIN LATERAL unnest(a.error_tags) tag
-        WHERE t.user_id=%s AND g.type=%s GROUP BY tag""",
-        (user_id, question_type.value),
+        WHERE t.user_id=%s AND tst.module=%s AND g.type=%s GROUP BY tag""",
+        (user_id, module, question_type.value),
     )
     return {row["tag"]: row["n"] for row in db.fetchall()}
 
 
-def recommend(db: Cursor, user_id: UUID, tips: TipWriter) -> list[Recommendation]:
-    sets = _open_sets(db, user_id)
-    stats = _type_stats(db, user_id)
+def recommend(
+    db: Cursor, user_id: UUID, tips: TipWriter, *, module: str = "listening"
+) -> list[Recommendation]:
+    sets = _open_sets(db, user_id, module=module)
+    stats = _type_stats(db, user_id, module=module)
     chosen = choose_type((kind for item in sets for kind in item.question_types), stats)
     if chosen is None:
         return []
     question_type, reason = chosen
-    error_tag = top_error_tag(_error_counts(db, user_id, question_type))
+    error_tag = top_error_tag(_error_counts(db, user_id, question_type, module=module))
     tip = tips.tip(tip_stats(question_type, stats.get(question_type), error_tag))
     return [
         Recommendation(

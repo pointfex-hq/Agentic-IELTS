@@ -42,3 +42,15 @@ To publish to another registry, someone with admin access to the repository sets
 | Secret | `STAGING_REGISTRY_TOKEN` | Registry token that can push |
 
 Images then go to `$STAGING_REGISTRY/$STAGING_IMAGE_PREFIX/<service>:<sha>`. If `STAGING_REGISTRY` is set but the prefix or either secret is empty, the job fails before it builds anything and names the missing setting. `STAGING_IMAGE_PREFIX` alone is ignored, with a warning. Delete `STAGING_REGISTRY` to go back to GHCR.
+
+## Reading module additions
+
+See [MASTER_CONTEXT_READING.md](../MASTER_CONTEXT_READING.md) (§R4, §R6, §R12) for the Reading contract.
+
+- **Migration `0004` (`0004_reading_module`):** Running `migrate` applies `0004`, which adds `tests.module` (default `'listening'`), `tests.exam_type`, the `passages` table, `sections.passage_id`, nullable `sections.audio_id`, `generation_runs.module`, and `module` on `user_type_stats` / `user_error_stats`. Existing Listening rows stay valid via defaults.
+- **Environment variables (names only in `.env.example`):**
+  - `READING_EXAM_SECONDS` — overall Reading exam timer in seconds (default `3600`).
+  - `READING_GRACE_SECONDS` — post-deadline save grace window in seconds (default `10`).
+  - `LLM_MODEL_VALIDATOR_ALT` — optional second model name for the Reading skeptic blind solver pass (empty disables the alternate model and reuses `LLM_MODEL_VALIDATOR`).
+- **Content generation and review flow:** Generate Reading passages and questions offline with `listening-gen reading section`, `listening-gen reading assemble`, and `listening-gen reading batch` following the same dry-run, budget, and human-review workflow as [Generate the seed library](seed-library.md). Reviewers inspect Reading items through `/api/v1/admin/questions?module=reading`; publishing a Reading test (`POST /api/v1/admin/tests/{id}/publish`) requires all 40 questions to be `approved` and all 3 passages linked.
+- **Post-deploy verification:** In addition to Listening login, catalog, and audio checks, verify `GET /api/v1/tests?module=reading` returns published Reading tests without exposing passage text, answers, or evidence.
