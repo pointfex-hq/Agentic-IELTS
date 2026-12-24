@@ -47,7 +47,11 @@ from app.services.feedback.explainer import (
     Explainer,
     ExplainResult,
     Lang,
+    ReadingContext,
+    ReadingResult,
+    passage_window,
     unavailable_explanation,
+    unavailable_reading_explanation,
 )
 from app.services.feedback.tagging import tag_answers
 from app.services.sessions import owned_attempt
@@ -59,6 +63,7 @@ from listening_core.schemas.question_bank import (
     Evidence,
     Option,
     QuestionType,
+    TextEvidence,
     WordLimit,
     is_text_answer,
 )
@@ -77,12 +82,14 @@ _FINISHED = ("ready", "failed")
 _WRONG_ANSWERS = """SELECT a.id AS answer_id,a.question_id,a.response,a.reason_code,a.error_tags,
 q.prompt,q.correct_answer,q.accepted_answers,q.evidence,q.distractor_note,
 g.type,g.instructions,g.word_limit,g.options,s.audio_id,f.status AS feedback_status,
+e.module,p.texts AS passage_texts,
 (SELECT jsonb_agg(o.correct_answer ORDER BY o.number) FROM questions o WHERE o.group_id=g.id)
 AS group_keys,
 (SELECT jsonb_agg(oa.response) FROM answers oa JOIN questions o ON o.id=oa.question_id
 WHERE oa.attempt_id=a.attempt_id AND o.group_id=g.id) AS group_responses
 FROM attempts t JOIN answers a ON a.attempt_id=t.id JOIN questions q ON q.id=a.question_id
 JOIN question_groups g ON g.id=q.group_id JOIN sections s ON s.id=g.section_id
+JOIN tests e ON e.id=t.test_id LEFT JOIN passages p ON p.id=s.passage_id
 LEFT JOIN feedback f ON f.answer_id=a.id AND f.lang=%(lang)s
 WHERE t.id=%(attempt)s AND t.status='submitted' AND a.is_correct IS FALSE ORDER BY q.number"""
 
@@ -160,7 +167,9 @@ class FeedbackWorker:
             )
             claimed = {row["answer_id"] for row in db.fetchall()}
             rows = [row for row in rows if row["answer_id"] in claimed]
-            transcripts = _load_transcripts(db, {row["audio_id"] for row in rows})
+            transcripts = _load_transcripts(
+                db, {row["audio_id"] for row in rows if row["audio_id"] is not None}
+            )
         for index, row in enumerate(rows):
             if stop():
                 logger.info(
@@ -175,20 +184,39 @@ class FeedbackWorker:
         self, row: Mapping[str, Any], transcript: Transcript | None, later: list[UUID]
     ) -> None:
         status = "ready"
+        is_reading = row["module"] == "reading"
+        result: ExplainResult | ReadingResult
         try:
-            result = self.explainer.explain(build_context(row, transcript), self.lang)
+            if is_reading:
+                result = self.explainer.explain_reading(build_reading_context(row), self.lang)
+            else:
+                result = self.explainer.explain(build_context(row, transcript), self.lang)
         except Exception as exc:  # bad stored data must not stop the other answers
             logger.warning(
                 "feedback failed answer=%s error=%s", row["answer_id"], type(exc).__name__
             )
             status = "failed"
-            explanation = unavailable_explanation(
-                _reason(row["reason_code"]), row["error_tags"] or ()
-            )
-            result = ExplainResult(explanation, "en", None, UNAVAILABLE_VERSION, "unreadable")
+            reason, tags = _reason(row["reason_code"]), row["error_tags"] or ()
+            if is_reading:
+                result = ReadingResult(
+                    unavailable_reading_explanation(reason, tags),
+                    "en",
+                    None,
+                    UNAVAILABLE_VERSION,
+                    "unreadable",
+                )
+            else:
+                explanation = unavailable_explanation(reason, tags)
+                result = ExplainResult(explanation, "en", None, UNAVAILABLE_VERSION, "unreadable")
         self._save(row["answer_id"], status, result, later)
 
-    def _save(self, answer_id: UUID, status: str, result: ExplainResult, later: list[UUID]) -> None:
+    def _save(
+        self,
+        answer_id: UUID,
+        status: str,
+        result: ExplainResult | ReadingResult,
+        later: list[UUID],
+    ) -> None:
         """Store one answer of this job's language and renew the lease on the answers the job
         has still to do. A row another job already finished, after this job's lease expired,
         is left as it is. ``lang`` stays the requested language: the fallback templates are
@@ -222,6 +250,24 @@ class FeedbackWorker:
 
 def build_context(row: Mapping[str, Any], transcript: Transcript | None) -> ExplainContext:
     """Turn one ``_WRONG_ANSWERS`` row into the explainer's input."""
+    return ExplainContext(
+        **_answer_fields(row),
+        evidence=Evidence.model_validate(row["evidence"]),
+        transcript=transcript,
+    )
+
+
+def build_reading_context(row: Mapping[str, Any]) -> ReadingContext:
+    """The same for a Reading answer: text evidence and the paragraphs around it."""
+    evidence = TextEvidence.model_validate(row["evidence"])
+    return ReadingContext(
+        **_answer_fields(row),
+        evidence=evidence,
+        paragraphs=passage_window(row["passage_texts"], evidence.paragraph),
+    )
+
+
+def _answer_fields(row: Mapping[str, Any]) -> dict[str, Any]:
     question_type = QuestionType(row["type"])
     if is_text_answer(question_type):
         correct: tuple[str, ...] = (str(row["correct_answer"]),)
@@ -232,23 +278,23 @@ def build_context(row: Mapping[str, Any], transcript: Transcript | None) -> Expl
         correct = _keys(row["correct_answer"])
     choices = (_response_value(value) for value in row.get("group_responses") or ())
     word_limit = row["word_limit"]
-    return ExplainContext(
-        question_id=row["question_id"],
-        question_type=question_type,
-        prompt=row["prompt"] or {},
-        instructions=row["instructions"],
-        word_limit=None if word_limit is None else WordLimit.model_validate(word_limit),
-        options=tuple(Option.model_validate(option) for option in row["options"] or ()),
-        response=_response_value(row["response"]),
-        correct_answers=correct,
-        accepted_answers=tuple(str(answer) for answer in row["accepted_answers"] or ()),
-        evidence=Evidence.model_validate(row["evidence"]),
-        distractor_note=row["distractor_note"],
-        reason_code=_reason(row["reason_code"]),
-        stored_tags=tuple(row["error_tags"] or ()),
-        group_choices=tuple(dict.fromkeys(c.strip().upper() for c in choices if c and c.strip())),
-        transcript=transcript,
-    )
+    return {
+        "question_id": row["question_id"],
+        "question_type": question_type,
+        "prompt": row["prompt"] or {},
+        "instructions": row["instructions"],
+        "word_limit": None if word_limit is None else WordLimit.model_validate(word_limit),
+        "options": tuple(Option.model_validate(option) for option in row["options"] or ()),
+        "response": _response_value(row["response"]),
+        "correct_answers": correct,
+        "accepted_answers": tuple(str(answer) for answer in row["accepted_answers"] or ()),
+        "distractor_note": row["distractor_note"],
+        "reason_code": _reason(row["reason_code"]),
+        "stored_tags": tuple(row["error_tags"] or ()),
+        "group_choices": tuple(
+            dict.fromkeys(c.strip().upper() for c in choices if c and c.strip())
+        ),
+    }
 
 
 def _keys(value: Any) -> tuple[str, ...]:
