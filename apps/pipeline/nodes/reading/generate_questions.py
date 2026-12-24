@@ -7,6 +7,7 @@ with a rule id in square brackets, as in ``question_bank``.
 
 import json
 import logging
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from string import Template, ascii_uppercase
@@ -205,7 +206,11 @@ def _request_errors(
         return [f"[question_count] expected {request.count} questions, got {got}"]
     errors = []
     limit = _word_limit(request)
-    if limit and limit_text(limit) not in " ".join(group.instructions.upper().split()):
+    # The lookahead refuses "AND/OR A NUMBER" after a limit that does not allow a number.
+    if limit and not re.search(
+        rf"\b{re.escape(limit_text(limit))}\b(?!\s+(?:AND/OR|AND|OR)\s+A\s+NUMBER)",
+        " ".join(group.instructions.upper().split()),
+    ):
         errors.append(f"[word_limit_text] the instructions must say {limit_text(limit)!r}")
     if group.type == _T.MATCHING_HEADINGS:
         items = [question.prompt["item"].strip() for question in group.questions]

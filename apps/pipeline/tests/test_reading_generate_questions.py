@@ -266,6 +266,16 @@ def test_a_group_that_breaks_the_request_is_asked_again_then_raises(
     assert len(groups[0].questions) == 2  # the second answer was right
 
 
+def test_instructions_may_not_allow_a_number_that_the_limit_forbids() -> None:
+    limit = {"max_words": 2, "allow_number": False}
+    state = _state({"type": "short_answer", "count": 2, "word_limit": limit})
+    groups, _ = _run(state)
+    assert "NO MORE THAN TWO WORDS." in groups[0].instructions
+    wrong = _with(instructions="Write NO MORE THAN TWO WORDS AND/OR A NUMBER.")
+    with pytest.raises(QuestionGenerationError, match=r"\[word_limit_text\]"):
+        _run(state, wrong)
+
+
 def test_validator_feedback_reaches_the_prompt_only_on_a_retry() -> None:
     validation = SolverValidation(passed=False, feedback=["[solver] question 3 has two answers"])
     item = {"type": "short_answer", "count": 2}
