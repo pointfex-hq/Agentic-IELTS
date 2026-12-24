@@ -17,8 +17,11 @@ from listening_core.schemas.grading import GradeResult
 from listening_core.schemas.question_bank import Evidence, GroupPublic, QuestionType
 
 Mode = Literal["exam", "practice"]
+Module = Literal["listening", "reading"]
+ExamType = Literal["academic", "general"]
 SectionNo = Annotated[int, Field(ge=1, le=4)]
 Response = TextAnswer | ChoiceAnswer
+
 
 _USER_ID = "8f9d3a52-3c1e-4b47-9a0e-1f2b3c4d5e6f"
 _TEST_ID = "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f"
@@ -111,6 +114,8 @@ class CatalogItem(BaseModel):
         {
             "id": _TEST_ID,
             "title": "Practice Test 1",
+            "module": "listening",
+            "exam_type": None,
             "section_count": 4,
             "question_types": ["form_completion", "mcq_single", "map_labelling"],
         }
@@ -118,13 +123,21 @@ class CatalogItem(BaseModel):
 
     id: UUID
     title: str
+    module: Module = "listening"
+    exam_type: ExamType | None = None
     section_count: int
     question_types: list[QuestionType]
 
 
-class SectionInfo(BaseModel):
+class SectionBase(BaseModel):
     section_no: SectionNo
     instructions: str
+
+
+class SectionInfo(SectionBase):
+    title: str | None = None
+    n_questions: int = 0
+    question_types: list[QuestionType] = Field(default_factory=list)
 
 
 class TestDetail(CatalogItem):
@@ -132,10 +145,19 @@ class TestDetail(CatalogItem):
         {
             "id": _TEST_ID,
             "title": "Practice Test 1",
+            "module": "listening",
+            "exam_type": None,
             "section_count": 4,
             "question_types": ["form_completion", "mcq_single", "map_labelling"],
             "sections": [
-                {"section_no": n, "instructions": f"Section {n} instructions."} for n in range(1, 5)
+                {
+                    "section_no": n,
+                    "instructions": f"Section {n} instructions.",
+                    "title": None,
+                    "n_questions": 10,
+                    "question_types": ["form_completion", "mcq_single"],
+                }
+                for n in range(1, 5)
             ],
         }
     )
@@ -169,7 +191,7 @@ class BatchAnswerUpsert(BaseModel):
     answers: list[AnswerItem] = Field(min_length=1, max_length=40)
 
 
-class AttemptSection(SectionInfo):
+class AttemptSection(SectionBase):
     model_config = _example(_SECTION_EXAMPLE)
 
     groups: list[GroupPublic]

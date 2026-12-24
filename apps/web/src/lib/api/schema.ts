@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Questions
-         * @description Review queue, optionally filtered by status and test.
+         * @description Review queue, optionally filtered by module, status and test.
          */
         get: operations["questions_api_v1_admin_questions_get"];
         put?: never;
@@ -565,7 +565,7 @@ export interface components {
             accepted_answers: string[];
             /**
              * Audio Start S
-             * @description Audio position to start playback at (evidence - 3 s).
+             * @description Audio position to start playback at (evidence - 3 s); 0.0 for Reading.
              */
             audio_start_s: number;
             /**
@@ -579,7 +579,13 @@ export interface components {
             difficulty: number;
             /** Distractor Note */
             distractor_note: string | null;
-            evidence: components["schemas"]["Evidence"];
+            /** Evidence */
+            evidence: components["schemas"]["Evidence"] | components["schemas"]["TextEvidence"];
+            /**
+             * Evidence Paragraph Text
+             * @description Text of the passage paragraph named in Reading text evidence.
+             */
+            evidence_paragraph_text?: string | null;
             group: components["schemas"]["AdminGroup"];
             /**
              * Group Id
@@ -591,6 +597,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Module
+             * @default listening
+             * @enum {string}
+             */
+            module: "listening" | "reading";
             /** Number */
             number: number;
             /** Prompt */
@@ -638,6 +650,7 @@ export interface components {
             accepted_answers?: string[] | null;
             /** Correct Answer */
             correct_answer?: string | string[] | null;
+            evidence?: components["schemas"]["AdminTextEvidencePatch"] | null;
             /** Options */
             options?: components["schemas"]["Option"][] | null;
             /** Prompt */
@@ -651,6 +664,7 @@ export interface components {
          * @example {
          *       "group_id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
          *       "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+         *       "module": "listening",
          *       "number": 1,
          *       "prompt": {
          *         "label": "Surname"
@@ -673,6 +687,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Module
+             * @default listening
+             * @enum {string}
+             */
+            module: "listening" | "reading";
             /** Number */
             number: number;
             /** Prompt */
@@ -703,6 +723,22 @@ export interface components {
         /** AdminRejectRequest */
         AdminRejectRequest: {
             reason: components["schemas"]["AdminRejectReason"];
+        };
+        /**
+         * AdminTextEvidencePatch
+         * @description Editable Reading text evidence; character offsets are recomputed from the paragraph.
+         */
+        AdminTextEvidencePatch: {
+            /** End Char */
+            end_char?: number | null;
+            /** Paragraph */
+            paragraph: string;
+            /** Quote */
+            quote: string;
+            /** Role */
+            role?: ("supports" | "contradicts" | "anchor") | null;
+            /** Start Char */
+            start_char?: number | null;
         };
         /** AnswerItem */
         AnswerItem: {
@@ -870,6 +906,7 @@ export interface components {
          * CatalogItem
          * @example {
          *       "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+         *       "module": "listening",
          *       "question_types": [
          *         "form_completion",
          *         "mcq_single",
@@ -880,11 +917,19 @@ export interface components {
          *     }
          */
         CatalogItem: {
+            /** Exam Type */
+            exam_type?: ("academic" | "general") | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * Module
+             * @default listening
+             * @enum {string}
+             */
+            module: "listening" | "reading";
             /** Question Types */
             question_types: components["schemas"]["QuestionType"][];
             /** Section Count */
@@ -1271,8 +1316,17 @@ export interface components {
         SectionInfo: {
             /** Instructions */
             instructions: string;
+            /**
+             * N Questions
+             * @default 0
+             */
+            n_questions: number;
+            /** Question Types */
+            question_types?: components["schemas"]["QuestionType"][];
             /** Section No */
             section_no: number;
+            /** Title */
+            title?: string | null;
         };
         /** SectionScore */
         SectionScore: {
@@ -1385,6 +1439,7 @@ export interface components {
          * TestDetail
          * @example {
          *       "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+         *       "module": "listening",
          *       "question_types": [
          *         "form_completion",
          *         "mcq_single",
@@ -1394,18 +1449,38 @@ export interface components {
          *       "sections": [
          *         {
          *           "instructions": "Section 1 instructions.",
+         *           "n_questions": 10,
+         *           "question_types": [
+         *             "form_completion",
+         *             "mcq_single"
+         *           ],
          *           "section_no": 1
          *         },
          *         {
          *           "instructions": "Section 2 instructions.",
+         *           "n_questions": 10,
+         *           "question_types": [
+         *             "form_completion",
+         *             "mcq_single"
+         *           ],
          *           "section_no": 2
          *         },
          *         {
          *           "instructions": "Section 3 instructions.",
+         *           "n_questions": 10,
+         *           "question_types": [
+         *             "form_completion",
+         *             "mcq_single"
+         *           ],
          *           "section_no": 3
          *         },
          *         {
          *           "instructions": "Section 4 instructions.",
+         *           "n_questions": 10,
+         *           "question_types": [
+         *             "form_completion",
+         *             "mcq_single"
+         *           ],
          *           "section_no": 4
          *         }
          *       ],
@@ -1413,11 +1488,19 @@ export interface components {
          *     }
          */
         TestDetail: {
+            /** Exam Type */
+            exam_type?: ("academic" | "general") | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * Module
+             * @default listening
+             * @enum {string}
+             */
+            module: "listening" | "reading";
             /** Question Types */
             question_types: components["schemas"]["QuestionType"][];
             /** Section Count */
@@ -1434,6 +1517,25 @@ export interface components {
         TextAnswer: {
             /** Text */
             text: string;
+        };
+        /**
+         * TextEvidence
+         * @description Where a Reading passage proves the answer (§R5). Code sets the offsets, never an LLM.
+         */
+        TextEvidence: {
+            /** End Char */
+            end_char: number;
+            /** Paragraph */
+            paragraph: string;
+            /** Quote */
+            quote: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "supports" | "contradicts" | "anchor";
+            /** Start Char */
+            start_char: number;
         };
         /**
          * Token
@@ -1558,6 +1660,7 @@ export interface operations {
     questions_api_v1_admin_questions_get: {
         parameters: {
             query?: {
+                module?: "listening" | "reading";
                 status?: string | null;
                 test_id?: string | null;
             };
@@ -2516,7 +2619,10 @@ export interface operations {
     };
     catalog_api_v1_tests_get: {
         parameters: {
-            query?: never;
+            query?: {
+                module?: "listening" | "reading";
+                exam_type?: ("academic" | "general") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
