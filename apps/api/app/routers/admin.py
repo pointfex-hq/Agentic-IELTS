@@ -15,7 +15,7 @@ from app.deps import Db, require_admin
 from app.errors import ApiError, ErrorCode
 from app.routers.audio import Signer, audio_signer
 from app.routers.audio_files import get_audio_store
-from app.schemas.http import AdminAudioUpload
+from app.schemas.http import AdminAudioUpload, Module
 from app.services import admin_questions
 from app.services.admin_questions import (
     AdminPublication,
@@ -49,11 +49,12 @@ PreviewLink = Annotated[Callable[[str], str], Depends(preview_audio_url)]
 def questions(
     db: Db,
     _authorized: Authorized,
+    module: Module = "listening",
     status: str | None = None,
     test_id: UUID | None = None,
 ) -> list[AdminQuestionSummary]:
-    """Review queue, optionally filtered by status and test."""
-    return admin_questions.list_questions(db, status=status, test_id=test_id)
+    """Review queue, optionally filtered by module, status and test."""
+    return admin_questions.list_questions(db, module=module, status=status, test_id=test_id)
 
 
 @router.get("/admin/questions/{id}", response_model=AdminQuestionDetail)
