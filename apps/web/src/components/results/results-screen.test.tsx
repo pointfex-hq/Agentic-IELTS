@@ -73,6 +73,7 @@ function resultQuestions(sections: Result["section_scores"]): QuestionResult[] {
 }
 
 const fullResult: Result = {
+  module: "listening",
   raw_score: 30,
   accuracy_percent: 75,
   band_estimate: 7,
@@ -87,6 +88,7 @@ const fullResult: Result = {
 
 const partialSection = [{ section_no: 2, raw_score: 7 }];
 const partialResult: Result = {
+  module: "listening",
   raw_score: 7,
   accuracy_percent: 70,
   band_estimate: null,

@@ -5,6 +5,7 @@ FastAPI app, so the API contract, auth and transaction handling are exercised.
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID, uuid4
@@ -13,6 +14,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.deps import Cursor
+
+from .conftest import as_user
 
 ADMIN_KEY = "review-admin-key"
 QUOTE = "near the park entrance"
@@ -598,3 +601,274 @@ def test_published_test_cannot_be_edited(client: TestClient, db: Cursor) -> None
         json={"reason": "ambiguous"},
     )
     assert [patch.status_code, approve.status_code, reject.status_code] == [422, 422, 422]
+
+
+# ------------------------------------------------------------------ reading admin (R-38)
+
+READING_PARA_A = "Coastal signal towers warned ships of reefs during winter storms."
+READING_PARA_B = "Later beacons relied on oil lamps and curved brass mirrors for range."
+READING_QUOTE = "warned ships of reefs"
+
+
+def seed_reading_questions(
+    db: Cursor,
+    *,
+    count: int = 40,
+    status: str = "validated",
+    validation: dict[str, Any] | None = None,
+    quote: str = READING_QUOTE,
+    link_all_passages: bool = True,
+) -> SeededTest:
+    """Create one draft Reading Academic test with up to 3 sections (13/13/14 split)."""
+    db.execute(
+        """INSERT INTO tests (title, status, module, exam_type, blueprint)
+        VALUES (%s, 'draft', 'reading', 'academic', '{}') RETURNING id""",
+        (f"Reading Review {uuid4().hex[:8]}",),
+    )
+    row = db.fetchone()
+    assert row is not None
+    seeded = SeededTest(test_id=UUID(str(row["id"])))
+
+    sections: dict[int, UUID] = {}
+    for number in range(1, count + 1):
+        section_no = 1 if number <= 13 else (2 if number <= 26 else 3)
+        if section_no not in sections:
+            passage_id: UUID | None = None
+            if link_all_passages or section_no < 3:
+                texts = [
+                    {
+                        "heading": None,
+                        "paragraphs": [
+                            {"label": "A", "text": READING_PARA_A},
+                            {"label": "B", "text": READING_PARA_B},
+                        ],
+                    }
+                ]
+                db.execute(
+                    """INSERT INTO passages (exam_type, section_no, title, topic, texts,
+                    word_count, difficulty, status)
+                    VALUES ('academic', %s, %s, 'maritime', %s, 800, 3, 'approved')
+                    RETURNING id""",
+                    (section_no, f"Passage {section_no}", json.dumps(texts)),
+                )
+                passage = db.fetchone()
+                assert passage is not None
+                passage_id = UUID(str(passage["id"]))
+            db.execute(
+                """INSERT INTO sections (test_id, section_no, passage_id, instructions)
+                VALUES (%s, %s, %s, %s) RETURNING id""",
+                (seeded.test_id, section_no, passage_id, f"Passage {section_no}"),
+            )
+            section = db.fetchone()
+            assert section is not None
+            db.execute(
+                """INSERT INTO question_groups (section_id, position, type, instructions,
+                word_limit, options, allow_reuse)
+                VALUES (%s, 1, 'sentence_completion', 'Complete the sentences.', %s, NULL, false)
+                RETURNING id""",
+                (section["id"], json.dumps({"max_words": 2, "allow_number": True})),
+            )
+            group = db.fetchone()
+            assert group is not None
+            sections[section_no] = UUID(str(group["id"]))
+
+        start = READING_PARA_A.find(quote)
+        start_char = start if start >= 0 else 0
+        end_char = start_char + max(len(quote), 1)
+        evidence = {
+            "paragraph": "A",
+            "start_char": start_char,
+            "end_char": end_char,
+            "quote": quote,
+            "role": "supports",
+        }
+        db.execute(
+            """INSERT INTO questions (test_id, group_id, number, prompt, correct_answer,
+            accepted_answers, evidence, difficulty, status, validation, prompt_versions)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 3, %s, %s, '{}') RETURNING id""",
+            (
+                seeded.test_id,
+                sections[section_no],
+                number,
+                json.dumps({"label": f"Reading question {number}"}),
+                json.dumps("reefs"),
+                json.dumps(["reefs"]),
+                json.dumps(evidence),
+                status,
+                None if validation is None else json.dumps(validation),
+            ),
+        )
+        q = db.fetchone()
+        assert q is not None
+        qid = UUID(str(q["id"]))
+        seeded.questions.append(qid)
+        seeded.groups[qid] = "sentence_completion"
+    return seeded
+
+
+def test_list_questions_filters_by_module(client: TestClient, db: Cursor) -> None:
+    listening = seed_questions(db, count=1)
+    reading = seed_reading_questions(db, count=2)
+
+    default_rows = client.get("/api/v1/admin/questions", headers=admin_headers()).json()
+    assert {r["id"] for r in default_rows} == {str(listening.questions[0])}
+
+    reading_rows = client.get(
+        "/api/v1/admin/questions?module=reading", headers=admin_headers()
+    ).json()
+    assert {r["id"] for r in reading_rows} == {str(q) for q in reading.questions}
+    assert all(r["module"] == "reading" for r in reading_rows)
+
+    bad = client.get("/api/v1/admin/questions?module=writing", headers=admin_headers())
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "invalid_request"
+
+
+def test_reading_detail_includes_evidence_paragraph_text(client: TestClient, db: Cursor) -> None:
+    seeded = seed_reading_questions(db, count=1, status="validated", validation=PASSED)
+    response = client.get(f"/api/v1/admin/questions/{seeded.questions[0]}", headers=admin_headers())
+    assert response.status_code == 200
+    detail = response.json()
+    assert detail["module"] == "reading"
+    assert detail["evidence"]["paragraph"] == "A"
+    assert detail["evidence"]["quote"] == READING_QUOTE
+    assert detail["evidence"]["role"] == "supports"
+    assert detail["evidence_paragraph_text"] == READING_PARA_A
+    assert detail["audio_url"] is None
+    assert detail["audio_start_s"] == 0.0
+    assert detail["transcript"] == []
+    assert detail["group"]["type"] == "sentence_completion"
+
+
+def test_patch_reading_evidence_recomputes_offsets_and_rejects_bad_quote(
+    client: TestClient, db: Cursor
+) -> None:
+    seeded = seed_reading_questions(db, count=1, status="approved", validation=PASSED)
+    qid = seeded.questions[0]
+
+    bad = client.patch(
+        f"/api/v1/admin/questions/{qid}",
+        headers=admin_headers(),
+        json={"evidence": {"paragraph": "A", "quote": "not in paragraph", "role": "supports"}},
+    )
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "invalid_request"
+    assert _status(db, qid) == "approved"
+
+    new_quote = "curved brass mirrors"
+    good = client.patch(
+        f"/api/v1/admin/questions/{qid}",
+        headers=admin_headers(),
+        json={"evidence": {"paragraph": "B", "quote": new_quote, "role": "supports"}},
+    )
+    assert good.status_code == 200
+    detail = good.json()
+    expected_start = READING_PARA_B.index(new_quote)
+    assert detail["status"] == "validated"
+    assert detail["evidence"] == {
+        "paragraph": "B",
+        "start_char": expected_start,
+        "end_char": expected_start + len(new_quote),
+        "quote": new_quote,
+        "role": "supports",
+    }
+    assert detail["evidence_paragraph_text"] == READING_PARA_B
+
+
+def test_patch_reading_evidence_preserves_role_when_omitted(client: TestClient, db: Cursor) -> None:
+    seeded = seed_reading_questions(db, count=1, status="validated", validation=PASSED)
+    qid = seeded.questions[0]
+    start = READING_PARA_A.index(READING_QUOTE)
+    db.execute(
+        "UPDATE questions SET evidence = %s WHERE id = %s",
+        (
+            json.dumps(
+                {
+                    "paragraph": "A",
+                    "start_char": start,
+                    "end_char": start + len(READING_QUOTE),
+                    "quote": READING_QUOTE,
+                    "role": "contradicts",
+                }
+            ),
+            qid,
+        ),
+    )
+
+    new_quote = "oil lamps"
+    resp = client.patch(
+        f"/api/v1/admin/questions/{qid}",
+        headers=admin_headers(),
+        json={"evidence": {"paragraph": "B", "quote": new_quote}},
+    )
+    assert resp.status_code == 200
+    expected_start = READING_PARA_B.index(new_quote)
+    assert resp.json()["evidence"] == {
+        "paragraph": "B",
+        "start_char": expected_start,
+        "end_char": expected_start + len(new_quote),
+        "quote": new_quote,
+        "role": "contradicts",
+    }
+
+
+def test_reading_approve_and_reject(client: TestClient, db: Cursor) -> None:
+    good = seed_reading_questions(db, count=1, validation=PASSED)
+    approved = client.post(
+        f"/api/v1/admin/questions/{good.questions[0]}/approve", headers=admin_headers()
+    )
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "approved"
+
+    bad = seed_reading_questions(db, count=1, validation=PASSED, quote="absent sentence")
+    failed = client.post(
+        f"/api/v1/admin/questions/{bad.questions[0]}/approve", headers=admin_headers()
+    )
+    assert failed.status_code == 422
+
+    rejected = client.post(
+        f"/api/v1/admin/questions/{bad.questions[0]}/reject",
+        headers=admin_headers(),
+        json={"reason": "evidence_not_found"},
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "rejected"
+    assert rejected.json()["reject_reason"] == "evidence_not_found"
+
+
+def test_publish_reading_requires_40_approved_and_3_passages(
+    client: TestClient, db: Cursor, make_user: Callable[[], UUID]
+) -> None:
+    seeded = seed_reading_questions(db, count=40, status="approved")
+    # Unapprove question 40 so 39 are approved.
+    db.execute(
+        "UPDATE questions SET status = 'validated' WHERE id = %s",
+        (seeded.questions[-1],),
+    )
+    fail_one = client.post(f"/api/v1/admin/tests/{seeded.test_id}/publish", headers=admin_headers())
+    assert fail_one.status_code == 422
+    assert fail_one.json()["error"]["code"] == "invalid_request"
+    assert "40" in fail_one.json()["error"]["message"]
+
+    # Missing linked passage also blocks publish even with 40 approved questions.
+    unlinked = seed_reading_questions(db, count=40, status="approved", link_all_passages=False)
+    fail_passage = client.post(
+        f"/api/v1/admin/tests/{unlinked.test_id}/publish", headers=admin_headers()
+    )
+    assert fail_passage.status_code == 422
+
+    # Approve question 40 -> publish succeeds and test appears in GET /tests?module=reading.
+    db.execute(
+        "UPDATE questions SET status = 'approved' WHERE id = %s",
+        (seeded.questions[-1],),
+    )
+    ok = client.post(f"/api/v1/admin/tests/{seeded.test_id}/publish", headers=admin_headers())
+    assert ok.status_code == 200
+    assert ok.json() == {
+        "id": str(seeded.test_id),
+        "status": "published",
+        "questions": 40,
+        "approved": 40,
+    }
+    catalog = client.get("/api/v1/tests?module=reading", headers=as_user(make_user())).json()
+    assert str(seeded.test_id) in {row["id"] for row in catalog}
