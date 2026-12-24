@@ -63,12 +63,18 @@ class ApiError(Exception):
     """Raised by services and routers; rendered as the §7 error envelope."""
 
     def __init__(
-        self, status: int, code: ErrorCode, items: list[ItemFailure] | None = None
+        self,
+        status: int,
+        code: ErrorCode,
+        items: list[ItemFailure] | None = None,
+        *,
+        message: str | None = None,
     ) -> None:
         super().__init__(code)
         self.status = status
         self.code = code
         self.items = items
+        self.message = message
 
 
 class UnimplementedRouteError(Exception):
