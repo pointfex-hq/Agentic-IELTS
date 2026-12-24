@@ -118,6 +118,8 @@ def _assemble_section_data(session: Session, sections: Sequence[Section]) -> lis
                     ),
                 )
             )
+        if section.audio_id is None:
+            raise ValueError(f"Listening section {section.id} has no audio_id")
         result.append(
             AssemblySection(
                 id=section.id,
