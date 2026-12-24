@@ -799,6 +799,7 @@
         "examples": [
           {
             "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+            "module": "listening",
             "question_types": [
               "form_completion",
               "mcq_single",
@@ -809,9 +810,33 @@
           }
         ],
         "properties": {
+          "exam_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "academic",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Type"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "module": {
+            "default": "listening",
+            "enum": [
+              "listening",
+              "reading"
+            ],
+            "title": "Module",
             "type": "string"
           },
           "question_types": {
@@ -1692,11 +1717,34 @@
             "title": "Instructions",
             "type": "string"
           },
+          "n_questions": {
+            "default": 0,
+            "title": "N Questions",
+            "type": "integer"
+          },
+          "question_types": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionType"
+            },
+            "title": "Question Types",
+            "type": "array"
+          },
           "section_no": {
             "maximum": 4.0,
             "minimum": 1.0,
             "title": "Section No",
             "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "required": [
@@ -1917,6 +1965,7 @@
         "examples": [
           {
             "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+            "module": "listening",
             "question_types": [
               "form_completion",
               "mcq_single",
@@ -1926,18 +1975,38 @@
             "sections": [
               {
                 "instructions": "Section 1 instructions.",
+                "n_questions": 10,
+                "question_types": [
+                  "form_completion",
+                  "mcq_single"
+                ],
                 "section_no": 1
               },
               {
                 "instructions": "Section 2 instructions.",
+                "n_questions": 10,
+                "question_types": [
+                  "form_completion",
+                  "mcq_single"
+                ],
                 "section_no": 2
               },
               {
                 "instructions": "Section 3 instructions.",
+                "n_questions": 10,
+                "question_types": [
+                  "form_completion",
+                  "mcq_single"
+                ],
                 "section_no": 3
               },
               {
                 "instructions": "Section 4 instructions.",
+                "n_questions": 10,
+                "question_types": [
+                  "form_completion",
+                  "mcq_single"
+                ],
                 "section_no": 4
               }
             ],
@@ -1945,9 +2014,33 @@
           }
         ],
         "properties": {
+          "exam_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "academic",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Type"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "module": {
+            "default": "listening",
+            "enum": [
+              "listening",
+              "reading"
+            ],
+            "title": "Module",
             "type": "string"
           },
           "question_types": {
@@ -3906,6 +3999,42 @@
     "/api/v1/tests": {
       "get": {
         "operationId": "catalog_api_v1_tests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "module",
+            "required": false,
+            "schema": {
+              "default": "listening",
+              "enum": [
+                "listening",
+                "reading"
+              ],
+              "title": "Module",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exam_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "academic",
+                    "general"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exam Type"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

@@ -1,7 +1,10 @@
+import json
 from collections.abc import Callable
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
+
+from app.deps import Cursor
 
 from .conftest import SeededTest, as_user, assert_no_private_data
 
@@ -124,3 +127,182 @@ def test_attempt_state_never_contains_private_fields(
     assert served == {str(q) for ids in test.questions.values() for q in ids}
     for response in responses:
         assert_no_private_data(response.json(), test.private_values)
+
+
+def _seed_reading_test(
+    db: Cursor, *, exam_type: str = "academic", status: str = "published"
+) -> tuple[SeededTest, list[str], list[str]]:
+    """Seed a 3-section Reading test with passages; returns (seeded, titles, passage_snippets)."""
+    # TODO(R-02): build via ReadingTestContent fixture once R-02/R-04 merge.
+    db.execute(
+        """INSERT INTO tests (title, status, module, exam_type, blueprint)
+        VALUES (%s, %s, 'reading', %s, '{}') RETURNING id""",
+        (f"Reading {exam_type} {uuid4().hex[:6]}", status, exam_type),
+    )
+    test_row = db.fetchone()
+    assert test_row is not None
+    seeded = SeededTest(UUID(str(test_row["id"])))
+    titles: list[str] = []
+    snippets: list[str] = []
+    number = 0
+    for section_no in (1, 2, 3):
+        title = f"Passage {section_no}: History of Signal Towers"
+        snippet = f"UniqueBodyText{uuid4().hex[:8]} in paragraph A."
+        titles.append(title)
+        snippets.append(snippet)
+        texts = [
+            {
+                "heading": None if exam_type == "academic" else f"Text {section_no}",
+                "paragraphs": [{"label": "A", "text": f"The archive notes {snippet}"}],
+            }
+        ]
+        db.execute(
+            """INSERT INTO passages (exam_type, section_no, title, topic, texts, word_count,
+            difficulty, status)
+            VALUES (%s, %s, %s, 'history', %s, 750, 3, 'approved') RETURNING id""",
+            (exam_type, section_no, title, json.dumps(texts)),
+        )
+        passage = db.fetchone()
+        assert passage is not None
+        db.execute(
+            """INSERT INTO sections (test_id, section_no, passage_id, instructions)
+            VALUES (%s, %s, %s, %s) RETURNING id""",
+            (seeded.id, section_no, passage["id"], f"Reading Passage {section_no}"),
+        )
+        section = db.fetchone()
+        assert section is not None
+        groups = [
+            ("sentence_completion", {"max_words": 2, "allow_number": True}, None, 2),
+            ("mcq_single", None, [{"key": k, "text": f"Option {k}"} for k in "ABC"], 1),
+        ]
+        ids: list[UUID] = []
+        for position, (kind, word_limit, options, count) in enumerate(groups, start=1):
+            db.execute(
+                """INSERT INTO question_groups (section_id, position, type, instructions,
+                word_limit, options, allow_reuse)
+                VALUES (%s, %s, %s, 'Answer the questions.', %s, %s, false) RETURNING id""",
+                (
+                    section["id"],
+                    position,
+                    kind,
+                    None if word_limit is None else json.dumps(word_limit),
+                    None if options is None else json.dumps(options),
+                ),
+            )
+            group = db.fetchone()
+            assert group is not None
+            for _ in range(count):
+                number += 1
+                secret = f"Readingsecret{uuid4().hex[:8]}"
+                answer = "B" if options else secret
+                quote = f"Reading quote {uuid4().hex[:8]}"
+                note = f"Reading note {uuid4().hex[:8]}"
+                evidence = {
+                    "paragraph": "A",
+                    "start_char": 0,
+                    "end_char": 12,
+                    "quote": quote,
+                    "role": "supports",
+                }
+                db.execute(
+                    """INSERT INTO questions (test_id, group_id, number, prompt,
+                    correct_answer, accepted_answers, evidence, distractor_note,
+                    difficulty, status, prompt_versions)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 3, 'approved', '{}')
+                    RETURNING id""",
+                    (
+                        seeded.id,
+                        group["id"],
+                        number,
+                        json.dumps({"label": f"Question {number}"}),
+                        json.dumps(answer),
+                        json.dumps([] if options else [secret]),
+                        json.dumps(evidence),
+                        note,
+                    ),
+                )
+                q = db.fetchone()
+                assert q is not None
+                qid = UUID(str(q["id"]))
+                ids.append(qid)
+                if options:
+                    seeded.choice_questions.add(qid)
+                else:
+                    seeded.private_values.add(secret)
+                seeded.private_values.update({quote, note})
+        seeded.questions[section_no] = ids
+    return seeded, titles, snippets
+
+
+def test_catalog_filters_by_module_and_exam_type(
+    client: TestClient, db: Cursor, make_test: MakeTest, make_user: MakeUser
+) -> None:
+    listening = make_test()
+    academic, _, _ = _seed_reading_test(db, exam_type="academic", status="published")
+    general, _, _ = _seed_reading_test(db, exam_type="general", status="published")
+    draft_reading, _, _ = _seed_reading_test(db, exam_type="academic", status="draft")
+    headers = as_user(make_user())
+
+    default_rows = client.get("/api/v1/tests", headers=headers).json()
+    default_ids = {r["id"] for r in default_rows}
+    assert str(listening.id) in default_ids
+    assert str(academic.id) not in default_ids
+    assert str(general.id) not in default_ids
+    listening_item = next(r for r in default_rows if r["id"] == str(listening.id))
+    assert listening_item["module"] == "listening"
+    assert listening_item["exam_type"] is None
+
+    explicit_listening = client.get("/api/v1/tests?module=listening", headers=headers).json()
+    assert {r["id"] for r in explicit_listening} == default_ids
+
+    all_reading = client.get("/api/v1/tests?module=reading", headers=headers).json()
+    all_reading_ids = {r["id"] for r in all_reading}
+    assert str(academic.id) in all_reading_ids
+    assert str(general.id) in all_reading_ids
+    assert str(listening.id) not in all_reading_ids
+    assert str(draft_reading.id) not in all_reading_ids
+
+    acad_rows = client.get(
+        "/api/v1/tests?module=reading&exam_type=academic", headers=headers
+    ).json()
+    acad_ids = {r["id"] for r in acad_rows}
+    assert str(academic.id) in acad_ids
+    assert str(general.id) not in acad_ids
+    acad_item = next(r for r in acad_rows if r["id"] == str(academic.id))
+    assert acad_item["module"] == "reading"
+    assert acad_item["exam_type"] == "academic"
+    assert acad_item["section_count"] == 3
+
+    gen_rows = client.get("/api/v1/tests?module=reading&exam_type=general", headers=headers).json()
+    gen_ids = {r["id"] for r in gen_rows}
+    assert str(general.id) in gen_ids
+    assert str(academic.id) not in gen_ids
+
+    bad_module = client.get("/api/v1/tests?module=writing", headers=headers)
+    assert bad_module.status_code == 422
+    assert bad_module.json()["error"]["code"] == "invalid_request"
+
+    bad_exam_type = client.get("/api/v1/tests?module=reading&exam_type=invalid", headers=headers)
+    assert bad_exam_type.status_code == 422
+    assert bad_exam_type.json()["error"]["code"] == "invalid_request"
+
+
+def test_reading_test_detail_includes_passage_titles_without_text_or_private_data(
+    client: TestClient, db: Cursor, make_user: MakeUser
+) -> None:
+    reading, titles, snippets = _seed_reading_test(db, exam_type="academic", status="published")
+    headers = as_user(make_user())
+
+    response = client.get(f"/api/v1/tests/{reading.id}", headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["module"] == "reading"
+    assert body["exam_type"] == "academic"
+    assert len(body["sections"]) == 3
+    for idx, section in enumerate(body["sections"], start=1):
+        assert section["section_no"] == idx
+        assert section["title"] == titles[idx - 1]
+        assert section["n_questions"] == 3
+        assert section["question_types"] == ["mcq_single", "sentence_completion"]
+    # Passage body text and private marking fields must never appear in test detail.
+    assert_no_private_data(body, reading.private_values | set(snippets))
