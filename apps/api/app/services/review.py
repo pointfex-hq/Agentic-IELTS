@@ -22,6 +22,8 @@ def section_transcript(
     db: Cursor, user_id: UUID, attempt_id: UUID, number: int
 ) -> SectionTranscript:
     attempt = owned_attempt(db, user_id, attempt_id)
+    if attempt.get("module") == "reading":
+        raise ApiError(404, ErrorCode.NOT_FOUND)
     if attempt["status"] != "submitted":
         raise ApiError(409, ErrorCode.ATTEMPT_NOT_SUBMITTED)
     if number not in attempt["section_nos"]:

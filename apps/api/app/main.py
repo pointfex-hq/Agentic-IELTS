@@ -40,10 +40,12 @@ def envelope(
     code: ErrorCode,
     items: list[ItemFailure] | None = None,
     headers: Mapping[str, str] | None = None,
+    *,
+    message: str | None = None,
 ) -> JSONResponse:
     detail = ErrorDetail(
         code=code,
-        message=MESSAGES[code],
+        message=MESSAGES[code] if message is None else message,
         items=None
         if items is None
         else [ItemError(question_id=item.question_id, code=item.code) for item in items],
@@ -74,7 +76,7 @@ def create_app() -> FastAPI:
 
     @service.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError) -> JSONResponse:
-        return envelope(exc.status, exc.code, exc.items)
+        return envelope(exc.status, exc.code, exc.items, message=exc.message)
 
     @service.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:

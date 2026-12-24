@@ -59,7 +59,7 @@ const sections: Schemas["AttemptSection"][] = groupsBySection.map((groups, index
 }));
 
 export const practiceAttempt: Schemas["AttemptState"] = {
-  id: attemptId, test_id: testId, mode: "practice", status: "in_progress", current_section: null, sections,
+  id: attemptId, test_id: testId, module: "listening", mode: "practice", status: "in_progress", current_section: null, server_now: "2026-12-01T10:00:00Z", sections,
   answers: [{ question_id: questionId(1), response: { text: "Greenwood" }, saved_at: "2026-12-01T10:00:00Z" }],
 };
 
@@ -74,11 +74,11 @@ export const runningExam = (secondsLeft: number): Schemas["AttemptState"] => ({
 export const newExam: Schemas["AttemptState"] = { ...practiceAttempt, mode: "exam", answers: [] };
 
 export const tests: Schemas["CatalogItem"][] = [
-  { id: testId, title: "Community centre and bridges", section_count: 4, question_types: ["form_completion", "table_completion", "mcq_multi", "map_labelling"] },
-  { id: uuid(3, 1), title: "Student services", section_count: 1, question_types: ["matching"] },
+  { id: testId, title: "Community centre and bridges", module: "listening", section_count: 4, question_types: ["form_completion", "table_completion", "mcq_multi", "map_labelling"] },
+  { id: uuid(3, 1), title: "Student services", module: "listening", section_count: 1, question_types: ["matching"] },
 ];
 export const testDetail: Schemas["TestDetail"] = {
-  ...tests[0], sections: sections.map(({ section_no, instructions }) => ({ section_no, instructions })),
+  ...tests[0], sections: sections.map(({ section_no, instructions }) => ({ section_no, instructions, n_questions: 10 })),
 };
 
 const quote = "the opening was put back because of the flood";
