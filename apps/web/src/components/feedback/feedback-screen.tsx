@@ -175,7 +175,9 @@ function FeedbackCard({
             {explanation.error_tag.replaceAll("_", " ")}
           </span>
           <p className="mt-3">{explanation.why_wrong}</p>
-          <p className="mt-2 text-sm text-muted">{explanation.where_in_audio}</p>
+          <p className="mt-2 text-sm text-muted">
+            {"where_in_passage" in explanation ? explanation.where_in_passage : explanation.where_in_audio}
+          </p>
           <p className="mt-2 text-sm"><span className="font-semibold">Tip: </span>{explanation.tip}</p>
         </div>
       ) : (
