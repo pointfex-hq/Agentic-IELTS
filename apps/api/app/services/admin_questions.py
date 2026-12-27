@@ -15,14 +15,14 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.deps import Cursor
 from app.errors import ApiError, ErrorCode
-from app.schemas.http import TranscriptLine
+from app.schemas.http import Module, TranscriptLine
 from listening_core.schemas.question_bank import (
     Evidence,
     Option,
@@ -30,6 +30,7 @@ from listening_core.schemas.question_bank import (
     QuestionGroup,
     QuestionStatus,
     QuestionType,
+    TextEvidence,
     WordLimit,
     is_text_answer,
 )
@@ -60,6 +61,7 @@ class AdminQuestionSummary(BaseModel):
                     "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
                     "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
                     "test_title": "Harbour city transport",
+                    "module": "listening",
                     "section_no": 1,
                     "group_id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
                     "number": 1,
@@ -74,6 +76,7 @@ class AdminQuestionSummary(BaseModel):
     id: UUID
     test_id: UUID
     test_title: str
+    module: Module = "listening"
     section_no: int
     group_id: UUID
     number: int
@@ -100,6 +103,7 @@ class AdminQuestionDetail(BaseModel):
     test_id: UUID
     test_title: str
     test_status: str
+    module: Module = "listening"
     section_no: int
     group_id: UUID
     number: int
@@ -107,7 +111,11 @@ class AdminQuestionDetail(BaseModel):
     prompt: dict[str, Any]
     correct_answer: str | list[str]
     accepted_answers: list[str]
-    evidence: Evidence
+    evidence: Evidence | TextEvidence
+    evidence_paragraph_text: str | None = Field(
+        default=None,
+        description="Text of the passage paragraph named in Reading text evidence.",
+    )
     distractor_note: str | None
     difficulty: int
     status: QuestionStatus
@@ -123,8 +131,20 @@ class AdminQuestionDetail(BaseModel):
         default=None, description="Short-lived signed URL for the section audio."
     )
     audio_start_s: float = Field(
-        description="Audio position to start playback at (evidence - 3 s)."
+        description="Audio position to start playback at (evidence - 3 s); 0.0 for Reading."
     )
+
+
+class AdminTextEvidencePatch(BaseModel):
+    """Editable Reading text evidence; character offsets are recomputed from the paragraph."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    paragraph: str = Field(min_length=1)
+    quote: str = Field(min_length=1)
+    role: Literal["supports", "contradicts", "anchor"] | None = None
+    start_char: int | None = None
+    end_char: int | None = None
 
 
 class AdminQuestionPatch(BaseModel):
@@ -136,6 +156,7 @@ class AdminQuestionPatch(BaseModel):
     correct_answer: str | list[str] | None = None
     accepted_answers: list[str] | None = None
     options: list[Option] | None = None
+    evidence: AdminTextEvidencePatch | None = None
 
 
 class AdminRejectRequest(BaseModel):
@@ -168,27 +189,31 @@ _DETAIL_SQL = """
 SELECT q.id, q.test_id, q.group_id, q.number, g.type::text AS type, q.prompt,
        q.correct_answer, q.accepted_answers, q.evidence, q.distractor_note,
        q.difficulty, q.status, q.validation, q.reject_reason,
-       t.title AS test_title, t.status AS test_status,
-       s.section_no, s.audio_id, a.storage_key,
+       t.title AS test_title, t.status AS test_status, t.module,
+       s.section_no, s.audio_id, a.storage_key, s.passage_id, p.texts AS passage_texts,
        g.type::text AS group_type, g.instructions, g.word_limit, g.options,
        g.n_correct, g.allow_reuse, g.image_key, g.template
 FROM questions q
 JOIN tests t ON t.id = q.test_id
 JOIN question_groups g ON g.id = q.group_id
 JOIN sections s ON s.id = g.section_id
-JOIN audios a ON a.id = s.audio_id
+LEFT JOIN audios a ON a.id = s.audio_id
+LEFT JOIN passages p ON p.id = s.passage_id
 WHERE q.id = %s
 """
 
 _GROUP_QUESTIONS_SQL = """
 SELECT q.id, q.number, g.type::text AS type, q.prompt, q.correct_answer,
-       q.accepted_answers, q.evidence, q.distractor_note, q.difficulty, q.status
-FROM questions q JOIN question_groups g ON g.id = q.group_id
+       q.accepted_answers, q.evidence, q.distractor_note, q.difficulty, q.status,
+       t.module
+FROM questions q
+JOIN tests t ON t.id = q.test_id
+JOIN question_groups g ON g.id = q.group_id
 WHERE q.group_id = %s ORDER BY q.number
 """
 
 _SUMMARY_SQL = """
-SELECT q.id, q.test_id, t.title AS test_title, s.section_no, q.group_id, q.number,
+SELECT q.id, q.test_id, t.title AS test_title, t.module, s.section_no, q.group_id, q.number,
        g.type::text AS type, q.status, q.prompt
 FROM questions q
 JOIN tests t ON t.id = q.test_id
@@ -199,23 +224,30 @@ ORDER BY t.title, q.number
 """
 
 ALL_STATUSES: frozenset[str] = frozenset({"draft", "validated", "approved", "rejected"})
+ALL_MODULES: frozenset[str] = frozenset({"listening", "reading"})
 
 
 def list_questions(
-    db: Cursor, *, status: str | None = None, test_id: UUID | None = None
+    db: Cursor,
+    *,
+    module: str = "listening",
+    status: str | None = None,
+    test_id: UUID | None = None,
 ) -> list[AdminQuestionSummary]:
-    """Queue rows, optionally filtered by status and test."""
+    """Queue rows, filtered by module and optionally by status and test."""
+    if module not in ALL_MODULES:
+        raise ApiError(422, ErrorCode.INVALID_REQUEST)
     if status is not None and status not in ALL_STATUSES:
         raise ApiError(422, ErrorCode.INVALID_REQUEST)
-    clauses: list[str] = []
-    params: list[Any] = []
+    clauses: list[str] = ["t.module = %s"]
+    params: list[Any] = [module]
     if status is not None:
         clauses.append("q.status = %s")
         params.append(status)
     if test_id is not None:
         clauses.append("q.test_id = %s")
         params.append(test_id)
-    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = f"WHERE {' AND '.join(clauses)}"
     db.execute(_SUMMARY_SQL.format(where=where), tuple(params))
     return [AdminQuestionSummary.model_validate(row) for row in db.fetchall()]
 
@@ -225,19 +257,43 @@ def question_detail(
     question_id: UUID,
     sign_audio: Callable[[str], str] | None = None,
 ) -> AdminQuestionDetail:
-    """Full private view, including the transcript window and a signed audio URL."""
+    """Full private view: transcript/audio for Listening, evidence paragraph for Reading."""
     row = _detail_row(db, question_id)
-    question = _question(row)
-    evidence = _audio_evidence(question)
-    transcript = _load_transcript(db, row["audio_id"])
-    window = (
-        get_window(transcript, evidence.start_s, evidence.end_s) if transcript is not None else []
-    )
+    question, evidence = _parse_question_and_evidence(row)
+    is_reading = row["module"] == "reading"
+
+    if is_reading:
+        assert isinstance(evidence, TextEvidence)
+        paragraph_text = _find_paragraph_text(row.get("passage_texts"), evidence.paragraph)
+        transcript_lines: list[TranscriptLine] = []
+        audio_url: str | None = None
+        audio_start_s = 0.0
+    else:
+        assert isinstance(evidence, Evidence)
+        paragraph_text = None
+        transcript = _load_transcript(db, row["audio_id"]) if row["audio_id"] is not None else None
+        window = (
+            get_window(transcript, evidence.start_s, evidence.end_s)
+            if transcript is not None
+            else []
+        )
+        transcript_lines = [
+            TranscriptLine(start_s=s.start_s, end_s=s.end_s, speaker=s.speaker, text=s.text)
+            for s in window
+        ]
+        audio_url = (
+            sign_audio(row["storage_key"])
+            if sign_audio is not None and row["storage_key"] is not None
+            else None
+        )
+        audio_start_s = max(0.0, evidence.start_s - 3.0)
+
     return AdminQuestionDetail(
         id=question.id,
         test_id=row["test_id"],
         test_title=row["test_title"],
         test_status=row["test_status"],
+        module=row["module"],
         section_no=row["section_no"],
         group_id=row["group_id"],
         number=question.number or 0,
@@ -246,18 +302,16 @@ def question_detail(
         correct_answer=question.correct_answer,
         accepted_answers=question.accepted_answers,
         evidence=evidence,
+        evidence_paragraph_text=paragraph_text,
         distractor_note=question.distractor_note,
         difficulty=question.difficulty,
         status=question.status,
         validation=_report(row["validation"]),
         reject_reason=row["reject_reason"],
         group=_admin_group(row),
-        transcript=[
-            TranscriptLine(start_s=s.start_s, end_s=s.end_s, speaker=s.speaker, text=s.text)
-            for s in window
-        ],
-        audio_url=sign_audio(row["storage_key"]) if sign_audio is not None else None,
-        audio_start_s=max(0.0, evidence.start_s - 3.0),
+        transcript=transcript_lines,
+        audio_url=audio_url,
+        audio_start_s=audio_start_s,
     )
 
 
@@ -274,11 +328,22 @@ def patch_question(
     if not updates:
         raise ApiError(422, ErrorCode.INVALID_REQUEST)
 
+    is_reading = row["module"] == "reading"
     group_type = QuestionType(row["group_type"])
     if "options" in updates and is_text_answer(group_type):
         raise ApiError(422, ErrorCode.INVALID_REQUEST)
+    if "evidence" in updates and not is_reading:
+        raise ApiError(422, ErrorCode.INVALID_REQUEST)
 
-    current = _question(row)
+    current, current_evidence = _parse_question_and_evidence(row)
+    new_evidence: Evidence | TextEvidence = current_evidence
+    if "evidence" in updates:
+        if patch.evidence is None or not isinstance(current_evidence, TextEvidence):
+            raise ApiError(422, ErrorCode.INVALID_REQUEST)
+        new_evidence = _recompute_text_evidence(
+            row.get("passage_texts"), patch.evidence, current_role=current_evidence.role
+        )
+
     try:
         question = Question.model_validate(
             {
@@ -286,6 +351,7 @@ def patch_question(
                 "prompt": updates.get("prompt", current.prompt),
                 "correct_answer": updates.get("correct_answer", current.correct_answer),
                 "accepted_answers": updates.get("accepted_answers", current.accepted_answers),
+                "evidence": new_evidence.model_dump(mode="json"),
             }
         )
     except ValidationError as exc:
@@ -296,13 +362,14 @@ def patch_question(
 
     db.execute(
         """UPDATE questions
-        SET prompt = %s, correct_answer = %s, accepted_answers = %s,
+        SET prompt = %s, correct_answer = %s, accepted_answers = %s, evidence = %s,
             status = 'validated', validation = NULL, reject_reason = NULL, updated_at = now()
         WHERE id = %s""",
         (
             json.dumps(question.prompt),
             json.dumps(question.correct_answer),
             json.dumps(question.accepted_answers),
+            json.dumps(new_evidence.model_dump(mode="json")),
             question_id,
         ),
     )
@@ -332,12 +399,21 @@ def approve_question(
     """Approve only when the schema is valid, evidence is found and validation passed."""
     row = _detail_row(db, question_id)
     _ensure_mutable(row)
-    question = _question(row)
+    question, evidence = _parse_question_and_evidence(row)
     _validated_group(db, row, question, row["options"])
 
-    transcript = _load_transcript(db, row["audio_id"])
-    if transcript is None or find_quote(transcript, question.evidence.quote) is None:
-        raise ApiError(422, ErrorCode.INVALID_REQUEST)
+    if row["module"] == "reading":
+        assert isinstance(evidence, TextEvidence)
+        if (
+            _find_quote_in_paragraph(row.get("passage_texts"), evidence.paragraph, evidence.quote)
+            is None
+        ):
+            raise ApiError(422, ErrorCode.INVALID_REQUEST)
+    else:
+        assert isinstance(evidence, Evidence)
+        transcript = _load_transcript(db, row["audio_id"]) if row["audio_id"] is not None else None
+        if transcript is None or find_quote(transcript, evidence.quote) is None:
+            raise ApiError(422, ErrorCode.INVALID_REQUEST)
     if _validation_failed(row["validation"]):
         raise ApiError(422, ErrorCode.INVALID_REQUEST)
 
@@ -367,8 +443,8 @@ def reject_question(
 
 
 def publish_test(db: Cursor, test_id: UUID) -> AdminPublication:
-    """Publish a test once exactly 40 questions exist and every one is approved."""
-    db.execute("SELECT id, status FROM tests WHERE id = %s", (test_id,))
+    """Publish a test once all 40 questions are approved (plus 3 passages for Reading)."""
+    db.execute("SELECT id, status, module FROM tests WHERE id = %s", (test_id,))
     test = db.fetchone()
     if test is None:
         raise ApiError(404, ErrorCode.NOT_FOUND)
@@ -383,13 +459,46 @@ def publish_test(db: Cursor, test_id: UUID) -> AdminPublication:
     total = int(counts["total"]) if counts is not None else 0
     approved = int(counts["approved"]) if counts is not None else 0
     if test["status"] != "published":
-        if total != 40 or approved != total:
+        if test["module"] == "reading":
+            _check_reading_publishable(db, test_id, total, approved)
+        elif total != 40 or approved != total:
             raise ApiError(422, ErrorCode.INVALID_REQUEST)
         db.execute(
             "UPDATE tests SET status = 'published', updated_at = now() WHERE id = %s",
             (test_id,),
         )
     return AdminPublication(id=test_id, status="published", questions=total, approved=approved)
+
+
+def _check_reading_publishable(db: Cursor, test_id: UUID, total: int, approved: int) -> None:
+    db.execute(
+        "SELECT number, status FROM questions WHERE test_id = %s ORDER BY number",
+        (test_id,),
+    )
+    q_rows = db.fetchall()
+    approved_numbers = {
+        int(q["number"]) for q in q_rows if q["status"] == "approved" and q["number"] is not None
+    }
+    missing_numbers = [n for n in range(1, 41) if n not in approved_numbers]
+
+    db.execute(
+        "SELECT section_no, passage_id FROM sections WHERE test_id = %s ORDER BY section_no",
+        (test_id,),
+    )
+    sections = db.fetchall()
+    linked_passages = sum(1 for s in sections if s["passage_id"] is not None)
+    problems: list[str] = []
+    if total != 40 or approved != 40 or missing_numbers:
+        numbers_text = ", ".join(str(n) for n in missing_numbers)
+        problems.append(f"missing or unapproved questions: {numbers_text}")
+    if len(sections) != 3 or linked_passages != 3:
+        problems.append(f"expected 3 linked passages, found {linked_passages}")
+    if problems:
+        raise ApiError(
+            422,
+            ErrorCode.INVALID_REQUEST,
+            message=f"Reading test cannot be published: {'; '.join(problems)}.",
+        )
 
 
 def _detail_row(db: Cursor, question_id: UUID) -> dict[str, Any]:
@@ -405,9 +514,11 @@ def _ensure_mutable(row: dict[str, Any]) -> None:
         raise ApiError(422, ErrorCode.INVALID_REQUEST)
 
 
-def _question(row: dict[str, Any]) -> Question:
+def _parse_question_and_evidence(row: dict[str, Any]) -> tuple[Question, Evidence | TextEvidence]:
+    """Validate a question row and ensure its evidence kind matches its module."""
+    is_reading = row.get("module") == "reading"
     try:
-        return Question.model_validate(
+        question = Question.model_validate(
             {
                 "id": row["id"],
                 "number": row["number"],
@@ -423,18 +534,70 @@ def _question(row: dict[str, Any]) -> Question:
         )
     except ValidationError as exc:
         raise ApiError(422, ErrorCode.INVALID_REQUEST) from exc
-
-
-def _audio_evidence(question: Question) -> Evidence:
-    """Audio evidence of a Listening question; text evidence is unreadable here until R-38."""
-    if not isinstance(question.evidence, Evidence):
+    if is_reading and not isinstance(question.evidence, TextEvidence):
         raise ApiError(422, ErrorCode.INVALID_REQUEST)
-    return question.evidence
+    if not is_reading and not isinstance(question.evidence, Evidence):
+        raise ApiError(422, ErrorCode.INVALID_REQUEST)
+    return question, question.evidence
+
+
+def _find_paragraph_text(passage_texts: Any, label: str) -> str | None:
+    if not isinstance(passage_texts, list):
+        return None
+    for text_block in passage_texts:
+        if not isinstance(text_block, dict):
+            continue
+        paragraphs = text_block.get("paragraphs")
+        if not isinstance(paragraphs, list):
+            continue
+        for para in paragraphs:
+            if isinstance(para, dict) and para.get("label") == label:
+                text = para.get("text")
+                return text if isinstance(text, str) else None
+    return None
+
+
+def _find_quote_in_paragraph(
+    passage_texts: Any, paragraph: str, quote: str
+) -> tuple[int, int] | None:
+    """Locate ``quote`` as an exact substring of the named paragraph.
+
+    TODO(R-21): replace with ``listening_core.reading.quotes.find_quote`` once R-21 merges.
+    """
+    text = _find_paragraph_text(passage_texts, paragraph)
+    if text is None or not quote:
+        return None
+    start = text.find(quote)
+    if start < 0:
+        return None
+    return start, start + len(quote)
+
+
+def _recompute_text_evidence(
+    passage_texts: Any,
+    patch: AdminTextEvidencePatch,
+    *,
+    current_role: Literal["supports", "contradicts", "anchor"],
+) -> TextEvidence:
+    span = _find_quote_in_paragraph(passage_texts, patch.paragraph, patch.quote)
+    if span is None:
+        raise ApiError(422, ErrorCode.INVALID_REQUEST)
+    start_char, end_char = span
+    try:
+        return TextEvidence(
+            paragraph=patch.paragraph,
+            start_char=start_char,
+            end_char=end_char,
+            quote=patch.quote,
+            role=current_role if patch.role is None else patch.role,
+        )
+    except ValidationError as exc:
+        raise ApiError(422, ErrorCode.INVALID_REQUEST) from exc
 
 
 def _group_questions(db: Cursor, group_id: UUID) -> list[Question]:
     db.execute(_GROUP_QUESTIONS_SQL, (group_id,))
-    return [_question(row) for row in db.fetchall()]
+    return [_parse_question_and_evidence(row)[0] for row in db.fetchall()]
 
 
 def _validated_group(
