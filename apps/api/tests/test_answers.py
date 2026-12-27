@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable
 from typing import Any
 from uuid import UUID, uuid4
@@ -196,3 +197,108 @@ def test_exam_edits_follow_the_server_clock(
     locked = exam.one(first, {"text": "too late"})
     assert locked.status_code == 409
     assert exam.saved()[str(first)] == {"text": "reviewed"}
+
+
+def _seed_reading_test(db: Cursor) -> SeededTest:
+    db.execute(
+        """INSERT INTO tests (title, status, module, exam_type, blueprint)
+        VALUES (%s, 'published', 'reading', 'academic', '{}') RETURNING id""",
+        (f"Reading Answers {uuid4().hex[:6]}",),
+    )
+    test_row = db.fetchone()
+    assert test_row is not None
+    seeded = SeededTest(UUID(str(test_row["id"])))
+    for section_no in (1, 2, 3):
+        texts = [
+            {"heading": None, "paragraphs": [{"label": "A", "text": "Sample paragraph text."}]}
+        ]
+        db.execute(
+            """INSERT INTO passages (exam_type, section_no, title, topic, texts, word_count,
+            difficulty, status)
+            VALUES ('academic', %s, %s, 'science', %s, 750, 3, 'approved') RETURNING id""",
+            (section_no, f"Passage {section_no}", json.dumps(texts)),
+        )
+        passage = db.fetchone()
+        assert passage is not None
+        db.execute(
+            """INSERT INTO sections (test_id, section_no, passage_id, instructions)
+            VALUES (%s, %s, %s, %s) RETURNING id""",
+            (seeded.id, section_no, passage["id"], f"Passage {section_no}"),
+        )
+        section = db.fetchone()
+        assert section is not None
+        db.execute(
+            """INSERT INTO question_groups (section_id, position, type, instructions,
+            word_limit, options, allow_reuse)
+            VALUES (%s, 1, 'sentence_completion', 'Complete the sentence.', %s, NULL, false)
+            RETURNING id""",
+            (section["id"], json.dumps({"max_words": 2, "allow_number": True})),
+        )
+        group = db.fetchone()
+        assert group is not None
+        number = section_no
+        db.execute(
+            """INSERT INTO questions (test_id, group_id, number, prompt, correct_answer,
+            accepted_answers, evidence, difficulty, status, prompt_versions)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 3, 'approved', '{}') RETURNING id""",
+            (
+                seeded.id,
+                group["id"],
+                number,
+                json.dumps({"label": f"Q{number}"}),
+                json.dumps("answer"),
+                json.dumps(["answer"]),
+                json.dumps(
+                    {
+                        "paragraph": "A",
+                        "start_char": 0,
+                        "end_char": 6,
+                        "quote": "Sample",
+                        "role": "supports",
+                    }
+                ),
+            ),
+        )
+        q = db.fetchone()
+        assert q is not None
+        seeded.questions[section_no] = [UUID(str(q["id"]))]
+    return seeded
+
+
+def test_reading_exam_answers_respect_deadline_and_grace(
+    client: TestClient, db: Cursor, make_user: MakeUser, clock: Clock
+) -> None:
+    test = _seed_reading_test(db)
+    user = make_user()
+    exam = Session(client, test, user, "exam")
+    q3 = test.questions[3][0]
+
+    # Can answer section 3 immediately without calling section start.
+    assert exam.one(q3, {"text": "early"}).status_code == 200
+
+    # At deadline + 5 s (inside 10 s grace): still editable.
+    clock.advance(3605)
+    assert exam.one(q3, {"text": "in grace"}).status_code == 200
+
+    # At deadline + 11 s (past 10 s grace): locked with 409 answer_not_editable.
+    clock.advance(6)
+    locked = exam.one(q3, {"text": "too late"})
+    assert locked.status_code == 409
+    assert locked.json()["error"]["code"] == "answer_not_editable"
+    assert exam.saved()[str(q3)] == {"text": "in grace"}
+
+    # Reading practice has no deadline.
+    practice_resp = client.post(
+        "/api/v1/attempts",
+        json={"test_id": str(test.id), "mode": "practice", "section_nos": [2]},
+        headers=as_user(user),
+    )
+    assert practice_resp.status_code == 200
+    practice_id = practice_resp.json()["id"]
+    clock.advance(7200)
+    ok = client.put(
+        f"/api/v1/attempts/{practice_id}/answers/{test.questions[2][0]}",
+        json={"response": {"text": "still open"}},
+        headers=as_user(user),
+    )
+    assert ok.status_code == 200
