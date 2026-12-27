@@ -870,6 +870,7 @@ export interface components {
          * CatalogItem
          * @example {
          *       "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+         *       "module": "listening",
          *       "question_types": [
          *         "form_completion",
          *         "mcq_single",
@@ -880,11 +881,19 @@ export interface components {
          *     }
          */
         CatalogItem: {
+            /** Exam Type */
+            exam_type?: ("academic" | "general") | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * Module
+             * @default listening
+             * @enum {string}
+             */
+            module: "listening" | "reading";
             /** Question Types */
             question_types: components["schemas"]["QuestionType"][];
             /** Section Count */
@@ -1271,8 +1280,17 @@ export interface components {
         SectionInfo: {
             /** Instructions */
             instructions: string;
+            /**
+             * N Questions
+             * @default 0
+             */
+            n_questions: number;
+            /** Question Types */
+            question_types?: components["schemas"]["QuestionType"][];
             /** Section No */
             section_no: number;
+            /** Title */
+            title?: string | null;
         };
         /** SectionScore */
         SectionScore: {
@@ -1385,6 +1403,7 @@ export interface components {
          * TestDetail
          * @example {
          *       "id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f",
+         *       "module": "listening",
          *       "question_types": [
          *         "form_completion",
          *         "mcq_single",
@@ -1394,18 +1413,38 @@ export interface components {
          *       "sections": [
          *         {
          *           "instructions": "Section 1 instructions.",
+         *           "n_questions": 10,
+         *           "question_types": [
+         *             "form_completion",
+         *             "mcq_single"
+         *           ],
          *           "section_no": 1
          *         },
          *         {
          *           "instructions": "Section 2 instructions.",
+         *           "n_questions": 10,
+         *           "question_types": [
+         *             "form_completion",
+         *             "mcq_single"
+         *           ],
          *           "section_no": 2
          *         },
          *         {
          *           "instructions": "Section 3 instructions.",
+         *           "n_questions": 10,
+         *           "question_types": [
+         *             "form_completion",
+         *             "mcq_single"
+         *           ],
          *           "section_no": 3
          *         },
          *         {
          *           "instructions": "Section 4 instructions.",
+         *           "n_questions": 10,
+         *           "question_types": [
+         *             "form_completion",
+         *             "mcq_single"
+         *           ],
          *           "section_no": 4
          *         }
          *       ],
@@ -1413,11 +1452,19 @@ export interface components {
          *     }
          */
         TestDetail: {
+            /** Exam Type */
+            exam_type?: ("academic" | "general") | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * Module
+             * @default listening
+             * @enum {string}
+             */
+            module: "listening" | "reading";
             /** Question Types */
             question_types: components["schemas"]["QuestionType"][];
             /** Section Count */
@@ -2516,7 +2563,10 @@ export interface operations {
     };
     catalog_api_v1_tests_get: {
         parameters: {
-            query?: never;
+            query?: {
+                module?: "listening" | "reading";
+                exam_type?: ("academic" | "general") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
