@@ -6,7 +6,7 @@ Sources are the [Reading master context](../../MASTER_CONTEXT_READING.md) §§R1
 
 - **RD-STR-01** A full test is Academic or General Training and contains three sections and 40 questions. Every section belongs to the same exam type.
 - **RD-STR-02** The product blueprint defaults to 13, 13 and 14 questions. Assembly assigns consecutive numbers 1–40 in section order. The default ranges are 1–13, 14–26 and 27–40.
-- **RD-STR-03** Each group contains one question type and uses its blueprint allocation. Each answer slot counts as one question, including each distinct correct-choice slot in `mcq_multi`. See RD-GEN-16.
+- **RD-STR-03** Each group contains one question type. The groups written for a blueprint entry together hold exactly the number of questions it allocates. Multiple-choice options belong to the group, so an `mcq_single` or `mcq_multi` entry may need several groups, one per stem. Each answer slot counts as one question, including each distinct correct-choice slot in `mcq_multi`. See RD-GEN-16 and RD-GEN-17.
 - **RD-STR-04** The combined passage length is 2,150–2,750 words. For each section, count the words across all its texts together and check the applicable product target.
 
 ## Passages and difficulty

@@ -38,7 +38,7 @@ Follow [Reading master context](../../MASTER_CONTEXT_READING.md) §§R1, R2, R5 
 
 ## `mcq_single`
 
-- **RD-GEN-17** Write one stem per allocated question and offer three or four distinct options with exactly one correct choice. Quote the evidence that distinguishes the answer from the alternatives. Keep distractors comparable in form and level of detail. Avoid options that differ only through a clue in their wording.
+- **RD-GEN-17** Write one stem per allocated question, each in its own group, and offer three or four distinct options with exactly one correct choice. Quote the evidence that distinguishes the answer from the alternatives. Keep distractors comparable in form and level of detail. Avoid options that differ only through a clue in their wording.
 
 ## `matching_features`
 
