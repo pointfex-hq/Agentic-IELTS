@@ -10,6 +10,9 @@
 * Remaining wrong answers: structured LLM classification into ``distractor_trap``,
   ``paraphrase_miss``, ``missed_signpost``, or ``other`` at temperature 0 with confidence in
   ``[0, 1]``; confidence below 0.5 falls back to ``other``.
+* Reading answers (MASTER_CONTEXT_READING §R10, R-26): the same reason-code rules, then
+  ``tfng_confusion`` by rule instead of ``number_confusion``, then the LLM with its own prompt and
+  the tags ``distractor_trap``, ``paraphrase_miss``, ``main_idea_miss`` or ``other``.
 * Persists ``answers.error_tags`` idempotently (never overwrites non-empty tags, never holds a
   database transaction open during LLM calls) and invokes ``update_progress`` in the write
   transaction once all incorrect answers have tags.
@@ -33,7 +36,12 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.deps import Cursor
-from app.services.feedback.explainer import question_text
+from app.services.feedback.explainer import (
+    is_tfng_confusion,
+    passage_text,
+    passage_window,
+    question_text,
+)
 from app.services.progress import update_progress
 from listening_core.config import load_llm_settings
 from listening_core.grading.normalize import normalize
@@ -45,8 +53,10 @@ from listening_core.schemas.question_bank import (
     Evidence,
     Option,
     QuestionType,
+    TextEvidence,
     is_text_answer,
 )
+from listening_core.schemas.reading import Paragraph
 from listening_core.schemas.transcript import Transcript
 from listening_core.transcripts import DEFAULT_WINDOW_PAD_S, full_text, get_window
 
@@ -96,17 +106,19 @@ TEEN_TY_PAIRS: Mapping[int, int] = {
 _DIGITS = re.compile(r"^\d+$")
 
 _PROMPT_FILE = Path(__file__).with_name("prompts") / "tag.v1.md"
+_READING_PROMPT_FILE = _PROMPT_FILE.with_name("reading_tag.v1.md")
 _FRONT_MATTER = re.compile(r"\A---\s*\n(?P<header>.*?)\n---\s*\n(?P<body>.*)\Z", re.DOTALL)
 _HEADER_FIELD = re.compile(r"(?m)^(name|version|inputs):\s*(.+?)\s*$")
 _USER_MARKER = "<!-- user-prompt -->"
 
 _WRONG_ANSWERS_FOR_TAGGING = """SELECT a.id AS answer_id,a.question_id,a.response,a.reason_code,
 a.error_tags,q.prompt,q.correct_answer,q.accepted_answers,q.evidence,q.distractor_note,
-g.type,g.instructions,g.options,s.audio_id,
+g.type,g.instructions,g.options,s.audio_id,e.module,p.texts AS passage_texts,
 (SELECT jsonb_agg(o.correct_answer ORDER BY o.number) FROM questions o WHERE o.group_id=g.id)
 AS group_keys
 FROM attempts t JOIN answers a ON a.attempt_id=t.id JOIN questions q ON q.id=a.question_id
 JOIN question_groups g ON g.id=q.group_id JOIN sections s ON s.id=g.section_id
+JOIN tests e ON e.id=t.test_id LEFT JOIN passages p ON p.id=s.passage_id
 WHERE t.id=%(attempt)s AND t.status='submitted' AND a.is_correct IS FALSE
 ORDER BY q.number"""
 
@@ -124,6 +136,16 @@ class TagClassification(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     error_tag: LLMTag
+    confidence: float = Field(ge=0.0, le=1.0)
+    rationale: str = ""
+
+
+class ReadingTagClassification(BaseModel):
+    """``TagClassification`` with the tags the LLM may choose for Reading (§R10)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    error_tag: Literal["distractor_trap", "paraphrase_miss", "main_idea_miss", "other"]
     confidence: float = Field(ge=0.0, le=1.0)
     rationale: str = ""
 
@@ -177,6 +199,9 @@ class TagContext:
     distractor_note: str | None
     reason_code: ReasonCode
     transcript: Transcript | None = field(default=None, repr=False)
+    is_reading: bool = False
+    text_evidence: TextEvidence | None = None  # Reading, instead of ``evidence``
+    paragraphs: tuple[Paragraph, ...] = field(default=(), repr=False)
 
     @property
     def is_text(self) -> bool:
@@ -195,17 +220,17 @@ class TagContext:
 
 
 @cache
-def load_prompt() -> TagPromptFile:
-    content = _PROMPT_FILE.read_text(encoding="utf-8")
+def load_prompt(path: Path = _PROMPT_FILE) -> TagPromptFile:
+    content = path.read_text(encoding="utf-8")
     match = _FRONT_MATTER.match(content)
     if match is None:
-        raise ValueError(f"{_PROMPT_FILE.name} must start with front matter")
+        raise ValueError(f"{path.name} must start with front matter")
     header = dict(_HEADER_FIELD.findall(match.group("header")))
     if "name" not in header or not header.get("version", "").isdecimal():
-        raise ValueError(f"{_PROMPT_FILE.name} front matter needs a name and a numeric version")
+        raise ValueError(f"{path.name} front matter needs a name and a numeric version")
     body = match.group("body")
     if body.count(_USER_MARKER) != 1:
-        raise ValueError(f"{_PROMPT_FILE.name} must contain exactly one user-prompt marker")
+        raise ValueError(f"{path.name} must contain exactly one user-prompt marker")
     system, user = body.split(_USER_MARKER)
     inputs = tuple(item.strip() for item in header.get("inputs", "").split(",") if item.strip())
     return TagPromptFile(
@@ -218,12 +243,38 @@ def load_prompt() -> TagPromptFile:
 
 
 PROMPT_VERSION = load_prompt().tag
+READING_PROMPT_VERSION = load_prompt(_READING_PROMPT_FILE).tag
 
 
 def render_prompt(context: TagContext) -> RenderedTagPrompt:
     """Render system and user prompts; learner and transcript text stay in ``user`` only."""
     prompt = load_prompt()
     window = context.window()
+    evidence_time = _time_range(context.evidence) if context.evidence else "(unknown)"
+    evidence_quote = _quoted(context.evidence.quote) if context.evidence else "(none)"
+    user = prompt.user.substitute(
+        **_question_inputs(context),
+        evidence_time=evidence_time,
+        evidence_quote=evidence_quote,
+        transcript_window=full_text(window) if window else "(unavailable)",
+    )
+    return RenderedTagPrompt(prompt.system.substitute(), user)
+
+
+def render_reading_prompt(context: TagContext) -> RenderedTagPrompt:
+    prompt = load_prompt(_READING_PROMPT_FILE)
+    evidence = context.text_evidence
+    user = prompt.user.substitute(
+        **_question_inputs(context),
+        evidence_paragraph=evidence.paragraph if evidence else "(unknown)",
+        evidence_quote=_quoted(evidence.quote) if evidence else "(none)",
+        passage_window=passage_text(context.paragraphs) or "(unavailable)",
+    )
+    return RenderedTagPrompt(prompt.system.substitute(), user)
+
+
+def _question_inputs(context: TagContext) -> dict[str, str]:
+    """The prompt inputs that do not depend on the module."""
     others = [a for a in context.accepted_answers if a not in context.correct_answers]
     if context.is_text:
         correct_display = " / ".join(_quoted(a) for a in context.correct_answers)
@@ -233,22 +284,17 @@ def render_prompt(context: TagContext) -> RenderedTagPrompt:
             f"{k} ({option_texts[k.upper()]})" if option_texts.get(k.upper()) else k
             for k in context.correct_answers
         )
-    evidence_time = _time_range(context.evidence) if context.evidence else "(unknown)"
-    evidence_quote = _quoted(context.evidence.quote) if context.evidence else "(none)"
-    user = prompt.user.substitute(
-        question_type=context.question_type.value,
-        instructions=" ".join(context.instructions.split()),
-        question=_quoted(question_text(context.prompt)),
-        options="\n".join(f"{o.key}: {o.text}" for o in context.options) or "(none)",
-        learner_answer=_quoted(context.response) if (context.response or "").strip() else "(blank)",
-        correct_answer=correct_display or "(none)",
-        accepted_answers=", ".join(_quoted(a) for a in others) or "(none)",
-        evidence_time=evidence_time,
-        evidence_quote=evidence_quote,
-        distractor_note=context.distractor_note or "(none)",
-        transcript_window=full_text(window) if window else "(unavailable)",
-    )
-    return RenderedTagPrompt(prompt.system.substitute(), user)
+    answered = (context.response or "").strip()
+    return {
+        "question_type": context.question_type.value,
+        "instructions": " ".join(context.instructions.split()),
+        "question": _quoted(question_text(context.prompt)),
+        "options": "\n".join(f"{o.key}: {o.text}" for o in context.options) or "(none)",
+        "learner_answer": _quoted(context.response) if answered else "(blank)",
+        "correct_answer": correct_display or "(none)",
+        "accepted_answers": ", ".join(_quoted(a) for a in others) or "(none)",
+        "distractor_note": context.distractor_note or "(none)",
+    }
 
 
 def _quoted(value: str | None) -> str:
@@ -304,6 +350,11 @@ def rule_based_tag(context: TagContext) -> ErrorTag | None:
         return RULE_TAGS[context.reason_code]
     if not (context.response or "").strip():
         return ErrorTag.BLANK
+    if context.is_reading:  # teen/ty confusion is a listening mistake, so it is not checked
+        confused = is_tfng_confusion(
+            context.question_type, context.response, context.correct_answers
+        )
+        return ErrorTag.TFNG_CONFUSION if confused else None
     if context.is_text and is_number_confusion(
         context.response, context.correct_answers, context.accepted_answers
     ):
@@ -326,10 +377,15 @@ def classify_tag(
         return TagResult(tag=rule_tag, source="rule", confidence=1.0)
     if llm is None or not model:
         return TagResult(tag=ErrorTag.OTHER, source="fallback")
-    prompt = render_prompt(context)
+    schema: type[TagClassification] | type[ReadingTagClassification]
+    if context.is_reading:
+        prompt, schema = render_reading_prompt(context), ReadingTagClassification
+        version = READING_PROMPT_VERSION
+    else:
+        prompt, schema, version = render_prompt(context), TagClassification, PROMPT_VERSION
     try:
         result = llm.generate_structured(
-            TagClassification,
+            schema,
             prompt.system,
             prompt.user,
             model=model,
@@ -349,16 +405,16 @@ def classify_tag(
             tag=ErrorTag.OTHER,
             source="llm",
             confidence=result.confidence,
-            prompt_version=PROMPT_VERSION,
+            prompt_version=version,
         )
     tag = ErrorTag(result.error_tag)
-    if tag not in LLM_TAGS:
+    if not context.is_reading and tag not in LLM_TAGS:
         tag = ErrorTag.OTHER
     return TagResult(
         tag=tag,
         source="llm",
         confidence=result.confidence,
-        prompt_version=PROMPT_VERSION,
+        prompt_version=version,
     )
 
 
@@ -383,9 +439,16 @@ def build_tag_context(row: Mapping[str, Any], transcript: Transcript | None) -> 
         correct = tuple(dict.fromkeys(keys))
     else:
         correct = _keys(row["correct_answer"])
+    is_reading = row.get("module") == "reading"
     evidence: Evidence | None = None
+    text_evidence: TextEvidence | None = None
     raw_evidence = row.get("evidence")
-    if raw_evidence:
+    if raw_evidence and is_reading:
+        try:
+            text_evidence = TextEvidence.model_validate(raw_evidence)
+        except ValueError:
+            text_evidence = None
+    elif raw_evidence:
         try:
             evidence = Evidence.model_validate(raw_evidence)
         except ValueError:
@@ -404,6 +467,11 @@ def build_tag_context(row: Mapping[str, Any], transcript: Transcript | None) -> 
         distractor_note=row["distractor_note"],
         reason_code=_reason(row["reason_code"]),
         transcript=transcript,
+        is_reading=is_reading,
+        text_evidence=text_evidence,
+        paragraphs=passage_window(row.get("passage_texts"), text_evidence.paragraph)
+        if text_evidence
+        else (),
     )
 
 
@@ -445,6 +513,8 @@ def tag_answers(
         # Only load transcripts for rows that deterministic rules cannot resolve.
         need_transcript_audio_ids: set[UUID] = set()
         for row in pending_rows:
+            if row["audio_id"] is None:  # Reading: the passage is already in the row
+                continue
             try:
                 if rule_based_tag(build_tag_context(row, None)) is None:
                     need_transcript_audio_ids.add(row["audio_id"])

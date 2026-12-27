@@ -5,11 +5,12 @@ from typing import TYPE_CHECKING
 
 from reading_models import ReadingGenerationState
 
-from . import check_passage, write_passage
+from . import check_passage, generate_questions, write_passage
 
 NODE_REGISTRY: dict[str, Callable[..., ReadingGenerationState]] = {
     "write_passage": write_passage.write_passage,
     "check_passage": check_passage.check_passage,
+    "generate_questions": generate_questions.generate_questions,
 }
 
 if TYPE_CHECKING:

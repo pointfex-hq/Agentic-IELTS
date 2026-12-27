@@ -2,10 +2,11 @@
 
 from decimal import Decimal
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from listening_core.schemas.question_bank import QuestionGroup
+from listening_core.schemas.question_bank import Option, QuestionGroup, QuestionType, WordLimit
 from listening_core.schemas.reading import ExamType, PassageText
 
 MAX_RETRIES = 2
@@ -39,6 +40,31 @@ class PassageDraft(_Strict):
     texts: list[PassageText] = Field(min_length=1)
 
 
+class DraftQuestion(_Strict):
+    """A question before R-20 adds its answer and evidence. Assembly sets the number."""
+
+    id: UUID
+    number: None = None
+    type: QuestionType
+    prompt: dict[str, str]
+
+
+class DraftGroup(_Strict):
+    """A ``QuestionGroup`` whose questions have no answers or evidence yet (R-19)."""
+
+    id: UUID
+    type: QuestionType
+    instructions: str
+    word_limit: WordLimit | None
+    options: list[Option] | None
+    n_correct: int | None
+    allow_reuse: bool
+    image_key: str | None = None
+    template: str | None
+    questions: list[DraftQuestion]
+    prompt_versions: dict[str, int]  # stored in questions.prompt_versions (§5)
+
+
 class SolverValidation(_Strict):
     """Section-level routing data shared with the next generation attempt."""
 
@@ -55,7 +81,7 @@ class ReadingGenerationState(_Strict):
     plan: PassagePlan | None = None
     fact_sheet: FactSheet | None = None
     passage: PassageDraft | None = None
-    groups: list[QuestionGroup] = Field(default_factory=list)
+    groups: list[DraftGroup | QuestionGroup] = Field(default_factory=list)
     validation: SolverValidation | None = None
     retry_count: int = Field(default=0, ge=0, le=MAX_RETRIES)
     status: Literal["running", "validated", "needs_human", "failed"] = "running"

@@ -1,6 +1,6 @@
-# Listening database
+# Platform database (Listening & Reading)
 
-The first migration creates these tables. Arrows point from the referenced table to its dependent rows. The hash key identifies cache records and attempt_id identifies processed attempts.
+Migrations `0001`–`0004` create and extend these tables. Arrows point from the referenced table to its dependent rows. The hash key identifies cache records, `day` identifies daily LLM spend, and `attempt_id` identifies processed attempts.
 
 ```mermaid
 erDiagram
@@ -28,21 +28,37 @@ erDiagram
         Text source
     }
     audios ||--o{ transcripts : audio_id
+    passages {
+        uuid id PK
+        Text exam_type
+        Integer section_no
+        Text title
+        Text topic
+        JSONB texts
+        Integer word_count
+        Integer difficulty
+        JSONB glossary
+        Text status
+    }
     tests {
         uuid id PK
         Text title
         Text status
         JSONB blueprint
+        Text module
+        Text exam_type
     }
     sections {
         uuid id PK
         uuid test_id
         Integer section_no
         uuid audio_id
+        uuid passage_id
         Text instructions
     }
     tests ||--o{ sections : test_id
     audios ||--o{ sections : audio_id
+    passages ||--o{ sections : passage_id
     question_groups {
         uuid id PK
         uuid section_id
@@ -84,6 +100,7 @@ erDiagram
         Integer retries
         Numeric cost_usd
         uuid test_id
+        Text module
     }
     tests ||--o{ generation_runs : test_id
     attempts {
@@ -140,6 +157,7 @@ erDiagram
         question_type_enum question_type
         Integer attempted
         Integer correct
+        Text module
     }
     users ||--o{ user_type_stats : user_id
     user_error_stats {
@@ -147,6 +165,7 @@ erDiagram
         uuid user_id
         Text error_tag
         Integer count
+        Text module
     }
     users ||--o{ user_error_stats : user_id
     progress_processed_attempts {
@@ -158,5 +177,9 @@ erDiagram
         JSONB response
         Text model
         DateTime expires_at
+    }
+    llm_daily_spend {
+        Date day PK
+        Numeric usd
     }
 ```
