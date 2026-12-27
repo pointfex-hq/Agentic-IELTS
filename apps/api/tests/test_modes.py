@@ -15,6 +15,9 @@ from app.services.modes import (
     can_issue_audio,
     check_start,
     is_editable,
+    is_reading_editable,
+    reading_exam_deadline,
+    reading_exam_window,
     review_window,
     section_deadline,
 )
@@ -202,3 +205,54 @@ def test_audio_is_owner_only(
     client.post(f"{base}/1/start", headers=as_user(owner))
     assert client.get(f"{base}/1/audio", headers=as_user(other)).status_code == 403
     assert signed == []
+
+
+# ------------------------------------------------------------------ reading pure rules (R-10)
+
+
+def test_reading_exam_window_and_deadline() -> None:
+    duration, grace = reading_exam_window({})
+    assert duration == timedelta(seconds=3600)
+    assert grace == timedelta(seconds=10)
+    assert reading_exam_deadline(START, duration) == START + timedelta(hours=1)
+    custom_duration, custom_grace = reading_exam_window(
+        {"READING_EXAM_SECONDS": "1800", "READING_GRACE_SECONDS": "15"}
+    )
+    assert custom_duration == timedelta(seconds=1800)
+    assert custom_grace == timedelta(seconds=15)
+    with pytest.raises(ValueError):
+        reading_exam_deadline(START, timedelta(seconds=-1))
+
+
+def test_reading_pure_clock_rules() -> None:
+    deadline = START + timedelta(seconds=3600)
+    grace = timedelta(seconds=10)
+    sections = tuple(SectionWindow(n, START, deadline, 0) for n in (1, 2, 3))
+    reading_exam = AttemptWindow("exam", False, 1, (1, 2, 3), sections, module="reading")
+
+    # Section start is idempotent for any included section; audio is always 404.
+    check_start(reading_exam, 3)
+    assert code(lambda: check_start(reading_exam, 4)) == "section_not_started"
+    assert code(lambda: can_issue_audio(reading_exam, 1, START)) == "not_found"
+
+    # Free movement across sections 1..3 up to deadline + grace.
+    assert is_reading_editable(reading_exam, 3, deadline + timedelta(seconds=5), grace)
+    assert is_reading_editable(reading_exam, 1, deadline + timedelta(seconds=9), grace)
+    assert not is_reading_editable(reading_exam, 1, deadline + timedelta(seconds=10), grace)
+    assert not is_reading_editable(reading_exam, 1, deadline + timedelta(seconds=11), grace)
+    assert is_editable(
+        reading_exam, 2, deadline + timedelta(seconds=5), REVIEW, reading_grace=grace
+    )
+    assert not is_editable(
+        reading_exam, 2, deadline + timedelta(seconds=11), REVIEW, reading_grace=grace
+    )
+
+    # Practice has no deadline; submitted is locked.
+    practice = AttemptWindow(
+        "practice", False, 2, (2,), (SectionWindow(2, START, None, 0),), module="reading"
+    )
+    assert is_reading_editable(practice, 2, START + timedelta(days=2), grace)
+    assert not is_reading_editable(practice, 1, START, grace)
+    submitted = AttemptWindow("exam", True, 1, (1, 2, 3), sections, module="reading")
+    assert not is_reading_editable(submitted, 1, START, grace)
+    assert code(lambda: check_start(submitted, 1)) == "attempt_already_submitted"
