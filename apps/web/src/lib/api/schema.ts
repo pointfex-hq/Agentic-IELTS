@@ -793,6 +793,7 @@ export interface components {
             groups: components["schemas"]["GroupPublic"][];
             /** Instructions */
             instructions: string;
+            passage?: components["schemas"]["PassagePublic"] | null;
             /** Section No */
             section_no: number;
             /** Started At */
@@ -813,6 +814,7 @@ export interface components {
          *       "current_section": 1,
          *       "id": "5e4d3c2b-1a09-4f8e-a7d6-c5b4a3928170",
          *       "mode": "exam",
+         *       "module": "listening",
          *       "sections": [
          *         {
          *           "deadline_at": "2026-01-15T09:08:30Z",
@@ -843,6 +845,7 @@ export interface components {
          *           "started_at": "2026-01-15T09:00:00Z"
          *         }
          *       ],
+         *       "server_now": "2026-01-15T09:12:30Z",
          *       "status": "in_progress",
          *       "test_id": "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f"
          *     }
@@ -852,6 +855,10 @@ export interface components {
             answers: components["schemas"]["SavedAnswer"][];
             /** Current Section */
             current_section: number | null;
+            /** Deadline At */
+            deadline_at?: string | null;
+            /** Exam Type */
+            exam_type?: ("academic" | "general") | null;
             /**
              * Id
              * Format: uuid
@@ -862,8 +869,19 @@ export interface components {
              * @enum {string}
              */
             mode: "exam" | "practice";
+            /**
+             * Module
+             * @default listening
+             * @enum {string}
+             */
+            module: "listening" | "reading";
             /** Sections */
             sections: components["schemas"]["AttemptSection"][];
+            /**
+             * Server Now
+             * Format: date-time
+             */
+            server_now: string;
             /**
              * Status
              * @enum {string}
@@ -1069,6 +1087,41 @@ export interface components {
             key: string;
             /** Text */
             text: string;
+        };
+        /** Paragraph */
+        Paragraph: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * PassagePublic
+         * @description What the learner receives: no topic and no difficulty.
+         */
+        PassagePublic: {
+            /** Glossary */
+            glossary: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Section No */
+            section_no: number;
+            /** Texts */
+            texts: components["schemas"]["PassageText"][];
+            /** Title */
+            title: string;
+        };
+        /** PassageText */
+        PassageText: {
+            /** Heading */
+            heading: string | null;
+            /** Paragraphs */
+            paragraphs: components["schemas"]["Paragraph"][];
         };
         /**
          * ProgressSummary
