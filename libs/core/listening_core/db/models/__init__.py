@@ -66,22 +66,64 @@ class Transcript(Record, Updated, Created, Base):
 
 class ListeningTest(Record, Updated, Created, Base):
     __tablename__ = "tests"
-    __table_args__ = (CheckConstraint("status IN ('draft','published')"),)
+    __table_args__ = (
+        CheckConstraint("status IN ('draft','published')"),
+        CheckConstraint("module IN ('listening','reading')", name="ck_tests_module"),
+        CheckConstraint(
+            "exam_type IS NULL OR exam_type IN ('academic','general')",
+            name="ck_tests_exam_type",
+        ),
+        CheckConstraint(
+            "(module = 'reading' AND exam_type IS NOT NULL) "
+            "OR (module = 'listening' AND exam_type IS NULL)",
+            name="ck_tests_module_exam_type",
+        ),
+    )
     title: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text)
     blueprint: Mapped[Any] = mapped_column(JSONB, nullable=False)
+    module: Mapped[str] = mapped_column(Text, server_default="listening")
+    exam_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Passage(Record, Updated, Created, Base):
+    __tablename__ = "passages"
+    __table_args__ = (
+        CheckConstraint("exam_type IN ('academic','general')"),
+        CheckConstraint("section_no BETWEEN 1 AND 3"),
+        CheckConstraint("difficulty BETWEEN 1 AND 5"),
+        CheckConstraint("status IN ('draft','validated','approved','rejected')"),
+    )
+    exam_type: Mapped[str] = mapped_column(Text)
+    section_no: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(Text)
+    topic: Mapped[str] = mapped_column(Text)
+    texts: Mapped[Any] = mapped_column(JSONB, nullable=False)
+    word_count: Mapped[int] = mapped_column(Integer)
+    difficulty: Mapped[int] = mapped_column(Integer)
+    glossary: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
+    status: Mapped[str] = mapped_column(Text)
 
 
 class Section(Record, Updated, Created, Base):
     __tablename__ = "sections"
     __table_args__ = (
         CheckConstraint("section_no BETWEEN 1 AND 4"),
+        CheckConstraint(
+            "NOT (audio_id IS NOT NULL AND passage_id IS NOT NULL)",
+            name="ck_sections_single_content_source",
+        ),
         UniqueConstraint("test_id", "section_no"),
         UniqueConstraint("id", "test_id"),
     )
     test_id: Mapped[UUID] = mapped_column(ForeignKey("tests.id", ondelete="CASCADE"))
     section_no: Mapped[int] = mapped_column(Integer)
-    audio_id: Mapped[UUID] = mapped_column(ForeignKey("audios.id", ondelete="RESTRICT"))
+    audio_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("audios.id", ondelete="RESTRICT"), nullable=True
+    )
+    passage_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("passages.id", ondelete="RESTRICT"), nullable=True
+    )
     instructions: Mapped[str] = mapped_column(Text)
 
 
@@ -125,6 +167,9 @@ class Question(Record, Updated, Created, Base):
 
 class GenerationRun(Record, Updated, Created, Base):
     __tablename__ = "generation_runs"
+    __table_args__ = (
+        CheckConstraint("module IN ('listening','reading')", name="ck_generation_runs_module"),
+    )
     section_no: Mapped[int] = mapped_column(Integer)
     topic: Mapped[str] = mapped_column(Text)
     state: Mapped[Any] = mapped_column(JSONB, nullable=False)
@@ -132,6 +177,7 @@ class GenerationRun(Record, Updated, Created, Base):
     retries: Mapped[int] = mapped_column(Integer)
     cost_usd: Mapped[Decimal] = mapped_column(Numeric)
     test_id: Mapped[UUID | None] = mapped_column(ForeignKey("tests.id", ondelete="SET NULL"))
+    module: Mapped[str] = mapped_column(Text, server_default="listening")
 
 
 class Attempt(Record, Updated, Created, Base):
@@ -197,21 +243,27 @@ class Feedback(Record, Updated, Created, Base):
 class UserTypeStats(Record, Updated, Created, Base):
     __tablename__ = "user_type_stats"
     __table_args__ = (
-        UniqueConstraint("user_id", "question_type"),
+        CheckConstraint("module IN ('listening','reading')", name="ck_user_type_stats_module"),
+        UniqueConstraint("user_id", "question_type", "module"),
         Index("ix_user_type_stats_user_id", "user_id"),
     )
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     question_type: Mapped[QuestionType] = mapped_column(question_type_enum)
     attempted: Mapped[int] = mapped_column(Integer)
     correct: Mapped[int] = mapped_column(Integer)
+    module: Mapped[str] = mapped_column(Text, server_default="listening")
 
 
 class UserErrorStats(Record, Updated, Created, Base):
     __tablename__ = "user_error_stats"
-    __table_args__ = (UniqueConstraint("user_id", "error_tag"),)
+    __table_args__ = (
+        CheckConstraint("module IN ('listening','reading')", name="ck_user_error_stats_module"),
+        UniqueConstraint("user_id", "error_tag", "module"),
+    )
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     error_tag: Mapped[str] = mapped_column(Text)
     count: Mapped[int] = mapped_column(Integer)
+    module: Mapped[str] = mapped_column(Text, server_default="listening")
 
 
 class ProcessedAttempt(Created, Base):

@@ -24,7 +24,7 @@ def update_progress(db: Cursor, attempt_id: UUID) -> bool:
         SELECT t.user_id,g.type,count(*),count(*) FILTER (WHERE a.is_correct)
         FROM attempts t JOIN answers a ON a.attempt_id=t.id JOIN questions q ON q.id=a.question_id
         JOIN question_groups g ON g.id=q.group_id WHERE t.id=%s GROUP BY t.user_id,g.type
-        ON CONFLICT (user_id,question_type) DO UPDATE SET
+        ON CONFLICT (user_id,question_type,module) DO UPDATE SET
         attempted=user_type_stats.attempted+excluded.attempted,
         correct=user_type_stats.correct+excluded.correct,updated_at=now()""",
         (attempt_id,),
@@ -33,7 +33,8 @@ def update_progress(db: Cursor, attempt_id: UUID) -> bool:
         """INSERT INTO user_error_stats(user_id,error_tag,count)
         SELECT t.user_id,tag,count(*) FROM attempts t JOIN answers a ON a.attempt_id=t.id
         CROSS JOIN LATERAL unnest(a.error_tags) tag WHERE t.id=%s GROUP BY t.user_id,tag
-        ON CONFLICT (user_id,error_tag) DO UPDATE SET count=user_error_stats.count+excluded.count,
+        ON CONFLICT (user_id,error_tag,module) DO UPDATE SET
+        count=user_error_stats.count+excluded.count,
         updated_at=now()""",
         (attempt_id,),
     )

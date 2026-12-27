@@ -69,6 +69,17 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="listening-gen")
     commands = parser.add_subparsers(dest="command", required=True)
 
+    reading = commands.add_parser("reading", help="Reading generation with stub nodes")
+    actions = reading.add_subparsers(dest="action", required=True)
+    for action in ("section", "resume", "status"):
+        command = actions.add_parser(action)
+        command.add_argument("--fake", action="store_true", help="use FakeLLMClient")
+        if action == "section":
+            command.add_argument("--exam-type", choices=("academic", "general"), required=True)
+            command.add_argument("--section", type=int, choices=range(1, 4), required=True)
+        else:
+            command.add_argument("run_id", type=UUID, nargs="?")
+
     section = commands.add_parser("section", help="generate one Listening section")
     section.add_argument("--number", type=int, required=True, choices=range(1, 5))
     section.add_argument("--topic")
@@ -326,6 +337,53 @@ def _unavailable_message() -> str | None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.command == "reading":
+        from contextlib import nullcontext
+        from uuid import uuid4
+
+        # Editable installs list only the Listening top-level modules. Load the
+        # sibling Reading module from this checkout without changing Listening imports.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            from graphs.reading_generation import build_reading_graph
+            from reading_models import ReadingGenerationState
+        finally:
+            sys.path.pop(0)
+        from langchain_core.runnables import RunnableConfig
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        from listening_core.llm.fake import FakeLLMClient
+
+        if not args.fake:
+            print("Reading generation is a stub. Use --fake.")
+            return 0
+        persistent = bool(os.environ.get("DATABASE_URL"))
+        if args.action != "section" and (not args.run_id or not persistent):
+            print("Reading checkpoints require DATABASE_URL and a run ID.")
+            return 0
+        run_id = uuid4() if args.action == "section" else args.run_id
+        config: RunnableConfig = {"configurable": {"thread_id": f"reading:{run_id}"}}
+        with (
+            PostgresSaver.from_conn_string(_postgres_dsn())
+            if persistent
+            else nullcontext(InMemorySaver())
+        ) as saver:
+            if isinstance(saver, PostgresSaver):
+                saver.setup()
+            graph = build_reading_graph(llm=FakeLLMClient(), checkpointer=saver)
+            if args.action == "section":
+                state = ReadingGenerationState(exam_type=args.exam_type, section_no=args.section)
+                result = graph.invoke(state, config)
+            else:
+                snapshot = graph.get_state(config)
+                if not snapshot.values:
+                    print(f"Unknown Reading run {run_id}", file=sys.stderr)
+                    return 1
+                result = snapshot.values
+                if args.action == "resume" and snapshot.next:
+                    result = graph.invoke(None, config)
+            print(f"run_id={run_id} status={result['status']}")
+            return 0
     if args.command == "qa":
         return _run_qa_command(args)
     sections: list[UUID] = []

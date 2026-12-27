@@ -162,6 +162,7 @@ One migration, never edit an applied one. Existing Listening rows must keep work
 | `sections.audio_id` | becomes nullable. Check: not both `audio_id` and `passage_id` set |
 | `generation_runs.module` | text not null default `'listening'` |
 | `user_type_stats.module`, `user_error_stats.module` | text not null default `'listening'`; unique keys become `(user_id, question_type, module)` and `(user_id, error_tag, module)` |
+| `question_type` (PostgreSQL enum) | extend with the 8 new Reading `QuestionType` values of §R2 via `ALTER TYPE question_type ADD VALUE IF NOT EXISTS ...` (left in place on downgrade because PostgreSQL cannot drop enum values in place) |
 
 `questions.evidence` is already JSONB, so `TextEvidence` needs no column change. The `module` of an attempt is the module of its test. Questions are immutable once their test is `published`.
 
