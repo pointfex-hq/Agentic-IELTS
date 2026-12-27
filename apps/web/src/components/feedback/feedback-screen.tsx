@@ -221,7 +221,8 @@ function TranscriptViewer({
   ref: Ref<HTMLElement>;
 }) {
   const evidenceRef = useRef<HTMLParagraphElement>(null);
-  const evidence = selected?.evidence;
+  const rawEvidence = selected?.evidence;
+  const evidence = rawEvidence && "start_s" in rawEvidence ? rawEvidence : undefined;
   const evidenceIndex = transcript && evidence ? evidenceLineIndex(transcript.segments, evidence) : -1;
 
   useEffect(() => {

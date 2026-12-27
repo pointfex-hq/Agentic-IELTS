@@ -77,6 +77,7 @@ const attempt: components["schemas"]["AttemptState"] = {
 };
 
 const result: components["schemas"]["Result"] = {
+  module: "listening",
   raw_score: 1,
   accuracy_percent: 33.3,
   band_estimate: null,
