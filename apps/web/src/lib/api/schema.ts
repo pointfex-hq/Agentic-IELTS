@@ -2615,7 +2615,9 @@ export interface operations {
     };
     progress_api_v1_me_progress_get: {
         parameters: {
-            query?: never;
+            query?: {
+                module?: "listening" | "reading";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2653,7 +2655,9 @@ export interface operations {
     };
     recommendations_api_v1_me_recommendations_get: {
         parameters: {
-            query?: never;
+            query?: {
+                module?: "listening" | "reading";
+            };
             header?: never;
             path?: never;
             cookie?: never;
