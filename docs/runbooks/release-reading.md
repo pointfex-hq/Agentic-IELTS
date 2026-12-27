@@ -6,40 +6,49 @@
 
 - **Proposed tag:** `v0.2.0-reading`
 - **Base / target:** `dev` -> `main`
-- **Database migration head:** `0004_reading_module`
+- **Database migration head:** revision `0004` (file `0004_reading_module.py`)
 - **Reference docs:** [MASTER_CONTEXT.md](../MASTER_CONTEXT.md), [MASTER_CONTEXT_READING.md](../MASTER_CONTEXT_READING.md), [deploy.md](deploy.md), [rollback.md](rollback.md)
 
 ## Release checklist
 
-Tick each item with concrete evidence (CI run URL, commit SHA, or command output) on the final integrated `dev` commit before handing off to the PM.
+Tick each item with concrete evidence (CI run URL, commit SHA, or command output) on the final integrated `dev` commit before handing off to the PM. Open work is listed by task ID and issue number; an item is open while its issue is open (`gh issue list --label reading`).
 
 - [ ] **1. CI green on `dev`**
   - *Required:* `CI/python (ruff, mypy, pytest)`, `CI/web (eslint, tsc, vitest, build)`, `Listening E2E/playwright`, `Dependency audit`, `scripts/check_markdown_links.py`, and `scripts/check_rulebook.py` (for both Listening and `docs/rulebook/reading`) all green on the release candidate `dev` commit.
-  - *Current status (pre-integration):* `R-01` (#213), `R-02` (#222), `R-03` (#214), `R-14` (#226), `R-16` (#223), `R-17` (#227), `R-18` (#224), `R-19` (#230), and `R-26` (#229) are merged on `dev`; backend Reading stack PRs (`R-09` #215, `R-38` #216, `R-10` #217, `R-11` #218, `R-13` #219, `R-42` #220) are rebased cleanly on `dev` with CI verified. Pre-existing `Dependency audit` advisory on `pillow 13.0.0` (`CVE-2026-137940`) in `dev`'s `uv.lock` must be resolved or allowlisted before release.
+  - *Where to find the evidence:* CI and Listening E2E run on every push to `dev`. `Dependency audit` runs only on pull requests, so take its result from the `dev` -> `main` release PR.
+  - *Current status:* To be recorded on the final integrated `dev` commit. The unpatched `pillow 13.0.0` advisory (`CVE-2026-137940`) is allowlisted on `dev` (#231); the real upgrade stays open in #212.
 - [ ] **2. All blocker bugs closed**
   - *Required:* All Reading P0/blocker issues from the team bug bash (`R-43`) closed and verified on `dev`.
-  - *Current status:* Pending merge of remaining Reading WBS PRs (`R-04`, `R-05`, `R-07`, `R-09`–`R-13`, `R-15`, `R-20`–`R-24`, frontend `R-28`–`R-37`, seed library `R-40`–`R-41`) and execution of `R-43`.
+  - *Current status:* The bug bash `R-43` (#202) has not run. It needs these open tasks first:
+    - Backend: `R-07` (#169), `R-08` (#178), `R-10` (#179), `R-11` (#180), `R-12` (#192), `R-13` (#193), `R-26` (#194, see item 6), `R-38` (#177)
+    - Rule Book and fixtures: `R-04` (#167), `R-05` (#168)
+    - Pipeline: `R-15` (#172), `R-20` (#183), `R-21` (#184), `R-22` (#185), `R-23` (#186), `R-24` (#187)
+    - Frontend and review tool: `R-28` (#188), `R-29` (#175), `R-30` (#189), `R-31` (#176), `R-32` (#190), `R-33` (#191), `R-34` (#195), `R-35` (#196), `R-39` (#198)
+    - Content: `R-40` (#199), `R-41` (#200)
+  - *Not blocking (stretch):* `R-25` (#204), `R-36` (#205), `R-45` (#206), `R-46` (#207), `R-47` (#208), `R-48` (#209), `R-49` (#210).
 - [ ] **3. Migration `0004` tested on a copy of the real database**
   - *Required:* Restore a copy of the target database into an isolated database per [restore-database.md](restore-database.md), run `alembic -c apps/api/alembic.ini upgrade head`, and verify existing Listening rows (`tests.module = 'listening'`, `user_*_stats.module = 'listening'`), all 8 Reading `question_type` enum values, and constraints stay intact.
   - *Current status:* Migration `0004` is merged on `dev` (#213). Upgrade, safe downgrade guard (refuses when Reading data exists), 8 Reading enum inserts, and Listening data-preservation checks pass on PostgreSQL 16 in CI (`libs/core/tests/db/test_migrations.py`, `test_constraints.py`). Production/staging DB-copy rehearsal still required before cutover.
-- [x] **4. Environment variables documented and wired for beta/staging**
-  - *Evidence:* `.env.example` lists `READING_EXAM_SECONDS` (default `3600`), `READING_GRACE_SECONDS` (default `10`), and `LLM_MODEL_VALIDATOR_ALT` (optional). `infra/compose.beta.yml` forwards `READING_EXAM_SECONDS` and `READING_GRACE_SECONDS` into `migrate` and `api`. Target staging/production override must still be confirmed by the operator before deploy.
+- [ ] **4. Environment variables set in the target environment**
+  - *Required:* The operator confirms `READING_EXAM_SECONDS` and `READING_GRACE_SECONDS` for the target environment. `infra/compose.staging.yml` does not pass them, so set them on the `api` service in the `DEPLOY_OVERRIDE` file (see [deploy.md](deploy.md)). When they are not set, the API uses `3600` and `10`.
+  - *Current status:* Documented in `.env.example`, together with the optional pipeline variable `LLM_MODEL_VALIDATOR_ALT`. The beta build is wired: `infra/compose.beta.yml` passes both `READING_*` variables to `migrate` and `api`. The target environment is not confirmed yet.
 - [ ] **5. At least 3 published Reading tests**
   - *Required:* At least 3 original Reading tests (covering Academic and General Training) generated, human-reviewed (`POST /api/v1/admin/questions/{id}/approve` for all 40 questions), and published (`POST /api/v1/admin/tests/{id}/publish` with 3 linked passages each).
-  - *Current status:* Pending `R-40` (Reading seed library generation) and `R-41` (human review and publication).
-- [x] **6. Reading feedback worker (`R-26`) merged and verified**
-  - *Evidence:* `R-26` (#229, commit `dd1cefd`) is merged on `dev`, adding `reading_explainer.v1.md`, `reading_tag.v1.md`, `TextEvidence` context building in `worker.py`, and `apps/api/tests/test_reading_feedback.py`.
+  - *Current status:* Pending `R-40` (#199, seed library generation) and `R-41` (#200, human review and publication of at least 2 Academic and 1 General Training test).
+- [ ] **6. Reading feedback (`R-26`) works through the API**
+  - *Required:* `GET /api/v1/attempts/{id}/feedback` returns Reading explanations for a submitted Reading attempt.
+  - *Current status:* The worker, prompts and tests are merged on `dev` (#229). Still open in `R-26` (#194): `FeedbackItem.explanation` in `apps/api/app/schemas/http.py` accepts only the Listening `Explanation`, so a stored `ReadingExplanation` fails validation. It needs a `contract-change` PR (schema, `docs/api/openapi.json`, web client).
 - [ ] **7. Reading E2E tests green**
   - *Required:* Playwright Reading end-to-end suite (`R-37`) passes on `dev` covering catalog filtering, split-screen session, 60-minute timer, autosave, submit, band display, and evidence highlight.
-  - *Current status:* Pending `R-37` merge.
+  - *Current status:* Pending `R-37` (#197).
 - [x] **8. Listening smoke test and E2E green**
-  - *Evidence:* `Listening E2E/playwright` and all existing Listening API/core/pipeline pytest suites pass unchanged across the Reading backend stack. Re-verify on the final integrated `dev` SHA.
+  - *Evidence:* On `dev` commit `e032dd3`, [Listening E2E](https://github.com/pointfex-hq/Agentic-IELTS/actions/runs/51628711863) and [CI](https://github.com/pointfex-hq/Agentic-IELTS/actions/runs/51628711891) (all existing Listening pytest and vitest suites) are green. Re-verify on the final integrated `dev` SHA.
 - [ ] **9. Runbooks updated and link/Rule Book checks passing on `dev`**
-  - *Required:* `R-42` (#220) merged to `dev` with [deploy.md](deploy.md), [rollback.md](rollback.md), [regenerate-api.md](regenerate-api.md), [restore-database.md](restore-database.md), and [validate-docs.md](validate-docs.md) verified, `scripts/check_markdown_links.py` passing, and `scripts/check_rulebook.py` passing for both Listening and `docs/rulebook/reading` (after `R-05` #211 merges).
-  - *Current status:* Updated in PR #220 (`R-42`); unticked until #220 and #211 (`R-05`) merge on `dev`.
+  - *Required:* `R-42` merged to `dev` with [deploy.md](deploy.md), [rollback.md](rollback.md), [regenerate-api.md](regenerate-api.md), [restore-database.md](restore-database.md), and [validate-docs.md](validate-docs.md) verified, `scripts/check_markdown_links.py` passing, and `scripts/check_rulebook.py` passing for both Listening and `docs/rulebook/reading` (after `R-05` is merged).
+  - *Current status:* Open until `R-42` (#201) and `R-05` (#168) are merged on `dev`.
 - [ ] **10. Rollback plan documented and verified on `dev`**
   - *Required:* [rollback.md](rollback.md) and [restore-database.md](restore-database.md) merged on `dev`, matching the `0004` downgrade guard in #213 (refusing downgrade while Reading rows exist and documenting `pg_restore` recovery).
-  - *Current status:* Updated in PR #220 (`R-42`) to match merged #213; unticked until #220 merges on `dev`.
+  - *Current status:* The text matches the merged `0004` downgrade guard (#213). Open until `R-42` (#201) is merged on `dev`.
 
 ## Beta build verification (`make beta-up`)
 
@@ -47,9 +56,12 @@ Run on a host with Docker Compose and `.env` configured (including `make env-sec
 
 ```bash
 make beta-up
-curl -fsS http://localhost:8000/ready
 curl -fsS http://localhost:3000/ > /dev/null
+docker compose --env-file .env -f docker-compose.yml -f infra/compose.beta.yml exec -T api \
+  python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"
 ```
+
+The beta stack does not publish the API port, so the API readiness check runs inside the `api` container. No output and exit code 0 mean it is ready.
 
 Then verify end to end in the browser at `http://localhost:3000`:
 
@@ -72,17 +84,20 @@ Then verify end to end in the browser at `http://localhost:3000`:
 - Reading passage text cannot be edited in-place through the admin API (regenerate the passage instead).
 - Diagram label completion images (`R-45`), passage highlight/notes (`R-36`), and optional practice per-passage timer (`R-46`) are stretch items outside v1.
 - Band estimates are labelled **Estimated** (derived from published average raw-to-band tables) and are computed only for full 40-question attempts.
-- *(Update before tagging with any remaining non-blocker items from the `R-43` bug bash and confirm `pillow` dependency audit status.)*
+- *(Update before tagging with any remaining non-blocker items from the `R-43` bug bash and the state of the `pillow` upgrade in #212.)*
 
 ## PM handoff steps (for PM execution only)
 
-Once every box above is checked on `dev`:
+Once every box above is checked on `dev` (the `Dependency audit` part of item 1 is confirmed in step 2):
+
+1. Open a pull request from `dev` to `main` titled `Release: dev → main (v0.2.0-reading)`, with the release notes above as its description.
+2. Wait until every check on it is green, including `Dependency audit`.
+3. Merge it with a **merge commit** (no squash, no rebase). Do not delete `dev`.
+4. Tag the merge commit on `main` and push only the tag:
 
 ```bash
-# Run by PM after final review on dev
 git fetch origin
-git checkout main && git pull --ff-only origin main
-git merge --no-ff origin/dev -m "Release v0.2.0-reading"
-git tag -a v0.2.0-reading -m "Release v0.2.0-reading: IELTS Reading module"
-git push origin main --follow-tags
+git log -1 --oneline origin/main   # must be the release merge commit
+git tag -a v0.2.0-reading origin/main -m "Release v0.2.0-reading: IELTS Reading module"
+git push origin v0.2.0-reading
 ```
