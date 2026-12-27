@@ -279,7 +279,7 @@
               "number": 10,
               "type": "sentence_completion",
               "prompt": {
-                "label": "The trays were raised from the metal surface on ____."
+                "label": "The trays were raised from the metal surface on"
               },
               "correct_answer": "felt pads",
               "accepted_answers": [
@@ -299,7 +299,7 @@
               "number": 11,
               "type": "sentence_completion",
               "prompt": {
-                "label": "The non-metal surface used under half the trays was made of ____."
+                "label": "The two surfaces compared were an aluminium sheet and a set of"
               },
               "correct_answer": "ceramic tiles",
               "accepted_answers": [
@@ -319,7 +319,7 @@
               "number": 12,
               "type": "sentence_completion",
               "prompt": {
-                "label": "The students did their measuring in the ____."
+                "label": "The students did their measuring in the"
               },
               "correct_answer": "afternoon",
               "accepted_answers": [
@@ -339,7 +339,7 @@
               "number": 13,
               "type": "sentence_completion",
               "prompt": {
-                "label": "The team repeated the study in ____."
+                "label": "The team repeated the study in"
               },
               "correct_answer": "spring",
               "accepted_answers": [
@@ -620,14 +620,14 @@
           "n_correct": null,
           "allow_reuse": false,
           "image_key": null,
-          "template": "| Feature | Trial detail |\n| --- | --- |\n| Fitting location | {{Q:4a7d0001-154b-4020-801b-00000000001d}} |\n| Room protected from oven smells | {{Q:4a7d0001-154b-4020-801b-00000000001e}} |\n| Trial duration | {{Q:4a7d0001-154b-4020-801b-00000000001f}} |\n| Mesh-cleaning tool | {{Q:4a7d0001-154b-4020-801b-000000000020}} |",
+          "template": "| Feature | Trial detail |\n| --- | --- |\n| Part the heat exchanger was attached to | {{Q:4a7d0001-154b-4020-801b-00000000001d}} |\n| Room protected from oven smells | {{Q:4a7d0001-154b-4020-801b-00000000001e}} |\n| Trial duration | {{Q:4a7d0001-154b-4020-801b-00000000001f}} |\n| Mesh-cleaning tool | {{Q:4a7d0001-154b-4020-801b-000000000020}} |",
           "questions": [
             {
               "id": "4a7d0001-154b-4020-801b-00000000001d",
               "number": 19,
               "type": "table_completion",
               "prompt": {
-                "label": "Fitting location"
+                "label": "Part the heat exchanger was attached to"
               },
               "correct_answer": "exhaust duct",
               "accepted_answers": [
@@ -691,7 +691,8 @@
               },
               "correct_answer": "brush",
               "accepted_answers": [
-                "brush"
+                "brush",
+                "a brush"
               ],
               "evidence": {
                 "paragraph": "D",

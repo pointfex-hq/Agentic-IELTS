@@ -350,7 +350,8 @@
               },
               "correct_answer": "shelter",
               "accepted_answers": [
-                "shelter"
+                "shelter",
+                "the shelter"
               ],
               "evidence": {
                 "paragraph": "D",
@@ -384,7 +385,7 @@
               },
               {
                 "label": "B",
-                "text": "Start at the small press if the black mark on the floor is visible. If boxes cover it, ask the trainer to clear them before moving any equipment. Read the day's job sheet to check the paper size. Write the name of the shift supervisor in the top right corner."
+                "text": "Start at the small press if the black mark on the floor beside it is visible. If boxes cover the mark, ask the trainer to clear them before moving any equipment. Read the day's job sheet to check the paper size. Write the name of the shift supervisor in the top right corner."
               }
             ]
           },
@@ -402,7 +403,7 @@
             ]
           }
         ],
-        "word_count": 200,
+        "word_count": 203,
         "difficulty": 3
       },
       "groups": [
@@ -471,9 +472,9 @@
               "accepted_answers": [],
               "evidence": {
                 "paragraph": "B",
-                "start_char": 68,
-                "end_char": 145,
-                "quote": "If boxes cover it, ask the trainer to clear them before moving any equipment.",
+                "start_char": 78,
+                "end_char": 161,
+                "quote": "If boxes cover the mark, ask the trainer to clear them before moving any equipment.",
                 "role": "supports"
               },
               "difficulty": 3
@@ -528,7 +529,7 @@
           "n_correct": null,
           "allow_reuse": false,
           "image_key": null,
-          "template": "### Before printing\n- Store personal bags in a {{Q:4a7d0002-154b-4020-802b-000000000019}}.\n- Fasten the badge to your {{Q:4a7d0002-154b-4020-802b-00000000001a}}.\n- The trainer hands out a brush and {{Q:4a7d0002-154b-4020-802b-00000000001b}}.\n- The trainer clears boxes from the marking by the {{Q:4a7d0002-154b-4020-802b-00000000001c}}.\n- Confirm the {{Q:4a7d0002-154b-4020-802b-00000000001d}} on the job sheet.",
+          "template": "## Before printing\n- Store personal bags in a {{Q:4a7d0002-154b-4020-802b-000000000019}}.\n- Fasten the badge to your {{Q:4a7d0002-154b-4020-802b-00000000001a}}.\n- The trainer hands out a brush and {{Q:4a7d0002-154b-4020-802b-00000000001b}}.\n- The trainer clears boxes from the marking by the {{Q:4a7d0002-154b-4020-802b-00000000001c}}.\n- Confirm the {{Q:4a7d0002-154b-4020-802b-00000000001d}} on the job sheet.",
           "questions": [
             {
               "id": "4a7d0002-154b-4020-802b-000000000019",
@@ -604,8 +605,8 @@
               "evidence": {
                 "paragraph": "B",
                 "start_char": 0,
-                "end_char": 67,
-                "quote": "Start at the small press if the black mark on the floor is visible.",
+                "end_char": 77,
+                "quote": "Start at the small press if the black mark on the floor beside it is visible.",
                 "role": "supports"
               },
               "difficulty": 3
@@ -623,8 +624,8 @@
               ],
               "evidence": {
                 "paragraph": "B",
-                "start_char": 146,
-                "end_char": 195,
+                "start_char": 162,
+                "end_char": 211,
                 "quote": "Read the day's job sheet to check the paper size.",
                 "role": "supports"
               },
@@ -916,18 +917,20 @@
           "n_correct": null,
           "allow_reuse": false,
           "image_key": null,
-          "template": "| Part of the workshop | Detail |\n| --- | --- |\n| Regular weekday session | {{Q:4a7d0002-154b-4020-802b-00000000002c}} |\n| First venue | {{Q:4a7d0002-154b-4020-802b-00000000002d}} |\n| Check-in item | {{Q:4a7d0002-154b-4020-802b-00000000002e}} |\n| Feedback tool | {{Q:4a7d0002-154b-4020-802b-00000000002f}} |",
+          "template": "| Part of the workshop | Detail |\n| --- | --- |\n| Day and time of the regular weekday session | {{Q:4a7d0002-154b-4020-802b-00000000002c}} |\n| First venue | {{Q:4a7d0002-154b-4020-802b-00000000002d}} |\n| Item each visitor takes on arrival | {{Q:4a7d0002-154b-4020-802b-00000000002e}} |\n| Feedback tool | {{Q:4a7d0002-154b-4020-802b-00000000002f}} |",
           "questions": [
             {
               "id": "4a7d0002-154b-4020-802b-00000000002c",
               "number": 33,
               "type": "table_completion",
               "prompt": {
-                "label": "Regular weekday session"
+                "label": "Day and time of the regular weekday session"
               },
               "correct_answer": "Friday evenings",
               "accepted_answers": [
-                "Friday evenings"
+                "Friday evenings",
+                "Friday evening",
+                "on Friday evenings"
               ],
               "evidence": {
                 "paragraph": "A",
@@ -963,11 +966,12 @@
               "number": 35,
               "type": "table_completion",
               "prompt": {
-                "label": "Check-in item"
+                "label": "Item each visitor takes on arrival"
               },
               "correct_answer": "numbered card",
               "accepted_answers": [
-                "numbered card"
+                "numbered card",
+                "a numbered card"
               ],
               "evidence": {
                 "paragraph": "B",
@@ -987,7 +991,8 @@
               },
               "correct_answer": "short survey",
               "accepted_answers": [
-                "short survey"
+                "short survey",
+                "a short survey"
               ],
               "evidence": {
                 "paragraph": "C",
@@ -1115,7 +1120,7 @@
               "number": 39,
               "type": "sentence_completion",
               "prompt": {
-                "label": "One example of preventive care is lubricating a ____."
+                "label": "One example of preventive care is lubricating a"
               },
               "correct_answer": "hinge",
               "accepted_answers": [
@@ -1135,7 +1140,7 @@
               "number": 40,
               "type": "sentence_completion",
               "prompt": {
-                "label": "The next organiser can find the receipt on the ____."
+                "label": "The next organiser can find the receipt on the"
               },
               "correct_answer": "noticeboard",
               "accepted_answers": [

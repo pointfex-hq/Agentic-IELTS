@@ -1,5 +1,6 @@
 """Validate the full Academic and General Training Reading fixtures (R-04)."""
 
+import re
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
@@ -117,6 +118,47 @@ def test_fixture_evidence(
                     for answer in question.accepted_answers:
                         assert answer.casefold() in evidence.quote.casefold()
                         assert count_words(answer) <= group.word_limit.max_words
+
+
+@pytest.mark.parametrize("exam_type", EXAM_TYPES)
+def test_gap_markup_matches_web_renderer(
+    reading_tests: dict[ExamType, ReadingTestContent], exam_type: ExamType
+) -> None:
+    """The renderer adds its own input box and supports only level-two headings."""
+    for section in reading_tests[exam_type].sections:
+        for group in section.groups:
+            for line in (group.template or "").splitlines():
+                assert "__" not in line
+                assert not line.startswith("#") or line.startswith("## ")
+            for question in group.questions:
+                assert not any("__" in str(value) for value in question.prompt.values())
+
+
+@pytest.mark.parametrize("exam_type", EXAM_TYPES)
+def test_answers_with_an_article_are_accepted(
+    reading_tests: dict[ExamType, ReadingTestContent], exam_type: ExamType
+) -> None:
+    """Accept "the shelter" as well as "shelter" unless the gap already follows an article."""
+    for section in reading_tests[exam_type].sections:
+        for group in section.groups:
+            if not is_text_answer(group.type):
+                continue
+            assert group.word_limit is not None
+            for question in group.questions:
+                before_gap = str(question.prompt["label"])
+                if group.template is not None:
+                    before_gap = group.template.split(f"{{{{Q:{question.id}}}}}")[0]
+                if re.search(r"\b(a|an|the)\s*$", before_gap, re.IGNORECASE):
+                    continue
+                for answer in list(question.accepted_answers):
+                    with_article = re.search(
+                        rf"\b(a|an|the) {re.escape(answer)}\b",
+                        question.evidence.quote,
+                        re.IGNORECASE,
+                    )
+                    if with_article and count_words(with_article[0]) <= group.word_limit.max_words:
+                        accepted = {value.casefold() for value in question.accepted_answers}
+                        assert with_article[0].casefold() in accepted, question.number
 
 
 def test_fixtures_cover_all_reading_types_and_have_distinct_ids(

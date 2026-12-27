@@ -10,6 +10,12 @@ Load a sample with `ReadingTestContent.model_validate_json(path.read_bytes())`. 
 
 `sample_answers.json` is keyed by exam type (`academic` or `general`). Each exam type has an `all_correct` profile with 40 expected marks and a `score_27` profile with 27. Each profile contains `expected_raw` and `answers`. The latter maps question UUIDs to the shared `{"text": "…"}` or `{"choice": "…"}` payload. The lower-scoring profile uses a mix of wrong and blank responses.
 
+## Writing gaps and answers
+
+- The web client draws the input. `prompt.label` ends where the gap starts, with no `____` or full stop. In a `template`, only `{{Q:<question_id>}}` marks a gap.
+- `## ` is the only heading the template renderer supports.
+- `accepted_answers` includes the form with a leading article when the passage uses it, it fits the word limit, and the gap does not already follow an article.
+
 ## Verify changes
 
 Run from the repository root.
