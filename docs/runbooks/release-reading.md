@@ -20,9 +20,8 @@ Tick each item with concrete evidence (CI run URL, commit SHA, or command output
 - [ ] **2. All blocker bugs closed**
   - *Required:* All Reading P0/blocker issues from the team bug bash (`R-43`) closed and verified on `dev`.
   - *Current status:* The bug bash `R-43` (#202) has not run. It needs these open tasks first:
-    - Backend: `R-07` (#169), `R-08` (#178), `R-10` (#179), `R-11` (#180), `R-12` (#192), `R-13` (#193), `R-26` (#194, see item 6), `R-38` (#177)
-    - Rule Book and fixtures: `R-04` (#167), `R-05` (#168)
-    - Pipeline: `R-15` (#172), `R-20` (#183), `R-21` (#184), `R-22` (#185), `R-23` (#186), `R-24` (#187)
+    - Backend: `R-07` (#169), `R-08` (#178), `R-12` (#192), `R-26` (#194, see item 6)
+    - Pipeline: `R-20` (#183), `R-21` (#184), `R-22` (#185), `R-23` (#186), `R-24` (#187)
     - Frontend and review tool: `R-28` (#188), `R-29` (#175), `R-30` (#189), `R-31` (#176), `R-32` (#190), `R-33` (#191), `R-34` (#195), `R-35` (#196), `R-39` (#198)
     - Content: `R-40` (#199), `R-41` (#200)
   - *Not blocking (stretch):* `R-25` (#204), `R-36` (#205), `R-45` (#206), `R-46` (#207), `R-47` (#208), `R-48` (#209), `R-49` (#210).
@@ -43,12 +42,12 @@ Tick each item with concrete evidence (CI run URL, commit SHA, or command output
   - *Current status:* Pending `R-37` (#197).
 - [x] **8. Listening smoke test and E2E green**
   - *Evidence:* On `dev` commit `e032dd3`, [Listening E2E](https://github.com/pointfex-hq/Agentic-IELTS/actions/runs/51628711863) and [CI](https://github.com/pointfex-hq/Agentic-IELTS/actions/runs/51628711891) (all existing Listening pytest and vitest suites) are green. Re-verify on the final integrated `dev` SHA.
-- [ ] **9. Runbooks updated and link/Rule Book checks passing on `dev`**
-  - *Required:* `R-42` merged to `dev` with [deploy.md](deploy.md), [rollback.md](rollback.md), [regenerate-api.md](regenerate-api.md), [restore-database.md](restore-database.md), and [validate-docs.md](validate-docs.md) verified, `scripts/check_markdown_links.py` passing, and `scripts/check_rulebook.py` passing for both Listening and `docs/rulebook/reading` (after `R-05` is merged).
-  - *Current status:* Open until `R-42` (#201) and `R-05` (#168) are merged on `dev`.
-- [ ] **10. Rollback plan documented and verified on `dev`**
+- [x] **9. Runbooks updated and link/Rule Book checks passing on `dev`**
+  - *Required:* `R-42` merged to `dev` with [deploy.md](deploy.md), [rollback.md](rollback.md), [regenerate-api.md](regenerate-api.md), [restore-database.md](restore-database.md), and [validate-docs.md](validate-docs.md) verified, `scripts/check_markdown_links.py` passing, and `scripts/check_rulebook.py` passing for both Listening and `docs/rulebook/reading`.
+  - *Evidence:* `R-42` (#220) and `R-05` (#211) are merged. On `dev` commit `02044c6` the link check reports 0 errors, and the Rule Book check passes for Listening (171 rules) and Reading (52 rules). Re-verify on the final `dev` SHA.
+- [x] **10. Rollback plan documented and verified on `dev`**
   - *Required:* [rollback.md](rollback.md) and [restore-database.md](restore-database.md) merged on `dev`, matching the `0004` downgrade guard in #213 (refusing downgrade while Reading rows exist and documenting `pg_restore` recovery).
-  - *Current status:* The text matches the merged `0004` downgrade guard (#213). Open until `R-42` (#201) is merged on `dev`.
+  - *Evidence:* `R-42` is merged (#220). The text matches the `0004` downgrade guard (#213): on a test database the downgrade to `0003` works without Reading rows and is refused with one. The rehearsal on a copy of the real database is item 3.
 
 ## Beta build verification (`make beta-up`)
 
