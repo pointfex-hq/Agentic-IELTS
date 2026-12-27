@@ -1,0 +1,61 @@
+{
+  "academic": {
+    "1": {
+      "texts": 1,
+      "word_target": {"min": 700, "max": 950},
+      "groups": [
+        {"type": "true_false_not_given", "count": 7},
+        {"type": "sentence_completion", "count": 3},
+        {"type": "note_completion", "count": 3}
+      ]
+    },
+    "2": {
+      "texts": 1,
+      "word_target": {"min": 700, "max": 950},
+      "groups": [
+        {"type": "matching_headings", "count": 5},
+        {"type": "mcq_single", "count": 3},
+        {"type": "summary_completion", "count": 5}
+      ]
+    },
+    "3": {
+      "texts": 1,
+      "word_target": {"min": 700, "max": 950},
+      "groups": [
+        {"type": "yes_no_not_given", "count": 6},
+        {"type": "mcq_multi", "count": 2},
+        {"type": "matching_features", "count": 4},
+        {"type": "short_answer", "count": 2}
+      ]
+    }
+  },
+  "general": {
+    "1": {
+      "texts": [2, 3],
+      "word_target": {"min": 600, "max": 800},
+      "groups": [
+        {"type": "true_false_not_given", "count": 6},
+        {"type": "matching_information", "count": 4},
+        {"type": "sentence_completion", "count": 3}
+      ]
+    },
+    "2": {
+      "texts": 2,
+      "word_target": {"min": 650, "max": 850},
+      "groups": [
+        {"type": "mcq_single", "count": 4},
+        {"type": "table_completion", "count": 5},
+        {"type": "true_false_not_given", "count": 4}
+      ]
+    },
+    "3": {
+      "texts": 1,
+      "word_target": {"min": 800, "max": 1100},
+      "groups": [
+        {"type": "yes_no_not_given", "count": 5},
+        {"type": "matching_headings", "count": 5},
+        {"type": "note_completion", "count": 4}
+      ]
+    }
+  }
+}
