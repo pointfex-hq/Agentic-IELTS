@@ -74,11 +74,11 @@ export const runningExam = (secondsLeft: number): Schemas["AttemptState"] => ({
 export const newExam: Schemas["AttemptState"] = { ...practiceAttempt, mode: "exam", answers: [] };
 
 export const tests: Schemas["CatalogItem"][] = [
-  { id: testId, title: "Community centre and bridges", section_count: 4, question_types: ["form_completion", "table_completion", "mcq_multi", "map_labelling"] },
-  { id: uuid(3, 1), title: "Student services", section_count: 1, question_types: ["matching"] },
+  { id: testId, title: "Community centre and bridges", module: "listening", section_count: 4, question_types: ["form_completion", "table_completion", "mcq_multi", "map_labelling"] },
+  { id: uuid(3, 1), title: "Student services", module: "listening", section_count: 1, question_types: ["matching"] },
 ];
 export const testDetail: Schemas["TestDetail"] = {
-  ...tests[0], sections: sections.map(({ section_no, instructions }) => ({ section_no, instructions })),
+  ...tests[0], sections: sections.map(({ section_no, instructions }) => ({ section_no, instructions, n_questions: 10 })),
 };
 
 const quote = "the opening was put back because of the flood";

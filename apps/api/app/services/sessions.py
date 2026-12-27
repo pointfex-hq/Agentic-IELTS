@@ -16,7 +16,7 @@ from listening_core.schemas.question_bank import GroupPublic, QuestionPublic
 ALL_SECTIONS = [1, 2, 3, 4]
 
 _CATALOG = """
-SELECT t.id, t.title, count(DISTINCT s.id) AS section_count,
+SELECT t.id, t.title, t.module, t.exam_type, count(DISTINCT s.id) AS section_count,
   coalesce(array_agg(DISTINCT g.type::text ORDER BY g.type::text)
            FILTER (WHERE g.type IS NOT NULL), '{{}}') AS question_types
 FROM tests t
@@ -27,8 +27,15 @@ GROUP BY t.id ORDER BY t.title, t.id
 """
 
 
-def catalog(db: Cursor) -> list[dict[str, Any]]:
-    db.execute(_CATALOG.format(where=""))
+def catalog(
+    db: Cursor, *, module: str = "listening", exam_type: str | None = None
+) -> list[dict[str, Any]]:
+    clauses = ["AND t.module = %s"]
+    params: list[Any] = [module]
+    if exam_type is not None:
+        clauses.append("AND t.exam_type = %s")
+        params.append(exam_type)
+    db.execute(_CATALOG.format(where=" ".join(clauses)), tuple(params))
     return db.fetchall()
 
 
@@ -38,7 +45,17 @@ def test_detail(db: Cursor, test_id: UUID) -> dict[str, Any]:
     if entry is None:
         raise ApiError(404, ErrorCode.TEST_NOT_FOUND)
     db.execute(
-        "SELECT section_no, instructions FROM sections WHERE test_id = %s ORDER BY section_no",
+        """SELECT s.section_no, s.instructions, p.title AS title,
+          count(DISTINCT q.id)::int AS n_questions,
+          coalesce(array_agg(DISTINCT g.type::text ORDER BY g.type::text)
+                   FILTER (WHERE g.type IS NOT NULL), '{}') AS question_types
+        FROM sections s
+        LEFT JOIN passages p ON p.id = s.passage_id
+        LEFT JOIN question_groups g ON g.section_id = s.id
+        LEFT JOIN questions q ON q.group_id = g.id
+        WHERE s.test_id = %s
+        GROUP BY s.id, p.title
+        ORDER BY s.section_no""",
         (test_id,),
     )
     return {**entry, "sections": db.fetchall()}
