@@ -501,3 +501,40 @@ def test_recommendations_are_isolated_by_module(
     bad = client.get(f"{PATH}?module=writing", headers=headers)
     assert bad.status_code == 422
     assert bad.json()["error"]["code"] == "invalid_request"
+
+
+def test_a_shared_question_type_stays_in_its_module(
+    db: Cursor,
+    client: TestClient,
+    tips: Callable[[TipWriter], None],
+    make_user: Callable[[], UUID],
+    published: Callable[..., SeededTest],
+) -> None:
+    """Both modules use mcq_single, so only the module filters keep the results apart."""
+    user = make_user()
+    first, newest = published(), published()  # Listening, newer than every Reading test
+    reading_open = _seed_published_reading(db, offset_mins=-10)
+    for _ in range(4):  # Reading only: mcq_single 0/12, sentence_completion all right
+        done = _seed_published_reading(db, offset_mins=-20)
+        right = {q for ids in done.questions.values() for q in ids} - done.choice_questions
+        _answer_all(db, _attempt(db, user, done, [1, 2, 3]), done, correct=right)
+
+    reading = client.get(f"{PATH}?module=reading", headers=as_user(user)).json()
+    assert {(i["test_id"], i["question_type"]) for i in reading} == {
+        (str(reading_open.id), "mcq_single")
+    }
+    assert {i["tip"] for i in reading} == {STATIC_TIPS[ErrorTag.DISTRACTOR_TRAP]}
+
+    # Reading answers do not count as Listening practice.
+    assert {(i["question_type"], i["reason"]) for i in _get(client, user)} == {
+        ("form_completion", "least_practiced")
+    }
+
+    # Listening now picks mcq_single too, but without the Reading error tags.
+    everything = {q for ids in first.questions.values() for q in ids}
+    _answer_all(db, _attempt(db, user, first, [1, 2, 3, 4]), first, correct=everything)
+    listening = _get(client, user)
+    assert {(i["test_id"], i["question_type"]) for i in listening} == {
+        (str(newest.id), "mcq_single")
+    }
+    assert {i["tip"] for i in listening} == {STATIC_TIPS[None]}

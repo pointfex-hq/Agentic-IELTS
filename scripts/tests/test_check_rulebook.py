@@ -1,11 +1,11 @@
-"""Tests for scripts/check_rulebook.py (L-03)."""
+"""Tests for the Listening and Reading Rule Book checker."""
 
 from pathlib import Path
 
 import pytest
 
 import check_rulebook
-from listening_core.schemas.question_bank import LISTENING_TYPES
+from listening_core.schemas.question_bank import LISTENING_TYPES, READING_TYPES
 
 ALL_TYPES = sorted(t.value for t in LISTENING_TYPES)
 
@@ -97,3 +97,53 @@ def test_check_rulebook_main_reports_failure(
     (tmp_path / "grading.md").write_text("- **R-GRD-01** x\n- **R-GRD-01** y")
     assert check_rulebook.main(["check_rulebook.py", str(tmp_path)]) == 1
     assert "Rule Book check failed" in capsys.readouterr().out
+
+
+def test_reading_rulebook_real_docs_pass(capsys: pytest.CaptureFixture[str]) -> None:
+    directory = check_rulebook.DEFAULT_DIR / "reading"
+    assert check_rulebook.main(["check_rulebook.py", str(directory)]) == 0
+    assert "Rule Book OK:" in capsys.readouterr().out
+    files = check_rulebook.load(directory)
+    for name in check_rulebook.FILE_PREFIX:
+        assert check_rulebook.parse_definitions(name, files[name], namespace="RD"), name
+
+
+@pytest.fixture
+def reading_files() -> dict[str, str]:
+    return check_rulebook.load(check_rulebook.DEFAULT_DIR / "reading")
+
+
+@pytest.mark.parametrize("incorrect", ["", "### `mcq_multi`", "## mcq_multi"])
+def test_reading_rulebook_requires_exact_type_heading(
+    reading_files: dict[str, str], incorrect: str
+) -> None:
+    reading_files["generation.md"] = reading_files["generation.md"].replace(
+        "## `mcq_multi`", incorrect
+    )
+    errors = check_rulebook.check(reading_files, check_rulebook.READING_TYPES, reading=True)
+    assert errors == ["generation.md: no '## `mcq_multi`' subsection"]
+
+
+def test_reading_rulebook_reports_duplicate_id(
+    reading_files: dict[str, str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reading_files["grading.md"] += "\n- **RD-GRD-01** Another rule.\n"
+    for name, text in reading_files.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    assert check_rulebook.main(["check_rulebook.py", "--reading", str(tmp_path)]) == 1
+    assert "duplicate rule ID RD-GRD-01" in capsys.readouterr().out
+
+
+def test_reading_rulebook_checks_rule_placement_and_references(
+    reading_files: dict[str, str],
+) -> None:
+    reading_files["structure.md"] += "\n- **RD-GRD-99** See RD-GEN-999.\n"
+    errors = check_rulebook.check(reading_files, check_rulebook.READING_TYPES, reading=True)
+    assert any("RD-GRD-99 must be defined only in grading.md" in error for error in errors)
+    assert any("reference to undefined rule RD-GEN-999" in error for error in errors)
+
+
+def test_reading_types_match_the_schema() -> None:
+    # The script keeps its own list on purpose (R-05). This test reports any drift.
+    assert len(check_rulebook.READING_TYPES) == 16
+    assert set(check_rulebook.READING_TYPES) == {t.value for t in READING_TYPES}
