@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "Paragraph": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "text"
+      ],
+      "title": "Paragraph",
+      "type": "object"
+    },
+    "PassageText": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Heading"
+        },
+        "paragraphs": {
+          "items": {
+            "$ref": "#/$defs/Paragraph"
+          },
+          "title": "Paragraphs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "heading",
+        "paragraphs"
+      ],
+      "title": "PassageText",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What the learner receives: no topic and no difficulty.",
+  "properties": {
+    "glossary": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Glossary"
+    },
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "section_no": {
+      "title": "Section No",
+      "type": "integer"
+    },
+    "texts": {
+      "items": {
+        "$ref": "#/$defs/PassageText"
+      },
+      "title": "Texts",
+      "type": "array"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "section_no",
+    "title",
+    "texts",
+    "glossary"
+  ],
+  "title": "PassagePublic",
+  "type": "object"
+}

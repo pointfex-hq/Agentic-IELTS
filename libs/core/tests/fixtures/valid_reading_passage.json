@@ -1,0 +1,36 @@
+{
+  "id": "a56dfb9e-cfc4-51a0-8b60-fbb92660ad37",
+  "exam_type": "general",
+  "section_no": 1,
+  "title": "New lamps for the harbour",
+  "topic": "local history",
+  "texts": [
+    {
+      "heading": "Harbour notice",
+      "paragraphs": [
+        {
+          "label": "A",
+          "text": "The harbour council replaced its oil lamps in the spring. Two keepers recorded the change in a shared notebook."
+        }
+      ]
+    },
+    {
+      "heading": "Harbour history",
+      "paragraphs": [
+        {
+          "label": "B",
+          "text": "Fishing crews complained at first that the new lamps were too bright. Within a year most of them had changed their minds."
+        },
+        {
+          "label": "C",
+          "text": "Mara Lindqvist, who designed the lens, later sold the plan to three other ports. No record of the price survives."
+        }
+      ]
+    }
+  ],
+  "word_count": 61,
+  "difficulty": 3,
+  "glossary": {
+    "lens": "a curved piece of glass"
+  }
+}

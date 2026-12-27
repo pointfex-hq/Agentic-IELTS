@@ -5,8 +5,9 @@ from pathlib import Path
 import pytest
 
 import check_rulebook
+from listening_core.schemas.question_bank import LISTENING_TYPES, READING_TYPES
 
-ALL_TYPES = check_rulebook.LISTENING_TYPES
+ALL_TYPES = sorted(t.value for t in LISTENING_TYPES)
 
 
 def minimal_files(**overrides: str) -> dict[str, str]:
@@ -140,3 +141,9 @@ def test_reading_rulebook_checks_rule_placement_and_references(
     errors = check_rulebook.check(reading_files, check_rulebook.READING_TYPES, reading=True)
     assert any("RD-GRD-99 must be defined only in grading.md" in error for error in errors)
     assert any("reference to undefined rule RD-GEN-999" in error for error in errors)
+
+
+def test_reading_types_match_the_schema() -> None:
+    # The script keeps its own list on purpose (R-05). This test reports any drift.
+    assert len(check_rulebook.READING_TYPES) == 16
+    assert set(check_rulebook.READING_TYPES) == {t.value for t in READING_TYPES}

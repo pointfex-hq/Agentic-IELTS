@@ -16,6 +16,7 @@ from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import GradeResult, ReasonCode
 from listening_core.schemas.question_bank import (
     CHOICE_ANSWER_TYPES,
+    LISTENING_TYPES,
     TEXT_ANSWER_TYPES,
     GroupPublic,
     QuestionGroup,
@@ -35,8 +36,9 @@ FORBIDDEN_PUBLIC_KEYS = {
     "distractor_note",
     "difficulty",
 }
-VALID_FIXTURES = sorted(FIXTURES.glob("valid_*.json"))
-INVALID_FIXTURES = sorted(FIXTURES.glob("invalid_*.json"))
+# Reading fixtures (valid_reading_*, invalid_reading_*) are tested in test_reading_schemas.py.
+VALID_FIXTURES = sorted(set(FIXTURES.glob("valid_*")) - set(FIXTURES.glob("valid_reading_*")))
+INVALID_FIXTURES = sorted(set(FIXTURES.glob("invalid_*")) - set(FIXTURES.glob("invalid_reading_*")))
 
 
 def load(path: Path) -> dict[str, Any]:
@@ -68,8 +70,8 @@ def assert_rule(data: dict[str, Any], rule: str) -> None:
 # --------------------------------------------------------------------------- enums
 
 
-def test_question_type_has_the_13_strings_from_section_4() -> None:
-    assert {t.value for t in QuestionType} == {
+def test_listening_types_are_the_13_strings_from_section_4() -> None:
+    assert {t.value for t in LISTENING_TYPES} == {
         "form_completion",
         "note_completion",
         "table_completion",
@@ -87,7 +89,7 @@ def test_question_type_has_the_13_strings_from_section_4() -> None:
 
 
 def test_question_type_families_partition_all_types() -> None:
-    assert len(TEXT_ANSWER_TYPES) == 7
+    assert len(TEXT_ANSWER_TYPES & LISTENING_TYPES) == 7
     assert TEXT_ANSWER_TYPES.isdisjoint(CHOICE_ANSWER_TYPES)
     assert set(QuestionType) == TEXT_ANSWER_TYPES | CHOICE_ANSWER_TYPES
 
@@ -111,6 +113,8 @@ def test_reason_code_and_error_tag_values_match_section_6() -> None:
         "distractor_trap",
         "paraphrase_miss",
         "missed_signpost",
+        "tfng_confusion",
+        "main_idea_miss",
         "other",
     }
 
@@ -120,7 +124,7 @@ def test_reason_code_and_error_tag_values_match_section_6() -> None:
 
 def test_fixtures_cover_every_question_type_and_eight_invalid_rules() -> None:
     covered = {p.stem.removeprefix("valid_") for p in VALID_FIXTURES}
-    assert covered == {t.value for t in QuestionType}
+    assert covered == {t.value for t in LISTENING_TYPES}
     assert len(INVALID_FIXTURES) == 8
 
 

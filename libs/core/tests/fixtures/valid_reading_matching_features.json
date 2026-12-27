@@ -1,0 +1,66 @@
+{
+  "id": "ec1ccbd6-5a5c-5866-b9e7-6f540a47ebf8",
+  "type": "matching_features",
+  "instructions": "Match each action with the correct people, A-C.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "A",
+      "text": "the keepers"
+    },
+    {
+      "key": "B",
+      "text": "the fishing crews"
+    },
+    {
+      "key": "C",
+      "text": "the council"
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "c426712a-bf44-56db-b5fb-99a407bab19a",
+      "number": 1,
+      "type": "matching_features",
+      "prompt": {
+        "item": "wrote about the change"
+      },
+      "correct_answer": "A",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "A",
+        "start_char": 58,
+        "end_char": 89,
+        "quote": "Two keepers recorded the change",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "421b8a64-7007-5c68-8dd4-e792f69c21c1",
+      "number": 2,
+      "type": "matching_features",
+      "prompt": {
+        "item": "objected to the lamps"
+      },
+      "correct_answer": "B",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "B",
+        "start_char": 0,
+        "end_char": 33,
+        "quote": "Fishing crews complained at first",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

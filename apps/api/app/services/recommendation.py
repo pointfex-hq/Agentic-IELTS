@@ -149,6 +149,9 @@ _TAG_MEANING: Mapping[ErrorTag, str] = {
     "corrected or ruled out)",
     ErrorTag.PARAPHRASE_MISS: "paraphrase miss (the audio said the answer in other words)",
     ErrorTag.MISSED_SIGNPOST: "missed signpost (lost the place at words like next or however)",
+    ErrorTag.TFNG_CONFUSION: "true, false and not given confusion (mixed up a statement the "
+    "passage contradicts with one it does not mention)",
+    ErrorTag.MAIN_IDEA_MISS: "main idea miss (chose a detail instead of the main idea)",
     ErrorTag.OTHER: "other",
 }
 
@@ -170,6 +173,10 @@ STATIC_TIPS: Mapping[ErrorTag | None, str] = {
     "for synonyms. Before the audio starts, think of other ways to say the key words.",
     ErrorTag.MISSED_SIGNPOST: "Signpost words such as next, however and finally show where the "
     "speaker is. Follow the question numbers and listen for them so you do not get lost.",
+    ErrorTag.TFNG_CONFUSION: "Choose False or No only when the passage says the opposite of the "
+    "statement. If the passage neither supports nor contradicts it, choose Not given.",
+    ErrorTag.MAIN_IDEA_MISS: "Read the whole paragraph and say its main point in your own words "
+    "before you look at the headings. Reject a heading that covers only one detail.",
     ErrorTag.OTHER: "Read the questions before the audio starts and predict the kind of answer "
     "each needs. Then compare your answers with the transcript on the feedback page.",
     None: "Read the questions before the audio starts and predict the kind of answer each "

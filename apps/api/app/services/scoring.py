@@ -3,13 +3,13 @@
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, TypedDict
 from uuid import UUID
 
 from app.deps import Cursor
 from app.errors import ApiError, ErrorCode
 from app.schemas.http import QuestionResult, Result, SectionScore, TypeAccuracy
+from app.services.bands import band_for as lookup_band
 from app.services.sessions import owned_attempt
 from listening_core.grading import grade_attempt
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
@@ -21,21 +21,13 @@ class Band(TypedDict):
     label: str
 
 
-BANDS: list[tuple[int, int, float | None]] = json.loads(
-    Path(__file__).with_name("band_table.json").read_text()
-)
-
-
 def band_for(raw: int, question_count: int) -> Band:
     if not 0 <= raw <= question_count <= 40:
         raise ValueError("invalid Listening score")
     if question_count != 40:
         return {"band": None, "label": "Partial attempt: raw score only"}
-    band = next(value for low, high, value in BANDS if low <= raw <= high)
-    return {
-        "band": band,
-        "label": "Estimated" if band is not None else "Below Band 4 (no estimate)",
-    }
+    result = lookup_band("listening", None, raw)
+    return {"band": result.band, "label": result.label}
 
 
 @dataclass(frozen=True)

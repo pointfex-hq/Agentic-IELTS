@@ -1,4 +1,5 @@
-"""Question Bank schemas: the single source of truth for questions (MASTER_CONTEXT §4, §6).
+"""Question Bank schemas: the single source of truth for questions (MASTER_CONTEXT §4, §6;
+MASTER_CONTEXT_READING §R2, §R5).
 
 Validation errors start with a rule id in square brackets, e.g. ``[evidence_order]``,
 so callers (pipeline validator, review tool, tests) can tell which rule was broken.
@@ -28,6 +29,15 @@ class QuestionType(StrEnum):
     MAP_LABELLING = "map_labelling"
     PLAN_LABELLING = "plan_labelling"
     DIAGRAM_LABELLING = "diagram_labelling"
+    # Reading only (§R2)
+    TRUE_FALSE_NOT_GIVEN = "true_false_not_given"
+    YES_NO_NOT_GIVEN = "yes_no_not_given"
+    MATCHING_HEADINGS = "matching_headings"
+    MATCHING_INFORMATION = "matching_information"
+    MATCHING_FEATURES = "matching_features"
+    MATCHING_SENTENCE_ENDINGS = "matching_sentence_endings"
+    SUMMARY_COMPLETION_BANK = "summary_completion_bank"
+    DIAGRAM_LABEL_COMPLETION = "diagram_label_completion"
 
 
 TEXT_ANSWER_TYPES: frozenset[QuestionType] = frozenset(
@@ -39,6 +49,7 @@ TEXT_ANSWER_TYPES: frozenset[QuestionType] = frozenset(
         QuestionType.SUMMARY_COMPLETION,
         QuestionType.SENTENCE_COMPLETION,
         QuestionType.SHORT_ANSWER,
+        QuestionType.DIAGRAM_LABEL_COMPLETION,
     }
 )
 LABELLING_TYPES: frozenset[QuestionType] = frozenset(
@@ -48,10 +59,49 @@ LABELLING_TYPES: frozenset[QuestionType] = frozenset(
         QuestionType.DIAGRAM_LABELLING,
     }
 )
+MATCHING_TYPES: frozenset[QuestionType] = frozenset(
+    {
+        QuestionType.MATCHING,
+        QuestionType.MATCHING_HEADINGS,
+        QuestionType.MATCHING_INFORMATION,
+        QuestionType.MATCHING_FEATURES,
+        QuestionType.MATCHING_SENTENCE_ENDINGS,
+    }
+)
 CHOICE_ANSWER_TYPES: frozenset[QuestionType] = (
-    frozenset({QuestionType.MCQ_SINGLE, QuestionType.MCQ_MULTI, QuestionType.MATCHING})
+    frozenset(
+        {
+            QuestionType.MCQ_SINGLE,
+            QuestionType.MCQ_MULTI,
+            QuestionType.TRUE_FALSE_NOT_GIVEN,
+            QuestionType.YES_NO_NOT_GIVEN,
+            QuestionType.SUMMARY_COMPLETION_BANK,
+        }
+    )
+    | MATCHING_TYPES
     | LABELLING_TYPES
 )
+
+# Types a Listening test may use (§4) and types a Reading test may use (§R2). Some are in both.
+_READING_ONLY_TYPES: frozenset[QuestionType] = frozenset(
+    {
+        QuestionType.TRUE_FALSE_NOT_GIVEN,
+        QuestionType.YES_NO_NOT_GIVEN,
+        QuestionType.SUMMARY_COMPLETION_BANK,
+        QuestionType.DIAGRAM_LABEL_COMPLETION,
+    }
+) | (MATCHING_TYPES - {QuestionType.MATCHING})
+LISTENING_TYPES: frozenset[QuestionType] = frozenset(QuestionType) - _READING_ONLY_TYPES
+READING_TYPES: frozenset[QuestionType] = frozenset(QuestionType) - (
+    LABELLING_TYPES | {QuestionType.FORM_COMPLETION, QuestionType.MATCHING}
+)
+
+# The exact option keys of the two "not given" types (§R2).
+NOT_GIVEN_OPTION_KEYS: dict[QuestionType, frozenset[str]] = {
+    QuestionType.TRUE_FALSE_NOT_GIVEN: frozenset({"TRUE", "FALSE", "NOT_GIVEN"}),
+    QuestionType.YES_NO_NOT_GIVEN: frozenset({"YES", "NO", "NOT_GIVEN"}),
+}
+MIN_EXTRA_HEADINGS = 2
 
 MIN_QUESTION_NUMBER = 1
 MAX_QUESTION_NUMBER = 40
@@ -70,7 +120,7 @@ def is_choice_answer(question_type: QuestionType) -> bool:
     return question_type in CHOICE_ANSWER_TYPES
 
 
-def _check_unique_numbers(questions: Iterable["Question"]) -> None:
+def check_unique_numbers(questions: Iterable["Question"]) -> None:
     numbers = [q.number for q in questions if q.number is not None]
     duplicates = sorted(n for n, count in Counter(numbers).items() if count > 1)
     if duplicates:
@@ -92,6 +142,26 @@ class Evidence(_Strict):
             raise ValueError(
                 f"[evidence_order] evidence.start_s ({self.start_s}) must be less than "
                 f"evidence.end_s ({self.end_s})"
+            )
+        return self
+
+
+class TextEvidence(_Strict):
+    """Where a Reading passage proves the answer (§R5). Code sets the offsets, never an LLM."""
+
+    paragraph: str  # label, e.g. "C"
+    start_char: int = Field(ge=0)  # offset inside that paragraph's text
+    end_char: int
+    quote: str  # must appear in the paragraph; verified by code elsewhere (R-21)
+    # TRUE/YES -> supports, FALSE/NO -> contradicts, NOT_GIVEN -> anchor, other types -> supports
+    role: Literal["supports", "contradicts", "anchor"]
+
+    @model_validator(mode="after")
+    def _start_before_end(self) -> Self:
+        if not self.start_char < self.end_char:
+            raise ValueError(
+                f"[evidence_order] evidence.start_char ({self.start_char}) must be less than "
+                f"evidence.end_char ({self.end_char})"
             )
         return self
 
@@ -125,7 +195,7 @@ class Question(_Strict):
     correct_answer: str | list[str]
     # text types only; includes correct_answer; all valid surface forms
     accepted_answers: list[str] = []
-    evidence: Evidence
+    evidence: Evidence | TextEvidence  # audio (Listening) or passage text (Reading)
     distractor_note: str | None = None
     difficulty: int = Field(default=3, ge=1, le=5)
     status: QuestionStatus = "draft"
@@ -191,15 +261,22 @@ class QuestionGroup(_Strict):
     @model_validator(mode="after")
     def _validate_group(self) -> Self:
         self._check_question_types()
-        _check_unique_numbers(self.questions)
+        check_unique_numbers(self.questions)
         if is_text_answer(self.type):
             self._check_text_group()
         else:
             self._check_choice_group()
         if self.type == QuestionType.MCQ_MULTI:
             self._check_mcq_multi()
-        if self.type in LABELLING_TYPES and not self.image_key:
+        needs_image = self.type in LABELLING_TYPES | {QuestionType.DIAGRAM_LABEL_COMPLETION}
+        if needs_image and not self.image_key:
             raise ValueError(f"[labelling_image_key] {self.type} groups require image_key")
+        if self.type in NOT_GIVEN_OPTION_KEYS:
+            self._check_not_given_options()
+        if self.type == QuestionType.MATCHING_HEADINGS:
+            self._check_extra_headings()
+        if self.type == QuestionType.SUMMARY_COMPLETION_BANK and not self.template:
+            raise ValueError(f"[summary_bank_template] {self.type} groups require template")
         if self.template is not None:
             self._check_template()
         return self
@@ -247,6 +324,22 @@ class QuestionGroup(_Strict):
                 f"option, got {answers}"
             )
 
+    def _check_not_given_options(self) -> None:
+        expected = NOT_GIVEN_OPTION_KEYS[self.type]
+        keys = [o.key for o in self.options or []]
+        if set(keys) != expected:
+            raise ValueError(
+                f"[tfng_options] {self.type} options must be exactly {sorted(expected)}, got {keys}"
+            )
+
+    def _check_extra_headings(self) -> None:
+        needed = len(self.questions) + MIN_EXTRA_HEADINGS
+        if len(self.options or []) < needed:
+            raise ValueError(
+                f"[matching_headings_extra] {len(self.questions)} items need at least {needed} "
+                f"headings, got {len(self.options or [])}"
+            )
+
     def _check_template(self) -> None:
         assert self.template is not None
         question_ids = {q.id for q in self.questions}
@@ -285,7 +378,7 @@ class SectionContent(_Strict):
 
     @model_validator(mode="after")
     def _unique_numbers(self) -> Self:
-        _check_unique_numbers(q for g in self.groups for q in g.questions)
+        check_unique_numbers(q for g in self.groups for q in g.questions)
         return self
 
 
@@ -302,5 +395,5 @@ class TestContent(_Strict):
         section_nos = [s.section_no for s in self.sections]
         if len(set(section_nos)) != len(section_nos):
             raise ValueError(f"[unique_section_numbers] duplicate section_no in {section_nos}")
-        _check_unique_numbers(q for s in self.sections for g in s.groups for q in g.questions)
+        check_unique_numbers(q for s in self.sections for g in s.groups for q in g.questions)
         return self

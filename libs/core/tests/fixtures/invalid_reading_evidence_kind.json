@@ -1,0 +1,73 @@
+{
+  "section_no": 1,
+  "instructions": "Read the passage and answer question 1.",
+  "passage": {
+    "id": "6e9f052d-24fd-5c30-8f17-3f97b66c605f",
+    "exam_type": "academic",
+    "section_no": 1,
+    "title": "New lamps for the harbour",
+    "topic": "local history",
+    "texts": [
+      {
+        "heading": null,
+        "paragraphs": [
+          {
+            "label": "A",
+            "text": "The harbour council replaced its oil lamps in the spring. Two keepers recorded the change in a shared notebook."
+          },
+          {
+            "label": "B",
+            "text": "Fishing crews complained at first that the new lamps were too bright. Within a year most of them had changed their minds."
+          },
+          {
+            "label": "C",
+            "text": "Mara Lindqvist, who designed the lens, later sold the plan to three other ports. No record of the price survives."
+          }
+        ]
+      }
+    ],
+    "word_count": 61,
+    "difficulty": 3,
+    "glossary": {
+      "lens": "a curved piece of glass"
+    }
+  },
+  "groups": [
+    {
+      "id": "623aea19-589e-5bb3-936e-8af370bb64eb",
+      "type": "sentence_completion",
+      "instructions": "Complete the sentence. Write ONE WORD ONLY.",
+      "word_limit": {
+        "max_words": 1,
+        "allow_number": false
+      },
+      "options": null,
+      "n_correct": null,
+      "allow_reuse": false,
+      "image_key": null,
+      "template": null,
+      "questions": [
+        {
+          "id": "38b7073e-bb9f-54eb-8f48-dbb6d65551cb",
+          "number": 1,
+          "type": "sentence_completion",
+          "prompt": {
+            "label": "The change was recorded in a shared"
+          },
+          "correct_answer": "notebook",
+          "accepted_answers": [
+            "notebook"
+          ],
+          "evidence": {
+            "start_s": 1.0,
+            "end_s": 2.0,
+            "quote": "in a shared notebook"
+          },
+          "distractor_note": null,
+          "difficulty": 3,
+          "status": "approved"
+        }
+      ]
+    }
+  ]
+}

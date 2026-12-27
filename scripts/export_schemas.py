@@ -23,6 +23,13 @@ from listening_core.schemas.question_bank import (
     SectionContent,
     TestContent,
 )
+from listening_core.schemas.reading import (
+    Passage,
+    PassagePublic,
+    ReadingExplanation,
+    ReadingSectionContent,
+    ReadingTestContent,
+)
 from listening_core.schemas.transcript import Transcript
 
 MODELS: tuple[type[BaseModel], ...] = (
@@ -37,6 +44,11 @@ MODELS: tuple[type[BaseModel], ...] = (
     GradeResult,
     Transcript,
     Explanation,
+    ReadingTestContent,
+    ReadingSectionContent,
+    Passage,
+    PassagePublic,
+    ReadingExplanation,
 )
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "docs" / "schemas"

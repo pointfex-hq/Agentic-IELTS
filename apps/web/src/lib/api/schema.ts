@@ -933,7 +933,7 @@ export interface components {
          * ErrorTag
          * @enum {string}
          */
-        ErrorTag: "spelling" | "plural" | "word_limit" | "number_confusion" | "blank" | "distractor_trap" | "paraphrase_miss" | "missed_signpost" | "other";
+        ErrorTag: "spelling" | "plural" | "word_limit" | "number_confusion" | "blank" | "distractor_trap" | "paraphrase_miss" | "missed_signpost" | "tfng_confusion" | "main_idea_miss" | "other";
         /** Evidence */
         Evidence: {
             /** End S */
@@ -1121,7 +1121,7 @@ export interface components {
          * QuestionType
          * @enum {string}
          */
-        QuestionType: "form_completion" | "note_completion" | "table_completion" | "flow_chart_completion" | "summary_completion" | "sentence_completion" | "short_answer" | "mcq_single" | "mcq_multi" | "matching" | "map_labelling" | "plan_labelling" | "diagram_labelling";
+        QuestionType: "form_completion" | "note_completion" | "table_completion" | "flow_chart_completion" | "summary_completion" | "sentence_completion" | "short_answer" | "mcq_single" | "mcq_multi" | "matching" | "map_labelling" | "plan_labelling" | "diagram_labelling" | "true_false_not_given" | "yes_no_not_given" | "matching_headings" | "matching_information" | "matching_features" | "matching_sentence_endings" | "summary_completion_bank" | "diagram_label_completion";
         /**
          * ReasonCode
          * @enum {string}

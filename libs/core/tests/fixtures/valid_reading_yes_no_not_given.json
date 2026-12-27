@@ -1,0 +1,86 @@
+{
+  "id": "6f9ead9d-44d1-5705-aee4-d05f0facfe76",
+  "type": "yes_no_not_given",
+  "instructions": "Do the statements agree with the passage? Choose Yes, No or Not given.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "YES",
+      "text": "Yes"
+    },
+    {
+      "key": "NO",
+      "text": "No"
+    },
+    {
+      "key": "NOT_GIVEN",
+      "text": "Not given"
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "0b1f57f1-96d0-51cd-bc13-61d411f29575",
+      "number": 1,
+      "type": "yes_no_not_given",
+      "prompt": {
+        "statement": "The lamps were changed in spring."
+      },
+      "correct_answer": "YES",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "A",
+        "start_char": 20,
+        "end_char": 56,
+        "quote": "replaced its oil lamps in the spring",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "5edecfeb-901e-590d-a70d-a995b6ba429e",
+      "number": 2,
+      "type": "yes_no_not_given",
+      "prompt": {
+        "statement": "Most crews still disliked the lamps a year later."
+      },
+      "correct_answer": "NO",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "B",
+        "start_char": 84,
+        "end_char": 120,
+        "quote": "most of them had changed their minds",
+        "role": "contradicts"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "f7052ce4-bddd-5273-8e13-d78194a6ce47",
+      "number": 3,
+      "type": "yes_no_not_given",
+      "prompt": {
+        "statement": "The plan was sold for a high price."
+      },
+      "correct_answer": "NOT_GIVEN",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "C",
+        "start_char": 81,
+        "end_char": 112,
+        "quote": "No record of the price survives",
+        "role": "anchor"
+      },
+      "distractor_note": "The passage says the price is unknown.",
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

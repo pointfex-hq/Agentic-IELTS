@@ -1,0 +1,70 @@
+{
+  "id": "200c22da-c90e-517b-b1df-db4e25fc587a",
+  "type": "matching_headings",
+  "instructions": "Choose the correct heading for each paragraph.",
+  "word_limit": null,
+  "options": [
+    {
+      "key": "i",
+      "text": "The cost of oil"
+    },
+    {
+      "key": "ii",
+      "text": "A change of opinion"
+    },
+    {
+      "key": "iii",
+      "text": "Dangers at sea"
+    },
+    {
+      "key": "iv",
+      "text": "An idea that spread"
+    }
+  ],
+  "n_correct": null,
+  "allow_reuse": false,
+  "image_key": null,
+  "template": null,
+  "questions": [
+    {
+      "id": "73ec10d9-75bc-5089-87f3-7e72b0131612",
+      "number": 1,
+      "type": "matching_headings",
+      "prompt": {
+        "item": "Paragraph B"
+      },
+      "correct_answer": "ii",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "B",
+        "start_char": 84,
+        "end_char": 120,
+        "quote": "most of them had changed their minds",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    },
+    {
+      "id": "b9777db6-551f-5f7a-b30a-6bc7c88cf7f9",
+      "number": 2,
+      "type": "matching_headings",
+      "prompt": {
+        "item": "Paragraph C"
+      },
+      "correct_answer": "iv",
+      "accepted_answers": [],
+      "evidence": {
+        "paragraph": "C",
+        "start_char": 45,
+        "end_char": 79,
+        "quote": "sold the plan to three other ports",
+        "role": "supports"
+      },
+      "distractor_note": null,
+      "difficulty": 3,
+      "status": "approved"
+    }
+  ]
+}

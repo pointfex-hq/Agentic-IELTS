@@ -1,0 +1,48 @@
+{
+  "$defs": {
+    "ErrorTag": {
+      "enum": [
+        "spelling",
+        "plural",
+        "word_limit",
+        "number_confusion",
+        "blank",
+        "distractor_trap",
+        "paraphrase_miss",
+        "missed_signpost",
+        "tfng_confusion",
+        "main_idea_miss",
+        "other"
+      ],
+      "title": "ErrorTag",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "LLM output after submit (§R10); the Listening counterpart is ``Explanation``.",
+  "properties": {
+    "error_tag": {
+      "$ref": "#/$defs/ErrorTag"
+    },
+    "tip": {
+      "title": "Tip",
+      "type": "string"
+    },
+    "where_in_passage": {
+      "title": "Where In Passage",
+      "type": "string"
+    },
+    "why_wrong": {
+      "title": "Why Wrong",
+      "type": "string"
+    }
+  },
+  "required": [
+    "why_wrong",
+    "where_in_passage",
+    "tip",
+    "error_tag"
+  ],
+  "title": "ReadingExplanation",
+  "type": "object"
+}

@@ -20,6 +20,9 @@
   by question, normalized response, prompt version and language.
 * The LLM may only choose the tags §11 gives it; the other tags come from rules in code.
 
+Reading answers (MASTER_CONTEXT_READING §R10, R-26) use ``Explainer.explain_reading`` with their
+own prompt, checks and fallback; see the "Reading" section at the end of this file.
+
 The explainer never decides a mark. ``reason_code`` comes from the grader and is an input (P1).
 """
 
@@ -36,7 +39,7 @@ from typing import Any, Protocol, get_args
 from unicodedata import normalize as unicode_normalize
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app.services.feedback_queue import FeedbackLang
 from listening_core.grading.normalize import normalize
@@ -46,12 +49,15 @@ from listening_core.llm.client import StructuredLLM
 from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import ReasonCode
 from listening_core.schemas.question_bank import (
+    NOT_GIVEN_OPTION_KEYS,
     Evidence,
     Option,
     QuestionType,
+    TextEvidence,
     WordLimit,
     is_text_answer,
 )
+from listening_core.schemas.reading import Paragraph, PassageText, ReadingExplanation
 from listening_core.schemas.transcript import Transcript
 from listening_core.transcripts import DEFAULT_WINDOW_PAD_S, full_text, get_window
 
@@ -378,17 +384,17 @@ class PromptFile:
 
 
 @cache
-def load_prompt() -> PromptFile:
-    content = _PROMPT_FILE.read_text(encoding="utf-8")
+def load_prompt(path: Path = _PROMPT_FILE) -> PromptFile:
+    content = path.read_text(encoding="utf-8")
     match = _FRONT_MATTER.match(content)
     if match is None:
-        raise ValueError(f"{_PROMPT_FILE.name} must start with front matter")
+        raise ValueError(f"{path.name} must start with front matter")
     header = dict(_HEADER_FIELD.findall(match.group("header")))
     if "name" not in header or not header.get("version", "").isdecimal():
-        raise ValueError(f"{_PROMPT_FILE.name} front matter needs a name and a numeric version")
+        raise ValueError(f"{path.name} front matter needs a name and a numeric version")
     body = match.group("body")
     if body.count(_USER_MARKER) != 1:
-        raise ValueError(f"{_PROMPT_FILE.name} must contain exactly one user-prompt marker")
+        raise ValueError(f"{path.name} must contain exactly one user-prompt marker")
     system, user = body.split(_USER_MARKER)
     inputs = tuple(item.strip() for item in header.get("inputs", "").split(",") if item.strip())
     return PromptFile(
@@ -406,9 +412,9 @@ PROMPT_VERSION = load_prompt().tag
 # --------------------------------------------------------------------------- context
 
 
-@dataclass(frozen=True)
-class ExplainContext:
-    """One wrong or blank answer of a submitted attempt, with what the explainer needs."""
+@dataclass(frozen=True, kw_only=True)
+class AnswerContext:
+    """One wrong or blank answer of a submitted attempt: what both modules know about it."""
 
     question_id: UUID
     question_type: QuestionType
@@ -420,12 +426,10 @@ class ExplainContext:
     # Text types: the key. Choice types: the correct option keys (mcq_multi: the whole group).
     correct_answers: tuple[str, ...]
     accepted_answers: tuple[str, ...]
-    evidence: Evidence
     distractor_note: str | None
     reason_code: ReasonCode
     stored_tags: tuple[str, ...] = ()  # answers.error_tags, once the tagger (L-30) has run
     group_choices: tuple[str, ...] = ()  # choice groups: the letters chosen in the whole group
-    transcript: Transcript | None = field(default=None, repr=False)
 
     @property
     def is_text(self) -> bool:
@@ -470,6 +474,14 @@ class ExplainContext:
                 continue
         return None
 
+
+@dataclass(frozen=True, kw_only=True)
+class ExplainContext(AnswerContext):
+    """A Listening answer, with its audio evidence and transcript."""
+
+    evidence: Evidence
+    transcript: Transcript | None = field(default=None, repr=False)
+
     def window(self) -> Transcript | None:
         """The transcript segments within 20 s of the evidence, or None when there are none."""
         if self.transcript is None:
@@ -511,7 +523,7 @@ def rulebook_rule(
     return RULE_TEXT_MATCH if is_text_answer(question_type) else RULE_CHOICE
 
 
-def _context_rule(context: ExplainContext) -> tuple[str, str]:
+def _context_rule(context: AnswerContext) -> tuple[str, str]:
     return rulebook_rule(
         context.reason_code, context.question_type, reused_letter=context.reused_letter
     )
@@ -526,11 +538,15 @@ def cache_key(context: ExplainContext, lang: Lang) -> str:
     answer).
     ``test_cache_key_covers_every_learner_input`` keeps this list complete.
     """
+    return _cache_key(PROMPT_VERSION, context, lang)
+
+
+def _cache_key(prompt_version: str, context: AnswerContext, lang: Lang) -> str:
     known_tag = context.known_tag
     return json.dumps(
         [
             "feedback",
-            PROMPT_VERSION,
+            prompt_version,
             str(context.question_id),
             context.normalized_response,
             lang,
@@ -576,7 +592,7 @@ def render_prompt(context: ExplainContext, lang: Lang) -> RenderedPrompt:
 
 
 def question_text(prompt: Mapping[str, Any]) -> str:
-    for key in ("label", "stem", "item"):
+    for key in ("label", "stem", "item", "statement"):
         value = prompt.get(key)
         if isinstance(value, str) and value.strip():
             return value
@@ -590,7 +606,7 @@ def display_correct(context: ExplainContext) -> str:
     return _display_letters(context, context.correct_answers)
 
 
-def _display_letters(context: ExplainContext, keys: Iterable[str]) -> str:
+def _display_letters(context: AnswerContext, keys: Iterable[str]) -> str:
     texts = {option.key.upper(): option.text for option in context.options}
     return " and ".join(
         f"{key} ({texts[key.upper()]})" if texts.get(key.upper()) else key for key in keys
@@ -689,7 +705,7 @@ def wrong_answer_mentions(text: str, context: ExplainContext) -> list[str]:
     return found + _wrong_options(text, context)
 
 
-def _wrong_text_answers(text: str, context: ExplainContext) -> list[str]:
+def _wrong_text_answers(text: str, context: AnswerContext) -> list[str]:
     phrases = [(answer, False) for answer in (*context.correct_answers, *context.accepted_answers)]
     response = (context.response or "").strip(" .,;!?")
     if response and not _claim_matches_key(response, context):
@@ -749,7 +765,7 @@ def find_claims(text: str, context: ExplainContext) -> list[str]:
     return claims
 
 
-def _candidates_first(context: ExplainContext) -> re.Pattern[str]:
+def _candidates_first(context: AnswerContext) -> re.Pattern[str]:
     """Unquoted "X is the correct answer", for every answer this question could have."""
     if context.is_text:
         values = {context.response or "", *context.correct_answers, *context.accepted_answers}
@@ -773,7 +789,7 @@ def _phrase(value: str) -> str:
     return r"\s+".join(re.escape(word) for word in value.split())
 
 
-def _looks_like_answer(value: str, context: ExplainContext) -> bool:
+def _looks_like_answer(value: str, context: AnswerContext) -> bool:
     claimed = normalize(value)
     if not claimed:
         return False
@@ -786,12 +802,12 @@ def _looks_like_answer(value: str, context: ExplainContext) -> bool:
     return len(claimed.split()) <= longest + 1
 
 
-def _options_named(value: str, context: ExplainContext) -> set[str]:
+def _options_named(value: str, context: AnswerContext) -> set[str]:
     """The option keys ``value`` names, by letter or by option text."""
     return {key for _, _, key in _option_mentions(value, context)}
 
 
-def _option_mentions(text: str, context: ExplainContext) -> list[tuple[int, int, str]]:
+def _option_mentions(text: str, context: AnswerContext) -> list[tuple[int, int, str]]:
     """Where ``text`` names an option, as (start, end, key).
 
     Option texts are found first, longest first, and blanked out, so a letter inside an
@@ -838,7 +854,7 @@ def _reads_as_option(text: str, match: re.Match[str]) -> bool:
     return match.group(1).isupper() or _ENDS_PHRASE.match(text, match.end()) is not None
 
 
-def _claim_matches_key(claim: str, context: ExplainContext) -> bool:
+def _claim_matches_key(claim: str, context: AnswerContext) -> bool:
     claim = claim.strip(_QUOTE_MARKS)
     if context.is_text:
         # The grader decides: the whole claimed answer must be one it would mark correct,
@@ -852,7 +868,7 @@ def _claim_matches_key(claim: str, context: ExplainContext) -> bool:
     return bool(named) and named <= {key.upper() for key in context.correct_answers}
 
 
-def _other_numbers(text: str, context: ExplainContext) -> list[tuple[int, int, bool]]:
+def _other_numbers(text: str, context: AnswerContext) -> list[tuple[int, int, bool]]:
     """When the key is a number, the numbers ``text`` names that the grader would not accept
     ("13", "thirteen"); times ("00:41") are evidence, not answers. ``text`` has the known
     answers blanked out."""
@@ -877,7 +893,7 @@ def _is_number(value: str) -> bool:
     return bool(_NUMBER.fullmatch(value)) or words_to_int(value) is not None
 
 
-def _wrong_option_words(context: ExplainContext) -> list[str]:
+def _wrong_option_words(context: AnswerContext) -> list[str]:
     """Words of short wrong options that no correct option and not the question use: "lobby"
     names C (the lobby), "dining" names A (the dining hall)."""
     correct = {key.upper() for key in context.correct_answers}
@@ -892,7 +908,7 @@ def _wrong_option_words(context: ExplainContext) -> list[str]:
     return [word for word in owned if word not in shared and len(word) >= 3]
 
 
-def _near_variants(text: str, context: ExplainContext) -> list[tuple[int, int, bool]]:
+def _near_variants(text: str, context: AnswerContext) -> list[tuple[int, int, bool]]:
     """Unquoted spellings the grader would mark wrong but close: a near miss or a plural of
     the key ("Grenwood", "Green wood"), or a variant of the learner's own answer ("Greenfeld").
     ``text`` has the known answers blanked out."""
@@ -911,7 +927,7 @@ def _near_variants(text: str, context: ExplainContext) -> list[tuple[int, int, b
 
 
 def _close_to(
-    candidate: str, accepted: tuple[str, ...], response: str, context: ExplainContext
+    candidate: str, accepted: tuple[str, ...], response: str, context: AnswerContext
 ) -> bool:
     def grade(answers: Iterable[str]) -> ReasonCode:
         return match_text(
@@ -925,7 +941,7 @@ def _close_to(
     return to_key in near or (bool(response) and grade([response]) in near | {ReasonCode.CORRECT})
 
 
-def _one_right_answer(context: ExplainContext) -> bool:
+def _one_right_answer(context: AnswerContext) -> bool:
     if context.is_text:
         answers = (*context.correct_answers, *context.accepted_answers)
         return len({normalize(answer) for answer in answers}) == 1
@@ -1020,14 +1036,14 @@ def _quotes_allowed(text: str, context: ExplainContext, claims: Iterable[str]) -
 # --------------------------------------------------------------------------- fallback
 
 
-def rule_only(context: ExplainContext) -> bool:
+def rule_only(context: AnswerContext) -> bool:
     """A reused or repeated letter, or an answer that is not an option: the mark comes from a
     marking rule (R-GRD-31, R-GRD-32, R-GRD-30) that the template states exactly. The LLM is
     not asked, because explaining it means naming the learner's answer."""
     return context.reused_letter or context.reason_code == ReasonCode.INVALID_OPTION
 
 
-def _fallback_case(context: ExplainContext) -> str:
+def _fallback_case(context: AnswerContext) -> str:
     if not context.normalized_response:
         return "blank"
     if context.reused_letter and context.question_type == QuestionType.MCQ_MULTI:
@@ -1167,3 +1183,361 @@ class Explainer:
     def _fallback(context: ExplainContext, reason: str) -> ExplainResult:
         # The template is English only: there is no reviewed Bangla template yet.
         return ExplainResult(fallback_explanation(context), "en", None, FALLBACK_VERSION, reason)
+
+    def explain_reading(self, context: "ReadingContext", lang: Lang = "en") -> "ReadingResult":
+        """``explain`` for a Reading answer (§R10): same steps, passage instead of transcript."""
+        if lang not in LANGS:
+            raise ValueError(f"unsupported feedback language {lang!r}")
+        if self.llm is None:
+            return _reading_fallback(context, "llm_disabled")
+        if rule_only(context):
+            return _reading_fallback(context, "marking_rule")
+        if not context.paragraphs:
+            return _reading_fallback(context, "no_passage_window")
+        try:
+            reply = self._reading_reply(self.llm, context, lang)
+        except RejectedExplanationError as exc:
+            logger.warning(
+                "explanation discarded question=%s reason=%s", context.question_id, exc.problem
+            )
+            return _reading_fallback(context, exc.problem)
+        except Exception as exc:  # learner path: any LLM problem means the fallback (§10)
+            logger.warning(
+                "explanation llm call failed question=%s error=%s",
+                context.question_id,
+                type(exc).__name__,
+            )
+            return _reading_fallback(context, "llm_error")
+        allowed = reply.error_tag if reply.error_tag in READING_LLM_TAGS else ErrorTag.OTHER
+        reply = reply.model_copy(update={"error_tag": context.known_tag or allowed})
+        return ReadingResult(reply, lang, self.model, READING_PROMPT_VERSION)
+
+    def _reading_reply(
+        self, llm: StructuredLLM, context: "ReadingContext", lang: Lang
+    ) -> ReadingExplanation:
+        prompt = render_reading_prompt(context, lang)
+
+        def checked(reply: ReadingExplanation) -> ReadingExplanation:
+            problem = check_reading_explanation(reply, context)
+            if problem is not None:
+                raise RejectedExplanationError(problem)
+            return reply
+
+        def produce() -> ReadingExplanation:
+            return checked(  # raises before the cache stores a bad reply
+                llm.generate_structured(
+                    ReadingExplanation,
+                    prompt.system,
+                    prompt.user,
+                    model=self.model,
+                    temperature=TEMPERATURE,
+                    max_tokens=MAX_TOKENS,
+                    learner_path=True,
+                )
+            )
+
+        if self.cache is None:
+            return produce()
+        key = _cache_key(READING_PROMPT_VERSION, context, lang)
+        return checked(
+            self.cache.get_or_set(
+                key, produce, CACHE_TTL, schema=ReadingExplanation, model=self.model
+            )
+        )
+
+
+# --------------------------------------------------------------------------- Reading (§R10, R-26)
+
+_READING_PROMPT_FILE = _PROMPT_FILE.with_name("reading_explainer.v1.md")
+READING_PROMPT_VERSION = load_prompt(_READING_PROMPT_FILE).tag
+READING_FALLBACK_VERSION = "reading_fallback.v1"
+MAX_READING_QUOTE_WORDS = 12  # requirement: no long quotes from the passage
+
+READING_LANGUAGE_INSTRUCTIONS: Mapping[Lang, str] = {
+    "en": LANGUAGE_INSTRUCTIONS["en"],
+    "bn": (
+        "Language: write why_wrong, where_in_passage and tip in Bangla (Bengali script). Keep "
+        "IELTS technical terms in English, for example paragraph, heading, summary, word limit "
+        "and Not Given. Copy the answer sentence in English, exactly as given."
+    ),
+}
+
+READING_LLM_TAGS: frozenset[ErrorTag] = frozenset(
+    {
+        ErrorTag.DISTRACTOR_TRAP,
+        ErrorTag.PARAPHRASE_MISS,
+        ErrorTag.MAIN_IDEA_MISS,
+        ErrorTag.OTHER,
+    }
+)
+
+# Same cases as ``_FALLBACK``, worded for a passage. {claim} is the answer sentence.
+_READING_FALLBACK: Mapping[str, tuple[str, str]] = {
+    **_FALLBACK,
+    "wrong": (
+        "Your answer {response} does not match what the passage says. {claim}",
+        "Underline the key words in the question, find the sentence with the same meaning in "
+        "the passage, and compare the two word by word.",
+    ),
+    "spelling_near_miss": (
+        "Your answer {response} is close, but the spelling must be exactly right to score. {claim}",
+        "Copy the word letter by letter from the passage.",
+    ),
+    "plural_mismatch": (
+        "Your answer {response} has the wrong singular or plural form, so it scores 0. {claim}",
+        "Copy the word exactly as it is in the passage, with or without its final s.",
+    ),
+    "invalid_option": (
+        "Your answer {response} is not one of the options. {claim}",
+        "Choose only from the options you are given.",
+    ),
+    "tfng_confusion": (
+        "Your answer {response} mixes up what the passage says with what it leaves out. {claim}",
+        "Ask first whether the passage gives this information at all. Only when it does, decide "
+        "whether it agrees with the statement.",
+    ),
+}
+
+_CURLY_QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"'})
+# "paragraph C", "Paragraphs B and C": a place in the passage, not an option letter.
+_PARAGRAPH_REF = re.compile(
+    r"\bparagraphs?\s+[A-Z]\b(?:(?:\s*,\s*|\s+(?:and|or|to)\s+)[A-Z]\b)*", re.IGNORECASE
+)
+_LETTER = re.compile(r"\b[A-Z]\b")
+# Any other statement of an answer, once the required answer sentence is taken out.
+_OTHER_CLAIM = re.compile(
+    r"\b(?:correct|right)\s+answers?\b"
+    r"|\banswers?\s+(?:is|are|was|were|(?:should|must|would)\s+(?:be|have\s+been))\s*:?\s*\""
+    rf"|{_BN_CORRECT_ANSWER}",
+    re.IGNORECASE,
+)
+# How a reply can name each label of the "not given" types. A bare "no" is an ordinary word, so
+# NO counts in capitals, in quotes or at the end of a phrase.
+_LABELS: Mapping[str, re.Pattern[str]] = {
+    "TRUE": re.compile(r"\btrue\b", re.IGNORECASE),
+    "FALSE": re.compile(r"\bfalse\b", re.IGNORECASE),
+    "YES": re.compile(r"\byes\b", re.IGNORECASE),
+    "NO": re.compile(r"\bNO\b|\b[Nn]o\b(?=\s*(?:[.,;:!?)\"]|$))", re.MULTILINE),
+    "NOT_GIVEN": re.compile(r"\bnot[\s_-]+given\b", re.IGNORECASE),
+}
+_PASSAGE_TEXTS = TypeAdapter(list[PassageText])
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReadingContext(AnswerContext):
+    """A Reading answer, with its text evidence and the paragraphs around it."""
+
+    evidence: TextEvidence
+    paragraphs: tuple[Paragraph, ...] = field(default=(), repr=False)  # see passage_window
+
+    @property
+    def known_tag(self) -> ErrorTag | None:
+        if self.reason_code not in RULE_TAGS and is_tfng_confusion(
+            self.question_type, self.response, self.correct_answers
+        ):
+            return ErrorTag.TFNG_CONFUSION
+        return super().known_tag
+
+
+@dataclass(frozen=True)
+class ReadingResult:
+    """``ExplainResult`` for a Reading answer."""
+
+    explanation: ReadingExplanation
+    lang: Lang
+    model: str | None
+    prompt_version: str
+    fallback_reason: str | None = None
+
+
+def is_tfng_confusion(
+    question_type: QuestionType, response: str | None, correct_answers: Iterable[str]
+) -> bool:
+    """A wrong answer where exactly one side is NOT_GIVEN (§R10). A TRUE/FALSE or YES/NO swap
+    is another kind of mistake, and so is an answer that is not one of the three options."""
+    choice = (response or "").strip().upper()
+    correct = {key.upper() for key in correct_answers}
+    if choice not in NOT_GIVEN_OPTION_KEYS.get(question_type, frozenset()) or choice in correct:
+        return False
+    return choice == "NOT_GIVEN" or "NOT_GIVEN" in correct
+
+
+def passage_window(passage_texts: Any, label: str) -> tuple[Paragraph, ...]:
+    """The evidence paragraph and its neighbours in the same text; empty when not readable."""
+    try:
+        texts = _PASSAGE_TEXTS.validate_python(passage_texts)
+    except ValidationError:
+        return ()
+    for text in texts:
+        for index, paragraph in enumerate(text.paragraphs):
+            if paragraph.label == label:
+                return tuple(text.paragraphs[max(0, index - 1) : index + 2])
+    return ()
+
+
+def passage_text(paragraphs: Iterable[Paragraph]) -> str:
+    return "\n".join(f"[{paragraph.label}] {paragraph.text}" for paragraph in paragraphs)
+
+
+def display_reading_correct(context: ReadingContext) -> str:
+    """As ``display_correct``, but labels and paragraphs are written the way learners see them:
+    ``NOT GIVEN`` and ``Paragraph C``."""
+    if context.question_type in NOT_GIVEN_OPTION_KEYS:
+        return " and ".join(key.replace("_", " ") for key in context.correct_answers)
+    if context.question_type == QuestionType.MATCHING_INFORMATION:
+        return " and ".join(f"Paragraph {key}" for key in context.correct_answers)
+    if context.is_text:
+        return " / ".join(f'"{answer}"' for answer in context.correct_answers)
+    return _display_letters(context, context.correct_answers)
+
+
+def answer_sentence(context: ReadingContext) -> str:
+    """The one sentence in which an explanation states the answer. Code writes it, the LLM
+    copies it, and ``check_reading_explanation`` looks for exactly this text."""
+    verb = "answers are" if len(context.correct_answers) > 1 else "answer is"
+    return f"The correct {verb} {display_reading_correct(context)}."
+
+
+def render_reading_prompt(context: ReadingContext, lang: Lang) -> RenderedPrompt:
+    prompt = load_prompt(_READING_PROMPT_FILE)
+    # TODO(R-05): quote the Reading Rule Book when merged. The marking rules are the same (§R2).
+    rule_id, rule_text = _context_rule(context)
+    known_tag = context.known_tag
+    allowed_tags = ", ".join(sorted(tag.value for tag in READING_LLM_TAGS))
+    others = [a for a in context.accepted_answers if a not in context.correct_answers]
+    user = prompt.user.substitute(
+        question_type=context.question_type.value,
+        instructions=" ".join(context.instructions.split()),
+        word_limit=_word_limit(context.word_limit),
+        question=_quoted(question_text(context.prompt)),
+        options="\n".join(f"{o.key}: {o.text}" for o in context.options) or "(none)",
+        learner_answer=_quoted(context.response) if context.normalized_response else "(blank)",
+        reason_code=context.reason_code.value,
+        answer_sentence=answer_sentence(context),
+        accepted_answers=", ".join(_quoted(a) for a in others) or "(none)",
+        evidence_paragraph=context.evidence.paragraph,
+        evidence_role=context.evidence.role,
+        evidence_quote=_quoted(context.evidence.quote),
+        distractor_note=context.distractor_note or "(none)",
+        rulebook=f"{rule_id}: {rule_text}",
+        error_tag=known_tag.value if known_tag else f"(none: choose one of {allowed_tags})",
+        passage_window=passage_text(context.paragraphs),
+    )
+    system = prompt.system.substitute(language=READING_LANGUAGE_INSTRUCTIONS[lang])
+    return RenderedPrompt(system, user)
+
+
+def check_reading_explanation(
+    explanation: ReadingExplanation, context: ReadingContext
+) -> str | None:
+    """Return why an LLM explanation must be discarded, or None when it can be shown.
+
+    Closed rules, as in ``check_explanation``: the reply contains the answer sentence that code
+    wrote, states no other answer, and names no wrong one. So it cannot give the learner a
+    different correct answer, however it is worded. ``where_in_passage`` names the evidence
+    paragraph and no other. Quotes are short and word for word from the passage or the task.
+    """
+    parts = (explanation.why_wrong, explanation.where_in_passage, explanation.tip)
+    if any(not part.strip() for part in parts):
+        return "empty_field"
+    text = "\n".join(" ".join(part.translate(_CURLY_QUOTES).split()) for part in parts)
+    if len(text) > MAX_EXPLANATION_CHARS:
+        return "too_long"
+    sentence = " ".join(answer_sentence(context).translate(_CURLY_QUOTES).split())
+    if sentence not in text:
+        return "missing_correct_answer"
+    rest = text.replace(sentence, " ")
+    if _OTHER_CLAIM.search(rest):
+        return "contradicts_answer_key"
+    if reading_wrong_answers(rest, context):
+        return "names_wrong_answer"
+    refs = _PARAGRAPH_REF.findall(explanation.where_in_passage)
+    letters = {letter for ref in refs for letter in _LETTER.findall(ref)}
+    if letters != {context.evidence.paragraph}:
+        return "wrong_paragraph"
+    if not _reading_quotes_allowed(rest, context):
+        return "quote_not_in_passage"
+    return None
+
+
+def reading_wrong_answers(text: str, context: ReadingContext) -> list[str]:
+    """Every wrong answer ``text`` names (``text`` without the answer sentence)."""
+    found = [match.group(0) for match in _LEARNER_ANSWER.finditer(text)]
+    if _one_right_answer(context):
+        found += [match.group(0) for match in _ALL_OF_THEM.finditer(text)]
+    if context.is_text:
+        return found + _wrong_text_answers(text, context)
+    correct = {key.upper() for key in context.correct_answers}
+    if context.question_type in NOT_GIVEN_OPTION_KEYS:
+        wrong = NOT_GIVEN_OPTION_KEYS[context.question_type] - correct
+        return found + [m.group(0) for key in sorted(wrong) for m in _LABELS[key].finditer(text)]
+    if context.question_type != QuestionType.MATCHING_INFORMATION:  # its options are paragraphs
+        text = _blank(_PARAGRAPH_REF, text)
+    found += [text[a:b] for a, b, key in _option_mentions(text, context) if key not in correct]
+    # Heading numbers of two or more letters; ``_option_mentions`` reads single letters.
+    numerals = [o.key for o in context.options if len(o.key) > 1 and o.key.upper() not in correct]
+    found += [key for key in numerals if re.search(rf"(?<!\w){re.escape(key)}(?!\w)", text)]
+    if context.question_type == QuestionType.MATCHING_FEATURES:  # "Smith" names Dr Ann Smith
+        words = [(word, True) for word in _wrong_option_words(context)]
+        found += [text[a:b] for a, b, _ in _phrase_mentions(text, words)]
+    return found
+
+
+def _reading_quotes_allowed(text: str, context: ReadingContext) -> bool:
+    task = (
+        context.evidence.quote,
+        question_text(context.prompt),
+        context.instructions,
+        *(option.text for option in context.options),
+    )
+    sources = [_tokens(source) for source in (*(p.text for p in context.paragraphs), *task)]
+    for match in _QUOTE.finditer(text):
+        quote = match.group("a") or match.group("b")
+        words = len(quote.split())
+        if words > MAX_READING_QUOTE_WORDS:
+            return False
+        if words >= MIN_CHECKED_QUOTE_WORDS and not any(_quoted_from(quote, s) for s in sources):
+            return False
+    return True
+
+
+def reading_fallback_explanation(context: ReadingContext) -> ReadingExplanation:
+    """Deterministic English template: correct answer, evidence quote and tag (§R10)."""
+    case = _fallback_case(context)
+    if case == "wrong" and context.known_tag == ErrorTag.TFNG_CONFUSION:
+        case = "tfng_confusion"
+    why, tip = _READING_FALLBACK[case]
+    missing = context.missing_letters
+    evidence = context.evidence
+    if evidence.role == "anchor":  # NOT GIVEN: nothing in the passage answers the statement
+        where = "The passage does not say this. The closest sentence is in paragraph"
+    else:
+        where = "The answer is in paragraph"
+    return ReadingExplanation(
+        why_wrong=why.format(
+            response=f'"{(context.response or "").strip().replace("_", " ")}"',
+            claim=answer_sentence(context),
+            missing=f" You did not choose {_display_letters(context, missing)}." if missing else "",
+        ),
+        where_in_passage=f'{where} {evidence.paragraph}: "{evidence.quote}"',
+        tip=tip,
+        error_tag=context.known_tag or ErrorTag.OTHER,
+    )
+
+
+def _reading_fallback(context: ReadingContext, reason: str) -> ReadingResult:
+    explanation = reading_fallback_explanation(context)
+    return ReadingResult(explanation, "en", None, READING_FALLBACK_VERSION, reason)
+
+
+def unavailable_reading_explanation(
+    reason_code: ReasonCode, stored_tags: Iterable[str]
+) -> ReadingExplanation:
+    """``unavailable_explanation`` for a Reading answer whose stored data cannot be read."""
+    listening = unavailable_explanation(reason_code, stored_tags)
+    return ReadingExplanation(
+        why_wrong=listening.why_wrong,
+        where_in_passage=listening.where_in_audio,
+        tip="Read the paragraph around the evidence again and compare it with your answer.",
+        error_tag=listening.error_tag,
+    )

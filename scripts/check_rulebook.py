@@ -14,7 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from listening_core.schemas.question_bank import QuestionType
+from listening_core.schemas.question_bank import LISTENING_TYPES
 
 DEFAULT_DIR = Path(__file__).resolve().parents[1] / "docs" / "rulebook"
 
@@ -40,7 +40,6 @@ READING_TYPES = (
     "short_answer",
     *READING_ONLY_TYPES,
 )
-LISTENING_TYPES = tuple(t.value for t in QuestionType if t.value not in READING_ONLY_TYPES)
 
 # Which file may define which rule prefix.
 FILE_PREFIX = {
@@ -170,7 +169,8 @@ def main(argv: list[str]) -> int:
     reading = args.reading or directory.resolve().name == "reading"
     namespace = "RD" if reading else "R"
     files = load(directory)
-    errors = check(files, READING_TYPES if reading else LISTENING_TYPES, reading=reading)
+    question_types = READING_TYPES if reading else sorted(t.value for t in LISTENING_TYPES)
+    errors = check(files, question_types, reading=reading)
     for error in errors:
         print(error)
     if errors:

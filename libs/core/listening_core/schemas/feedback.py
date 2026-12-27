@@ -14,6 +14,8 @@ class ErrorTag(StrEnum):
     DISTRACTOR_TRAP = "distractor_trap"
     PARAPHRASE_MISS = "paraphrase_miss"
     MISSED_SIGNPOST = "missed_signpost"
+    TFNG_CONFUSION = "tfng_confusion"  # Reading, set by a rule (§R10)
+    MAIN_IDEA_MISS = "main_idea_miss"  # Reading, set by the LLM (§R10)
     OTHER = "other"
 
 

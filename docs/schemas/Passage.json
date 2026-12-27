@@ -1,0 +1,128 @@
+{
+  "$defs": {
+    "Paragraph": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "text"
+      ],
+      "title": "Paragraph",
+      "type": "object"
+    },
+    "PassageText": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Heading"
+        },
+        "paragraphs": {
+          "items": {
+            "$ref": "#/$defs/Paragraph"
+          },
+          "title": "Paragraphs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "heading",
+        "paragraphs"
+      ],
+      "title": "PassageText",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Everything the learner reads in one section: one long text or several short ones.",
+  "properties": {
+    "difficulty": {
+      "default": 3,
+      "maximum": 5,
+      "minimum": 1,
+      "title": "Difficulty",
+      "type": "integer"
+    },
+    "exam_type": {
+      "enum": [
+        "academic",
+        "general"
+      ],
+      "title": "Exam Type",
+      "type": "string"
+    },
+    "glossary": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Glossary"
+    },
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "section_no": {
+      "maximum": 3,
+      "minimum": 1,
+      "title": "Section No",
+      "type": "integer"
+    },
+    "texts": {
+      "items": {
+        "$ref": "#/$defs/PassageText"
+      },
+      "title": "Texts",
+      "type": "array"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "topic": {
+      "title": "Topic",
+      "type": "string"
+    },
+    "word_count": {
+      "minimum": 0,
+      "title": "Word Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "exam_type",
+    "section_no",
+    "title",
+    "topic",
+    "texts",
+    "word_count"
+  ],
+  "title": "Passage",
+  "type": "object"
+}
