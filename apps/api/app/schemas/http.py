@@ -14,13 +14,15 @@ from app.errors import ErrorCode
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import GradeResult
-from listening_core.schemas.question_bank import Evidence, GroupPublic, QuestionType
+from listening_core.schemas.question_bank import Evidence, GroupPublic, QuestionType, TextEvidence
+from listening_core.schemas.reading import PassagePublic
 
 Mode = Literal["exam", "practice"]
 Module = Literal["listening", "reading"]
 ExamType = Literal["academic", "general"]
 SectionNo = Annotated[int, Field(ge=1, le=4)]
 Response = TextAnswer | ChoiceAnswer
+
 
 _USER_ID = "8f9d3a52-3c1e-4b47-9a0e-1f2b3c4d5e6f"
 _TEST_ID = "2b6c1f0e-7d4a-4e1b-8c3d-5a6b7c8d9e0f"
@@ -39,6 +41,7 @@ _SECTION_EXAMPLE: dict[str, Any] = {
     "instructions": "You will hear a conversation about booking a hotel room.",
     "started_at": "2026-01-15T09:00:00Z",
     "deadline_at": "2026-01-15T09:08:30Z",
+    "passage": None,
     "groups": [
         {
             "id": _GROUP_ID,
@@ -63,6 +66,8 @@ _SECTION_EXAMPLE: dict[str, Any] = {
 }
 
 _SCORES_EXAMPLE: dict[str, Any] = {
+    "module": "listening",
+    "exam_type": None,
     "accuracy_percent": 77.5,
     "raw_score": 31,
     "band_estimate": 7.0,
@@ -193,6 +198,7 @@ class BatchAnswerUpsert(BaseModel):
 class AttemptSection(SectionBase):
     model_config = _example(_SECTION_EXAMPLE)
 
+    passage: PassagePublic | None = None
     groups: list[GroupPublic]
     started_at: datetime | None
     deadline_at: datetime | None
@@ -203,9 +209,13 @@ class AttemptState(BaseModel):
         {
             "id": _ATTEMPT_ID,
             "test_id": _TEST_ID,
+            "module": "listening",
+            "exam_type": None,
             "mode": "exam",
             "status": "in_progress",
             "current_section": 1,
+            "deadline_at": None,
+            "server_now": _SAVED_AT,
             "sections": [_SECTION_EXAMPLE],
             "answers": [
                 {
@@ -219,9 +229,13 @@ class AttemptState(BaseModel):
 
     id: UUID
     test_id: UUID
+    module: Module = "listening"
+    exam_type: ExamType | None = None
     mode: Mode
     status: Literal["in_progress", "submitted"]
     current_section: SectionNo | None
+    deadline_at: datetime | None = None
+    server_now: datetime
     sections: list[AttemptSection]
     answers: list[SavedAnswer]
 
@@ -266,13 +280,15 @@ class TypeAccuracy(BaseModel):
 class QuestionResult(GradeResult):
     response: Response | None
     correct_answer: str | list[str]
-    evidence: Evidence
+    evidence: Evidence | TextEvidence
 
 
 class SubmitResult(BaseModel):
     accuracy_percent: float = Field(ge=0, le=100)
     model_config = _example(_SCORES_EXAMPLE)
 
+    module: Module = "listening"
+    exam_type: ExamType | None = None
     raw_score: int
     band_estimate: float | None
     label: str

@@ -42,9 +42,11 @@ const question = (id: string, number: number, label: string) => ({
 const attempt: components["schemas"]["AttemptState"] = {
   id: attemptId,
   test_id: "a02bc5fa-dabc-44b9-b87c-0000000000ff",
+  module: "listening",
   mode: "practice",
   status: "submitted",
   current_section: null,
+  server_now: "2026-12-01T10:00:00Z",
   answers: [],
   sections: [
     {
@@ -75,6 +77,7 @@ const attempt: components["schemas"]["AttemptState"] = {
 };
 
 const result: components["schemas"]["Result"] = {
+  module: "listening",
   raw_score: 1,
   accuracy_percent: 33.3,
   band_estimate: null,

@@ -1,4 +1,4 @@
-"""Deterministic totals over one grade per Listening question slot (§8)."""
+"""Deterministic totals over one grade per Listening or Reading question slot (§8, §R7)."""
 
 import json
 from collections.abc import Callable
@@ -21,12 +21,19 @@ class Band(TypedDict):
     label: str
 
 
-def band_for(raw: int, question_count: int) -> Band:
+def band_for(
+    raw: int,
+    question_count: int,
+    *,
+    module: str = "listening",
+    exam_type: str | None = None,
+) -> Band:
+    # TODO(R-08): delegate to R-08 scoring helper if its signature differs once merged.
     if not 0 <= raw <= question_count <= 40:
-        raise ValueError("invalid Listening score")
+        raise ValueError(f"invalid {module} score")
     if question_count != 40:
         return {"band": None, "label": "Partial attempt: raw score only"}
-    result = lookup_band("listening", None, raw)
+    result = lookup_band(module, exam_type, raw)
     return {"band": result.band, "label": result.label}
 
 
@@ -46,11 +53,16 @@ class Scores(TypedDict):
     type_counts: dict[QuestionType, tuple[int, int]]
 
 
-def summarize(slots: list[ScoredSlot]) -> Scores:
+def summarize(
+    slots: list[ScoredSlot],
+    *,
+    module: str = "listening",
+    exam_type: str | None = None,
+) -> Scores:
     if len({slot.question_id for slot in slots}) != len(slots):
         raise ValueError("duplicate grade")
     raw = sum(slot.is_correct for slot in slots)
-    band = band_for(raw, len(slots))
+    band = band_for(raw, len(slots), module=module, exam_type=exam_type)
     sections: dict[int, int] = {}
     counts: dict[QuestionType, tuple[int, int]] = {}
     for slot in slots:
@@ -146,7 +158,7 @@ def submit_locked(
                 item["reason_code"],
             ),
         )
-    totals = summarize(slots)
+    totals = summarize(slots, module=attempt["module"], exam_type=attempt["exam_type"])
     db.execute(
         """UPDATE attempts SET status='submitted',submitted_at=now(),updated_at=now(),
         raw_score=%s,band_estimate=%s,section_scores=%s::jsonb WHERE id=%s RETURNING *""",
@@ -179,9 +191,13 @@ def stored_result(db: Cursor, user_id: UUID, attempt_id: UUID) -> Result:
         [
             ScoredSlot(r["question_id"], r["section_no"], QuestionType(r["type"]), r["is_correct"])
             for r in rows
-        ]
+        ],
+        module=attempt["module"],
+        exam_type=attempt["exam_type"],
     )
     return Result(
+        module=attempt["module"],
+        exam_type=attempt["exam_type"],
         raw_score=totals["raw_score"],
         band_estimate=totals["band_estimate"],
         label=totals["label"],
