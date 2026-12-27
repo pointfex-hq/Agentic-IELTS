@@ -4,11 +4,18 @@ from collections.abc import Callable
 
 from reading_models import ReadingGenerationState
 
-from . import check_passage, generate_questions, plan_passage, write_passage
+from . import (
+    check_passage,
+    extract_keys_evidence,
+    generate_questions,
+    plan_passage,
+    write_passage,
+)
 
 NODE_REGISTRY: dict[str, Callable[..., ReadingGenerationState]] = {
     "plan_passage": plan_passage.plan_passage,
     "write_passage": write_passage.write_passage,
     "check_passage": check_passage.check_passage,
     "generate_questions": generate_questions.generate_questions,
+    "extract_keys_evidence": extract_keys_evidence.extract_keys_evidence,
 }
