@@ -12,9 +12,11 @@ from listening_core.llm.fake import FakeLLMClient
 from listening_core.schemas.reading import ExamType, Paragraph, Passage, PassageText
 
 if TYPE_CHECKING:
+    from reading import NODE_REGISTRY
     from reading.check_passage import CheckedPassage, PassageCheckError, check_passage
     from reading.write_passage import write_passage
 else:
+    from nodes.reading import NODE_REGISTRY
     from nodes.reading.check_passage import CheckedPassage, PassageCheckError, check_passage
     from nodes.reading.write_passage import write_passage
 
@@ -152,7 +154,8 @@ def test_writer(
     assert "Canals" in llm.last_call.user and "winter floods" in llm.last_call.user
 
 
-def test_retry_and_resume(state: ReadingGenerationState) -> None:
+def test_retry_and_resume(state: ReadingGenerationState, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delitem(NODE_REGISTRY, "plan_passage")  # the fixture is already planned
     responses = iter([draft(10, "AA", "dam"), draft()])
     llm = FakeLLMClient({"PassageDraft": lambda _: next(responses)})
     graph = build_reading_graph(

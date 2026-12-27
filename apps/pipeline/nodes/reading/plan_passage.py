@@ -1,6 +1,4 @@
-"""Plan a Reading passage: choose a topic and build a fact sheet."""
-
-from __future__ import annotations
+"""Plan a Reading passage: choose a topic and build a fact sheet (§R8 step 1, R-15)."""
 
 import json
 import random
@@ -8,61 +6,21 @@ import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from string import Template
-from typing import Any, Literal, Protocol, Self, cast
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field
+from reading_models import FactSheet, PassagePlan, ReadingGenerationState
 
-from listening_core.schemas.question_bank import READING_TYPES
-from listening_core.schemas.reading import ExamType
+from listening_core.config import load_llm_settings
+from listening_core.llm.client import StructuredLLM
+from listening_core.llm.fake import FakeLLMMissingResponseError
+from listening_core.schemas.question_bank import READING_TYPES, QuestionType
 
 _SEED_DIR = Path(__file__).resolve().parents[2] / "seed"
 _BLUEPRINT_FILE = _SEED_DIR / "reading_blueprint.yaml"
 _TOPICS_FILE = _SEED_DIR / "reading_topics.yaml"
 _PROMPT_FILE = Path(__file__).resolve().parents[2] / "prompts" / "reading" / "plan.v1.md"
 _RANDOM = random.SystemRandom()
-
-
-class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-FactKind = Literal["detail", "opinion", "cause", "comparison", "definition"]
-
-
-class FactClaim(_Strict):
-    id: str = Field(min_length=1)
-    text: str = Field(min_length=1)
-    kind: FactKind
-
-
-class FactSheet(_Strict):
-    claims: list[FactClaim]
-    planned_absent: list[str] = Field(min_length=4, max_length=6)
-    forbidden_terms: list[str] = Field(min_length=3, max_length=5)
-
-    @model_validator(mode="after")
-    def _claim_count(self) -> Self:
-        if not 14 <= len(self.claims) <= 20:
-            raise ValueError(
-                f"FactSheet claims must contain 14-20 atomic claims; got {len(self.claims)}"
-            )
-        if any(not claim.text.strip() for claim in self.claims):
-            raise ValueError("FactSheet claims must contain non-empty claim text")
-        if any(not item.strip() for item in self.planned_absent):
-            raise ValueError("planned_absent entries must be non-empty")
-        if any(not item.strip() for item in self.forbidden_terms):
-            raise ValueError("forbidden_terms entries must be non-empty")
-        return self
-
-
-class PassagePlan(_Strict):
-    exam_type: ExamType
-    section_no: int = Field(ge=1, le=3)
-    topic: str = Field(min_length=1)
-    genre: str = Field(min_length=1)
-    blueprint_slice: list[dict[str, object]]
-    word_target: dict[str, int]
-    fact_sheet: FactSheet
 
 
 class ReadingTopic(BaseModel):
@@ -78,23 +36,14 @@ def _read_seed(path: Path) -> object:
         raise ValueError(f"Unable to read valid JSON-compatible YAML from {path}") from exc
 
 
-def _exam_type(exam_type: str) -> ExamType:
-    if exam_type == "academic":
-        return "academic"
-    if exam_type == "general":
-        return "general"
-    raise ValueError("exam_type must be 'academic' or 'general'")
-
-
-def load_reading_blueprint(path: str | Path | None = None) -> dict[str, object]:
+def load_reading_blueprint(path: Path | None = None) -> dict[str, dict[str, dict[str, Any]]]:
     """Load and validate the Reading blueprint for both exam types."""
-    blueprint_path = Path(path) if path is not None else _BLUEPRINT_FILE
-    payload = _read_seed(blueprint_path)
+    payload = _read_seed(path or _BLUEPRINT_FILE)
     if not isinstance(payload, dict):
         raise ValueError("reading_blueprint.yaml must contain an exam-type mapping")
 
     section_totals = {1: 13, 2: 13, 3: 14}
-    validated: dict[str, object] = {}
+    validated: dict[str, dict[str, dict[str, Any]]] = {}
     for exam_type in ("academic", "general"):
         exam = payload.get(exam_type)
         if not isinstance(exam, dict):
@@ -103,7 +52,7 @@ def load_reading_blueprint(path: str | Path | None = None) -> dict[str, object]:
         if not isinstance(sections, dict):
             raise ValueError(f"{exam_type} reading blueprint must contain sections")
 
-        validated_sections: dict[str, object] = {}
+        validated_sections: dict[str, dict[str, Any]] = {}
         for section_no in (1, 2, 3):
             key = str(section_no)
             section = sections.get(key)
@@ -157,8 +106,6 @@ def load_reading_blueprint(path: str | Path | None = None) -> dict[str, object]:
                         f"{exam_type} section {section_no} has an invalid question type"
                     )
                 try:
-                    from listening_core.schemas.question_bank import QuestionType
-
                     question_type = QuestionType(raw_type)
                 except ValueError as exc:
                     raise ValueError(
@@ -182,41 +129,15 @@ def load_reading_blueprint(path: str | Path | None = None) -> dict[str, object]:
                 )
             validated_sections[key] = {
                 "texts": texts,
-                "word_target": {"min": minimum, "max": maximum},
+                "word_target": (minimum, maximum),
                 "groups": groups,
             }
         validated[exam_type] = validated_sections
     return validated
 
 
-def reading_section_blueprint(
-    exam_type: str,
-    section_no: int,
-    *,
-    path: str | Path | None = None,
-) -> dict[str, object]:
-    """Return one validated section slice from the Reading blueprint."""
-    exam = _exam_type(exam_type)
-    if type(section_no) is not int or section_no not in (1, 2, 3):
-        raise ValueError("section_no must be between 1 and 3")
-    blueprint = load_reading_blueprint(path)
-    exam_sections = blueprint[exam]
-    if not isinstance(exam_sections, dict):
-        raise ValueError("invalid reading blueprint")
-    section = exam_sections.get(str(section_no))
-    if not isinstance(section, dict):
-        raise ValueError(f"{exam} section {section_no} is missing")
-    return section
-
-
-# Short aliases make the loader convenient for nodes and tests.
-load_blueprint = load_reading_blueprint
-section_blueprint = reading_section_blueprint
-
-
-def load_reading_topics(path: str | Path | None = None) -> dict[str, list[ReadingTopic]]:
-    topics_path = Path(path) if path is not None else _TOPICS_FILE
-    payload = _read_seed(topics_path)
+def load_reading_topics(path: Path | None = None) -> dict[str, list[ReadingTopic]]:
+    payload = _read_seed(path or _TOPICS_FILE)
     if not isinstance(payload, dict):
         raise ValueError("reading_topics.yaml must contain an exam-type mapping")
     result: dict[str, list[ReadingTopic]] = {}
@@ -237,35 +158,44 @@ def load_reading_topics(path: str | Path | None = None) -> dict[str, list[Readin
     return result
 
 
-def topic_library(path: str | Path | None = None) -> dict[str, list[ReadingTopic]]:
-    """Alias for callers that want the complete topic catalog."""
-    return load_reading_topics(path)
-
-
-def topic_choices(
-    exam_type: str,
-    section_no: int,
-    *,
-    path: str | Path | None = None,
-) -> list[ReadingTopic]:
-    exam = _exam_type(exam_type)
-    if type(section_no) is not int or section_no not in (1, 2, 3):
-        raise ValueError("section_no must be between 1 and 3")
-    return [topic for topic in load_reading_topics(path)[exam] if topic.section == section_no]
-
-
 def _topic_key(topic: str) -> str:
     return " ".join(topic.casefold().split())
 
 
-def _used_topics(state: object) -> list[str]:
-    for name in ("used_topics", "batch_topics", "topics_used"):
-        value = getattr(state, name, None)
-        if value is None and isinstance(state, Mapping):
-            value = state.get(name)
-        if isinstance(value, (list, tuple, set, frozenset)):
-            return [str(item) for item in value]
-    return []
+def choose_topic(state: ReadingGenerationState, rng: random.Random) -> ReadingTopic:
+    """Choose a topic from what the state already holds, so a batch does not repeat one.
+
+    - ``state.topic`` set by the caller: that seed topic. A batch that plans its topics first
+      passes them this way, as the Listening batch does.
+    - ``state.plan`` left by an earlier run: the next seed topic of this section. Row k is the
+      k-th topic of each section: a later section keeps the row, any other step moves to the
+      next one. After the last topic of a section the list starts again.
+    - otherwise: a random topic of the section.
+    """
+    topics = load_reading_topics()
+    choices = [entry for entry in topics[state.exam_type] if entry.section == state.section_no]
+    if not choices:
+        raise ValueError(
+            f"reading_topics.yaml has no {state.exam_type} topic for section {state.section_no}"
+        )
+    given, plan = _topic_key(state.topic), state.plan
+    if given and (plan is None or given != _topic_key(plan.topic)):
+        for entry in choices:
+            if _topic_key(entry.topic) == given:
+                return entry
+        raise ValueError(
+            f"reading_topics.yaml has no topic {state.topic!r} for {state.exam_type} "
+            f"section {state.section_no}"
+        )
+    if plan is not None:
+        earlier = topics[plan.exam_type]
+        for previous in earlier:
+            if _topic_key(previous.topic) == _topic_key(plan.topic):
+                row = [e for e in earlier if e.section == previous.section].index(previous)
+                if state.section_no <= previous.section:
+                    row += 1
+                return choices[row % len(choices)]
+    return rng.choice(choices)
 
 
 def _prompt() -> tuple[dict[str, str], str, str]:
@@ -288,9 +218,9 @@ def render_plan_prompt(
     topic: str,
     genre: str,
     blueprint_slice: Sequence[Mapping[str, object]],
-    word_target: Mapping[str, int],
-) -> tuple[str, str, str]:
-    """Render the plan prompt and return system, user and prompt version."""
+    word_target: tuple[int, int],
+) -> tuple[str, str]:
+    """Render the plan prompt and return the system and user messages."""
     header, system, user_template = _prompt()
     if header.get("name") != "plan" or header.get("version") != "1":
         raise ValueError("plan.v1.md has an invalid name or version")
@@ -312,87 +242,62 @@ def render_plan_prompt(
             "topic": topic,
             "genre": genre,
             "blueprint_slice": json.dumps(list(blueprint_slice)),
-            "word_target": json.dumps(dict(word_target)),
+            "word_target": json.dumps({"min": word_target[0], "max": word_target[1]}),
         }
     )
-    return system, user, header["version"]
+    return system, user
 
 
-class PlanState(Protocol):
-    exam_type: ExamType
-    section_no: int
-
-    def model_copy(
-        self, *, update: Mapping[str, Any] | None = None, deep: bool = False
-    ) -> Self: ...
-
-
-def plan_passage[StateT: PlanState](
-    state: StateT,
-    *,
-    llm: Any,
-    model: str = "test",
-    rng: random.Random | random.SystemRandom | None = None,
-) -> StateT:
-    """Choose an unused Reading topic, get a validated FactSheet, and attach the plan."""
-    exam_type = _exam_type(str(state.exam_type))
-    section_no = state.section_no
-    if type(section_no) is not int or section_no not in (1, 2, 3):
-        raise ValueError("section_no must be between 1 and 3")
-
-    choices = topic_choices(exam_type, section_no)
-    used = {_topic_key(topic) for topic in _used_topics(state)}
-    available = [item for item in choices if _topic_key(item.topic) not in used]
-    if not available:
-        raise ValueError(f"No unused {exam_type} section {section_no} topic remains in the batch")
-
-    chooser = rng or _RANDOM
-    selected = chooser.choice(available)
-    section = reading_section_blueprint(exam_type, section_no)
-    groups = section["groups"]
-    target = section["word_target"]
-    if not isinstance(groups, list) or not isinstance(target, dict):
-        raise ValueError("reading blueprint section is invalid")
-
-    system, user, _prompt_version = render_plan_prompt(
-        exam_type=exam_type,
-        section_no=section_no,
+def plan_passage(
+    state: ReadingGenerationState, *, llm: StructuredLLM, rng: random.Random | None = None
+) -> ReadingGenerationState:
+    """Choose a topic, get its fact sheet from the LLM and attach the plan."""
+    selected = choose_topic(state, rng or _RANDOM)
+    section = load_reading_blueprint()[state.exam_type][str(state.section_no)]
+    system, user = render_plan_prompt(
+        exam_type=state.exam_type,
+        section_no=state.section_no,
         topic=selected.topic,
         genre=selected.genre,
-        blueprint_slice=groups,
-        word_target=target,
+        blueprint_slice=section["groups"],
+        word_target=section["word_target"],
     )
-    fact_sheet = llm.generate_structured(
-        FactSheet,
-        system,
-        user,
-        model=model,
-        temperature=0.7,
-        max_tokens=3000,
-    )
+    try:
+        fact_sheet = llm.generate_structured(
+            FactSheet,
+            system,
+            user,
+            model=load_llm_settings().model_generator,
+            temperature=0.7,
+            max_tokens=3000,
+        )
+    except FakeLLMMissingResponseError:
+        if state.plan is None:
+            return state  # `reading section --fake` (R-14) has no canned answers
+        raise
+    texts = [*(c.text for c in fact_sheet.claims), *fact_sheet.planned_absent]
+    if not all(text.strip() for text in [*texts, *fact_sheet.forbidden_terms]):
+        raise ValueError(
+            "the fact sheet has a blank claim, planned_absent or forbidden_terms entry"
+        )
     plan = PassagePlan(
-        exam_type=exam_type,
-        section_no=section_no,
+        exam_type=state.exam_type,
         topic=selected.topic,
         genre=selected.genre,
-        blueprint_slice=list(groups),
-        word_target=dict(target),
-        fact_sheet=fact_sheet,
+        blueprint_slice=section["groups"],
+        word_target=section["word_target"],
     )
-
-    all_used = [*_used_topics(state), selected.topic]
-    unique_used = list(dict.fromkeys(all_used))
-    update: dict[str, object] = {
-        "topic": selected.topic,
-        "blueprint_slice": list(groups),
-        "plan": plan,
-        "fact_sheet": fact_sheet,
-    }
-    state_object = cast(object, state)
-    if hasattr(state, "used_topics") or isinstance(state_object, Mapping):
-        update["used_topics"] = unique_used
-    if isinstance(state_object, Mapping):
-        copied = dict(state_object)
-        copied.update(update)
-        return copied  # type: ignore[return-value]
-    return state.model_copy(update=update)
+    return state.model_copy(
+        update={
+            "topic": plan.topic,
+            "blueprint_slice": plan.blueprint_slice,
+            "plan": plan,
+            "fact_sheet": fact_sheet,
+            # A new plan starts a new section: drop what an earlier run left in the state.
+            "passage": None,
+            "groups": [],
+            "validation": None,
+            "retry_count": 0,
+            "status": "running",
+        }
+    )
