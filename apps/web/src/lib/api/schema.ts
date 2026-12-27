@@ -1038,7 +1038,8 @@ export interface components {
         };
         /** FeedbackItem */
         FeedbackItem: {
-            explanation: components["schemas"]["Explanation"] | null;
+            /** Explanation */
+            explanation: components["schemas"]["Explanation"] | components["schemas"]["ReadingExplanation"] | null;
             /**
              * Question Id
              * Format: uuid
@@ -1221,6 +1222,19 @@ export interface components {
          * @enum {string}
          */
         QuestionType: "form_completion" | "note_completion" | "table_completion" | "flow_chart_completion" | "summary_completion" | "sentence_completion" | "short_answer" | "mcq_single" | "mcq_multi" | "matching" | "map_labelling" | "plan_labelling" | "diagram_labelling" | "true_false_not_given" | "yes_no_not_given" | "matching_headings" | "matching_information" | "matching_features" | "matching_sentence_endings" | "summary_completion_bank" | "diagram_label_completion";
+        /**
+         * ReadingExplanation
+         * @description LLM output after submit (§R10); the Listening counterpart is ``Explanation``.
+         */
+        ReadingExplanation: {
+            error_tag: components["schemas"]["ErrorTag"];
+            /** Tip */
+            tip: string;
+            /** Where In Passage */
+            where_in_passage: string;
+            /** Why Wrong */
+            why_wrong: string;
+        };
         /**
          * ReasonCode
          * @enum {string}

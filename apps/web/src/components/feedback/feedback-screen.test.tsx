@@ -25,6 +25,7 @@ vi.mock("@/components/player", () => ({ AudioPlayer: vi.fn(() => null) }));
 
 type Feedback = components["schemas"]["Feedback"];
 type Explanation = components["schemas"]["Explanation"];
+type ReadingExplanation = components["schemas"]["ReadingExplanation"];
 
 const attemptId = "a02bc5fa-dabc-44b9-b87c-959ae34bad70";
 const api = `http://localhost/api/proxy/api/v1/attempts/${attemptId}`;
@@ -142,7 +143,14 @@ const fallback: Explanation = {
 };
 const banglaExplanation: Explanation = { ...explanation, why_wrong: "আপনি বৃহস্পতিবার লিখেছেন, কিন্তু সফর মঙ্গলবার।" };
 
-const ready = (wrong: Explanation): Feedback => ({
+const readingExplanation: ReadingExplanation = {
+  error_tag: "tfng_confusion",
+  why_wrong: "You chose True, but the passage never compares the two fares.",
+  where_in_passage: "Paragraph B only describes what farmers paid.",
+  tip: "Choose Not Given when the passage does not answer the statement.",
+};
+
+const ready = (wrong: Explanation | ReadingExplanation): Feedback => ({
   status: "ready",
   items: [
     { question_id: wrongId, explanation: wrong },
@@ -241,6 +249,17 @@ it("shows the fallback template like any other explanation, with its tip", async
   expect(blank.getByText("blank")).toBeTruthy();
   expect(blank.getByText("No answer")).toBeTruthy();
   expect(card("Day of the tour").getByText(explanation.tip)).toBeTruthy();
+});
+
+it("shows where the answer is in the passage for a Reading explanation", async () => {
+  useFeedback(() => ready(readingExplanation));
+  renderScreen();
+
+  const reading = await waitFor(() => card("Day of the tour"));
+  expect(reading.getByText(readingExplanation.where_in_passage)).toBeTruthy();
+  expect(reading.getByText(readingExplanation.why_wrong)).toBeTruthy();
+  expect(reading.getByText("tfng confusion")).toBeTruthy();
+  expect(card("Where to park").getByText(fallback.where_in_audio)).toBeTruthy(); // Listening shape unchanged
 });
 
 it("jumps to the evidence line chosen by time and marks the quote despite case and punctuation", async () => {

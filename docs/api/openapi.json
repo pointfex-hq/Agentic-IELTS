@@ -1238,9 +1238,13 @@
                 "$ref": "#/components/schemas/Explanation"
               },
               {
+                "$ref": "#/components/schemas/ReadingExplanation"
+              },
+              {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Explanation"
           },
           "question_id": {
             "format": "uuid",
@@ -1720,6 +1724,35 @@
         ],
         "title": "QuestionType",
         "type": "string"
+      },
+      "ReadingExplanation": {
+        "additionalProperties": false,
+        "description": "LLM output after submit (\u00a7R10); the Listening counterpart is ``Explanation``.",
+        "properties": {
+          "error_tag": {
+            "$ref": "#/components/schemas/ErrorTag"
+          },
+          "tip": {
+            "title": "Tip",
+            "type": "string"
+          },
+          "where_in_passage": {
+            "title": "Where In Passage",
+            "type": "string"
+          },
+          "why_wrong": {
+            "title": "Why Wrong",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why_wrong",
+          "where_in_passage",
+          "tip",
+          "error_tag"
+        ],
+        "title": "ReadingExplanation",
+        "type": "object"
       },
       "ReasonCode": {
         "enum": [
