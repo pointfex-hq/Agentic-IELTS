@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { Suspense } from "react";
 
+import { StartReadingTest } from "@/components/catalog/start-reading-test";
 import { StartTest } from "@/components/session/start-test";
 import { apiClient } from "@/lib/api/client";
 
@@ -20,5 +21,5 @@ function TestContent() {
   } });
   if (!id || query.isPending) return <p role="status">Loading test…</p>;
   if (query.isError) return <p role="alert">We couldn’t load this test.</p>;
-  return <StartTest test={query.data} />;
+  return query.data.module === "reading" ? <StartReadingTest test={query.data} /> : <StartTest test={query.data} />;
 }
