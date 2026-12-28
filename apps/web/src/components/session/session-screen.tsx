@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { AudioPlayer } from "@/components/player";
+import { ReadingSession } from "@/components/reading/reading-session";
 import { QuestionRenderer } from "@/components/questions/registry";
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -39,6 +40,11 @@ function rejectedMessage(items: ItemError[], numbers: Map<string, number | null>
 }
 
 export function SessionScreen({ attempt }: { attempt: AttemptState }) {
+  if (attempt.module === "reading") return <ReadingSession attempt={attempt} />;
+  return <ListeningSession attempt={attempt} />;
+}
+
+function ListeningSession({ attempt }: { attempt: AttemptState }) {
   const router = useRouter();
   const resultPath = `/attempts/${encodeURIComponent(attempt.id)}/result`;
   const submitted = attempt.status === "submitted";
