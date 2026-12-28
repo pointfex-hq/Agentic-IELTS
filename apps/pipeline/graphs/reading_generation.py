@@ -63,28 +63,24 @@ def build_reading_graph(
 
     ``session_factory`` is what ``save_to_bank`` writes with. The run ID is the UUID in the
     thread ID. Both are checked before the first LLM call, so that no paid section is refused
-    at the last node.
+    at the last node. Only a fake run may go without a bank: it then saves nothing.
     """
-    if (
-        session_factory is None
-        and not isinstance(llm, FakeLLMClient)
-        and "session_factory" in signature(NODE_REGISTRY.get("save_to_bank", _stub)).parameters
-        and "save_to_bank" not in (interrupt_before or [])
-    ):
-        raise ValueError("a Reading run that saves to the bank needs session_factory")
 
     def bind(
         name: str,
     ) -> Callable[[ReadingGenerationState, RunnableConfig], ReadingGenerationState]:
         node = NODE_REGISTRY.get(name, _stub)
+        if session_factory is None and "session_factory" in signature(node).parameters:
+            if isinstance(llm, FakeLLMClient):
+                node = _stub
+            elif name not in (interrupt_before or []):
+                raise ValueError(f"{name} needs session_factory: a paid run must be able to save")
         parameters = signature(node).parameters
 
         def run(state: ReadingGenerationState, config: RunnableConfig) -> ReadingGenerationState:
-            available = {
-                "llm": llm,
-                "session_factory": session_factory,
-                "run_id": _run_id(config) if session_factory else None,
-            }
+            available: dict[str, object] = {"llm": llm}
+            if session_factory is not None:
+                available |= {"session_factory": session_factory, "run_id": _run_id(config)}
             updated = node(state, **{k: v for k, v in available.items() if k in parameters})
             if name == "validate_solver":
                 if node is not _stub and updated.validation is None:

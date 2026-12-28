@@ -285,7 +285,7 @@ def bank() -> Iterator[sessionmaker[Session]]:
 def test_draft(
     monkeypatch: pytest.MonkeyPatch, exam: ExamType, bank: sessionmaker[Session]
 ) -> None:
-    """Three generated sections, saved and assembled by the registered node and the real assembly."""
+    """Three generated sections, saved by the registered node and assembled into one test."""
     section_ids: list[UUID] = []
     for section in (1, 2, 3):
         run_id = uuid4()

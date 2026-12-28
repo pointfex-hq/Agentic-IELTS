@@ -24,8 +24,8 @@ from .plan_passage import load_reading_blueprint
 def save_to_bank(
     state: ReadingGenerationState,
     *,
-    session_factory: Callable[[], Session] | None,
-    run_id: UUID | None,
+    session_factory: Callable[[], Session],
+    run_id: UUID,
 ) -> ReadingGenerationState:
     """Create a draft test that holds only this section, as the Listening node does.
 
@@ -33,10 +33,6 @@ def save_to_bank(
     was lost after the commit skips the insert. A run without a ``generation_runs`` row gets
     one here: a section that was paid for is never refused because of missing bookkeeping.
     """
-    if session_factory is None and state.passage is None and not state.groups:
-        return state  # `reading section --fake` (R-14) has nothing to save
-    if session_factory is None or run_id is None:
-        raise ValueError("save_to_bank needs session_factory and run_id")
     passage, groups = _checked(state)
     first, last = _number_range(state)
     saved = state.model_copy(update={"status": "validated"})
