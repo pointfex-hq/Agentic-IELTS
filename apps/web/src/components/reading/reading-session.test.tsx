@@ -7,6 +7,7 @@ import type { QuestionRendererProps } from "@/components/questions/types";
 import { SessionScreen } from "@/components/session/session-screen";
 import { ReadingSession } from "./reading-session";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/lib/session/session-api", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/session/session-api")>(), saveAnswers: vi.fn(async () => ({ kind: "saved" })) }));
 vi.mock("@/components/questions/registry", () => ({ QuestionRenderer: ({ group, answers, onChange, disabled }: QuestionRendererProps) => <div data-testid="group"><p>{group.instructions}</p>{group.questions.map((q) => <input key={q.id} aria-label={`Answer ${q.number}`} value={answers[q.id] && "text" in answers[q.id]! ? (answers[q.id] as { text: string }).text : ""} onChange={(e) => onChange(q.id, { text: e.target.value })} disabled={disabled} />)}</div> }));
 afterEach(cleanup);
