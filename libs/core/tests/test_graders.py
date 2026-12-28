@@ -10,10 +10,13 @@ from listening_core.schemas.grading import ReasonCode
 from listening_core.schemas.question_bank import (
     CHOICE_ANSWER_TYPES,
     LISTENING_TYPES,
+    MATCHING_TYPES,
+    READING_TYPES,
     TEXT_ANSWER_TYPES,
     QuestionGroup,
     QuestionType,
 )
+from listening_core.schemas.reading import ReadingTestContent
 
 _FIXTURES = Path(__file__).with_name("fixtures")
 
@@ -206,3 +209,73 @@ def test_forty_question_attempt_finishes_within_fifty_milliseconds() -> None:
     assert len(grades) == len(answers) == 40
     elapsed = min(repeat(lambda: grade_attempt(groups, answers), repeat=5, number=1))
     assert elapsed < 0.050, f"40 questions took {elapsed * 1000:.2f} ms"
+
+
+@pytest.fixture(scope="module")
+def reading_groups() -> dict[QuestionType, QuestionGroup]:
+    groups: dict[QuestionType, QuestionGroup] = {}
+    for exam in ("academic", "general"):
+        path = _FIXTURES / "reading" / f"valid_{exam}_test.json"
+        test = ReadingTestContent.model_validate_json(path.read_bytes())
+        for section in test.sections:
+            for group in section.groups:
+                groups.setdefault(group.type, group)
+    return groups
+
+
+@pytest.mark.parametrize("kind", sorted(READING_TYPES & CHOICE_ANSWER_TYPES))
+def test_reading_choice_keys(
+    reading_groups: dict[QuestionType, QuestionGroup], kind: QuestionType
+) -> None:
+    group = reading_groups[kind]
+    question = group.questions[0]
+    key = question.correct_keys()[0]
+    for response, reason in (
+        (ChoiceAnswer(choice=key.swapcase()), ReasonCode.CORRECT),
+        (ChoiceAnswer(choice="NOT_AN_OPTION"), ReasonCode.INVALID_OPTION),
+        (ChoiceAnswer(choice=""), ReasonCode.BLANK),
+        (None, ReasonCode.BLANK),
+    ):
+        grade = grade_question(question, group, response)
+        assert grade == grade_choice_answer(question, group, response)
+        assert grade.reason_code == reason
+
+
+@pytest.mark.parametrize("kind", sorted(READING_TYPES & TEXT_ANSWER_TYPES))
+def test_reading_text_uses_shared_matching(
+    reading_groups: dict[QuestionType, QuestionGroup], kind: QuestionType
+) -> None:
+    group = reading_groups[kind]
+    question = group.questions[0]
+    response = TextAnswer(text=f"  {question.correct_keys()[0].upper()}. ")
+    assert grade_question(question, group, response).reason_code == ReasonCode.CORRECT
+    assert group.word_limit is not None
+    excess = TextAnswer(text="word " * (group.word_limit.max_words + 1))
+    assert grade_question(question, group, excess).reason_code == ReasonCode.EXCEEDS_WORD_LIMIT
+
+
+@pytest.mark.parametrize(
+    "kind", sorted((READING_TYPES & MATCHING_TYPES) | {QuestionType.SUMMARY_COMPLETION_BANK})
+)
+@pytest.mark.parametrize("allow_reuse", [False, True])
+def test_reading_repeated_key_is_consumed_by_lowest_number(
+    reading_groups: dict[QuestionType, QuestionGroup], kind: QuestionType, allow_reuse: bool
+) -> None:
+    group = reading_groups[kind]
+    first, second = group.questions[:2]
+    key = second.correct_keys()[0]
+    assert key not in first.correct_keys()
+    # The earlier question uses the key incorrectly, even though it appears second here.
+    group = group.model_copy(
+        update={"questions": [second, first, *group.questions[2:]], "allow_reuse": allow_reuse}
+    )
+    answers = {
+        first.id: ChoiceAnswer(choice=key.lower()),
+        second.id: ChoiceAnswer(choice=key.upper()),
+    }
+    grades = grade_attempt([group], answers)[:2]
+    assert [grade.question_id for grade in grades] == [second.id, first.id]
+    assert [grade.reason_code for grade in grades] == [
+        ReasonCode.CORRECT if allow_reuse else ReasonCode.WRONG,
+        ReasonCode.WRONG,
+    ]

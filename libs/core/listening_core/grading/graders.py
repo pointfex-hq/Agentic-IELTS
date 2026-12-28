@@ -6,6 +6,7 @@ from uuid import UUID
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.grading import GradeResult, ReasonCode
 from listening_core.schemas.question_bank import (
+    MATCHING_TYPES,
     MAX_QUESTION_NUMBER,
     Question,
     QuestionGroup,
@@ -64,7 +65,9 @@ def grade_attempt(
         ]
         if group.type == QuestionType.MCQ_MULTI and group.n_correct is not None:
             _limit_multi_select(group_grades, group.n_correct)
-        elif group.type == QuestionType.MATCHING and not group.allow_reuse:
+        elif not group.allow_reuse and (
+            group.type in MATCHING_TYPES or group.type == QuestionType.SUMMARY_COMPLETION_BANK
+        ):
             _limit_matching(group, answers, group_grades)
         grades.extend(group_grades)
     return grades

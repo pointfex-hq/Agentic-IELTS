@@ -1,0 +1,296 @@
+[
+  {
+    "id": "tfng-lowercase", "rule": "RD-GRD-06",
+    "question_type": "true_false_not_given", "word_limit": null,
+    "options": ["TRUE", "FALSE", "NOT_GIVEN"],
+    "accepted_answers": ["TRUE"], "response": "true",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "A lowercase factual key earns one mark."
+  },
+  {
+    "id": "tfng-absent-vs-false", "rule": "RD-GRD-06",
+    "question_type": "true_false_not_given", "word_limit": null,
+    "options": ["TRUE", "FALSE", "NOT_GIVEN"],
+    "accepted_answers": ["NOT_GIVEN"], "response": "FALSE",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "An absent fact is different from a contradicted fact."
+  },
+  {
+    "id": "tfng-false-vs-absent", "rule": "RD-GRD-06",
+    "question_type": "true_false_not_given", "word_limit": null,
+    "options": ["TRUE", "FALSE", "NOT_GIVEN"],
+    "accepted_answers": ["FALSE"], "response": "NOT_GIVEN",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A contradiction must be answered FALSE."
+  },
+  {
+    "id": "tfng-cleared", "rule": "RD-GRD-05",
+    "question_type": "true_false_not_given", "word_limit": null,
+    "options": ["TRUE", "FALSE", "NOT_GIVEN"],
+    "accepted_answers": ["FALSE"], "response": "",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "Clearing a saved response leaves this item unanswered."
+  },
+  {
+    "id": "tfng-display-label", "rule": "RD-GRD-05",
+    "question_type": "true_false_not_given", "word_limit": null,
+    "options": ["TRUE", "FALSE", "NOT_GIVEN"],
+    "accepted_answers": ["NOT_GIVEN"], "response": "NOT GIVEN",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "The displayed label lacks the underscore in the key."
+  },
+  {
+    "id": "tfng-repeated-answer", "rule": "RD-GRD-05",
+    "question_type": "true_false_not_given", "word_limit": null,
+    "options": ["TRUE", "FALSE", "NOT_GIVEN"],
+    "accepted_answers": ["TRUE", "TRUE"], "response": ["true", "TRUE"],
+    "expected_reason": ["correct", "correct"], "expected_correct": [true, true],
+    "note": "Two statements may be true even when allow_reuse defaults to false."
+  },
+  {
+    "id": "ynng-lowercase", "rule": "RD-GRD-06",
+    "question_type": "yes_no_not_given", "word_limit": null,
+    "options": ["YES", "NO", "NOT_GIVEN"],
+    "accepted_answers": ["NOT_GIVEN"], "response": "not_given",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The underscore is preserved when the key is uppercased."
+  },
+  {
+    "id": "ynng-no-vs-absent", "rule": "RD-GRD-06",
+    "question_type": "yes_no_not_given", "word_limit": null,
+    "options": ["YES", "NO", "NOT_GIVEN"],
+    "accepted_answers": ["NOT_GIVEN"], "response": "NO",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "An unmentioned opinion differs from disagreement."
+  },
+  {
+    "id": "ynng-missing", "rule": "RD-GRD-05",
+    "question_type": "yes_no_not_given", "word_limit": null,
+    "options": ["YES", "NO", "NOT_GIVEN"],
+    "accepted_answers": ["YES"], "response": null,
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "A missing answer scores zero."
+  },
+  {
+    "id": "ynng-factual-key", "rule": "RD-GRD-05",
+    "question_type": "yes_no_not_given", "word_limit": null,
+    "options": ["YES", "NO", "NOT_GIVEN"],
+    "accepted_answers": ["NO"], "response": "FALSE",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "FALSE is outside the writer-view options."
+  },
+  {
+    "id": "ynng-repeated-answer", "rule": "RD-GRD-05",
+    "question_type": "yes_no_not_given", "word_limit": null,
+    "options": ["YES", "NO", "NOT_GIVEN"],
+    "accepted_answers": ["YES", "YES"], "response": ["YES", "yes"],
+    "expected_reason": ["correct", "correct"], "expected_correct": [true, true],
+    "note": "Independent claims can both have YES as the answer."
+  },
+  {
+    "id": "headings-roman-key", "rule": "RD-GRD-05",
+    "question_type": "matching_headings", "word_limit": null,
+    "options": ["i", "ii", "iii", "iv"],
+    "accepted_answers": ["ii"], "response": "II",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Roman heading keys ignore case."
+  },
+  {
+    "id": "headings-distractor", "rule": "RD-GRD-05",
+    "question_type": "matching_headings", "word_limit": null,
+    "options": ["i", "ii", "iii", "iv"],
+    "accepted_answers": ["iii"], "response": "iv",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "A spare heading is a valid option but the wrong main idea."
+  },
+  {
+    "id": "headings-cleared", "rule": "RD-GRD-05",
+    "question_type": "matching_headings", "word_limit": null,
+    "options": ["i", "ii", "iii", "iv"],
+    "accepted_answers": ["i"], "response": "",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "An empty heading key is unanswered."
+  },
+  {
+    "id": "headings-unknown", "rule": "RD-GRD-05",
+    "question_type": "matching_headings", "word_limit": null,
+    "options": ["i", "ii", "iii", "iv"],
+    "accepted_answers": ["ii"], "response": "v",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "Only the four offered headings are valid."
+  },
+  {
+    "id": "headings-consumed", "rule": "RD-GRD-08",
+    "question_type": "matching_headings", "word_limit": null,
+    "options": ["i", "ii", "iii", "iv"], "allow_reuse": false, "question_numbers": [14, 15],
+    "accepted_answers": ["ii", "i"], "response": ["i", "I"],
+    "expected_reason": ["wrong", "wrong"], "expected_correct": [false, false],
+    "note": "The earlier incorrect choice uses heading i before its correct slot."
+  },
+  {
+    "id": "information-paragraph", "rule": "RD-GRD-05",
+    "question_type": "matching_information", "word_limit": null,
+    "allow_reuse": true,
+    "accepted_answers": ["C"], "response": "c",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "Lowercase paragraph labels match uppercase keys."
+  },
+  {
+    "id": "information-wrong", "rule": "RD-GRD-05",
+    "question_type": "matching_information", "word_limit": null,
+    "allow_reuse": true,
+    "accepted_answers": ["A"], "response": "B",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "An offered paragraph can still be incorrect."
+  },
+  {
+    "id": "information-missing", "rule": "RD-GRD-05",
+    "question_type": "matching_information", "word_limit": null,
+    "allow_reuse": true,
+    "accepted_answers": ["B"], "response": null,
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "An omitted paragraph is blank."
+  },
+  {
+    "id": "information-reusable", "rule": "RD-GRD-08",
+    "question_type": "matching_information", "word_limit": null,
+    "allow_reuse": true,
+    "accepted_answers": ["D", "D"], "response": ["D", "d"],
+    "expected_reason": ["correct", "correct"], "expected_correct": [true, true],
+    "note": "Both statements can point to the same paragraph when allowed."
+  },
+  {
+    "id": "information-restricted", "rule": "RD-GRD-08",
+    "question_type": "matching_information", "word_limit": null,
+    "allow_reuse": false, "question_numbers": [4, 3],
+    "accepted_answers": ["D", "D"], "response": ["D", "d"],
+    "expected_reason": ["wrong", "correct"], "expected_correct": [false, true],
+    "note": "Question 3 has priority over question 4 despite the list order."
+  },
+  {
+    "id": "features-correct", "rule": "RD-GRD-05",
+    "question_type": "matching_features", "word_limit": null,
+    "accepted_answers": ["B"], "response": "B",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The feature key identifies the correct person."
+  },
+  {
+    "id": "features-wrong", "rule": "RD-GRD-05",
+    "question_type": "matching_features", "word_limit": null,
+    "accepted_answers": ["D"], "response": "A",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "Choosing a different person scores zero."
+  },
+  {
+    "id": "features-empty", "rule": "RD-GRD-05",
+    "question_type": "matching_features", "word_limit": null,
+    "accepted_answers": ["A"], "response": "  ",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "Whitespace alone is blank."
+  },
+  {
+    "id": "features-restricted", "rule": "RD-GRD-08",
+    "question_type": "matching_features", "word_limit": null,
+    "allow_reuse": false,
+    "accepted_answers": ["B", "B"], "response": ["b", "B"],
+    "expected_reason": ["correct", "wrong"], "expected_correct": [true, false],
+    "note": "Only the first question can earn a mark for B."
+  },
+  {
+    "id": "features-reusable", "rule": "RD-GRD-08",
+    "question_type": "matching_features", "word_limit": null,
+    "allow_reuse": true,
+    "accepted_answers": ["B", "B"], "response": ["b", "B"],
+    "expected_reason": ["correct", "correct"], "expected_correct": [true, true],
+    "note": "Both correct B responses score when reuse is allowed."
+  },
+  {
+    "id": "features-unanswered", "rule": "RD-GRD-08",
+    "question_type": "matching_features", "word_limit": null,
+    "allow_reuse": false,
+    "accepted_answers": ["C", "A", "D"], "response": [null, "Z", "D"],
+    "expected_reason": ["blank", "invalid_option", "correct"], "expected_correct": [false, false, true],
+    "note": "Missing and invalid answers retain distinct reasons and leave D available."
+  },
+  {
+    "id": "endings-correct", "rule": "RD-GRD-05",
+    "question_type": "matching_sentence_endings", "word_limit": null,
+    "accepted_answers": ["A"], "response": "a",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "An ending can be selected with a lowercase letter."
+  },
+  {
+    "id": "endings-wrong", "rule": "RD-GRD-05",
+    "question_type": "matching_sentence_endings", "word_limit": null,
+    "accepted_answers": ["C"], "response": "D",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "The extra ending is a distractor."
+  },
+  {
+    "id": "endings-cleared", "rule": "RD-GRD-05",
+    "question_type": "matching_sentence_endings", "word_limit": null,
+    "accepted_answers": ["C"], "response": "",
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "A cleared ending scores zero."
+  },
+  {
+    "id": "endings-consumed", "rule": "RD-GRD-08",
+    "question_type": "matching_sentence_endings", "word_limit": null,
+    "allow_reuse": false,
+    "accepted_answers": ["B", "A"], "response": ["A", "a"],
+    "expected_reason": ["wrong", "wrong"], "expected_correct": [false, false],
+    "note": "An earlier valid but wrong A uses the ending before the correct slot."
+  },
+  {
+    "id": "bank-key", "rule": "RD-GRD-05",
+    "question_type": "summary_completion_bank", "word_limit": null,
+    "accepted_answers": ["D"], "response": "d",
+    "expected_reason": "correct", "expected_correct": true,
+    "note": "The word bank is graded by its option key."
+  },
+  {
+    "id": "bank-wrong", "rule": "RD-GRD-05",
+    "question_type": "summary_completion_bank", "word_limit": null,
+    "accepted_answers": ["C"], "response": "B",
+    "expected_reason": "wrong", "expected_correct": false,
+    "note": "An offered word in the wrong gap earns zero."
+  },
+  {
+    "id": "bank-missing", "rule": "RD-GRD-05",
+    "question_type": "summary_completion_bank", "word_limit": null,
+    "accepted_answers": ["A"], "response": null,
+    "expected_reason": "blank", "expected_correct": false,
+    "note": "A gap without a saved answer is blank."
+  },
+  {
+    "id": "bank-word-instead-of-key", "rule": "RD-GRD-05",
+    "question_type": "summary_completion_bank", "word_limit": null,
+    "accepted_answers": ["B"], "response": "Option B",
+    "expected_reason": "invalid_option", "expected_correct": false,
+    "note": "The option text cannot replace its key."
+  },
+  {
+    "id": "bank-restricted", "rule": "RD-GRD-08",
+    "question_type": "summary_completion_bank", "word_limit": null,
+    "allow_reuse": false, "question_numbers": [36, 35],
+    "accepted_answers": ["A", "A"], "response": ["a", "A"],
+    "expected_reason": ["wrong", "correct"], "expected_correct": [false, true],
+    "note": "Only the lower numbered gap scores when reuse is disabled."
+  },
+  {
+    "id": "bank-reusable", "rule": "RD-GRD-08",
+    "question_type": "summary_completion_bank", "word_limit": null,
+    "allow_reuse": true, "question_numbers": [36, 35],
+    "accepted_answers": ["A", "A"], "response": ["a", "A"],
+    "expected_reason": ["correct", "correct"], "expected_correct": [true, true],
+    "note": "The same word may score in both gaps when reuse is explicitly allowed."
+  },
+  {
+    "id": "bank-earlier-wrong", "rule": "RD-GRD-08",
+    "question_type": "summary_completion_bank", "word_limit": null,
+    "allow_reuse": false,
+    "accepted_answers": ["B", "A"], "response": ["A", "a"],
+    "expected_reason": ["wrong", "wrong"], "expected_correct": [false, false],
+    "note": "A valid key is used even when the first gap is wrong."
+  }
+]
