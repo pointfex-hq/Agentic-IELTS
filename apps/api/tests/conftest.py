@@ -2,9 +2,11 @@
 
 import json
 import os
+import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
@@ -19,8 +21,20 @@ from psycopg.rows import dict_row
 from app.deps import Cursor, current_user_id, get_db, server_now
 from app.errors import ApiError, ErrorCode
 from app.main import create_app
+from listening_core.schemas.question_bank import is_text_answer
+from listening_core.schemas.reading import ReadingTestContent
 
-PRIVATE_KEYS = {"correct_answer", "accepted_answers", "evidence", "distractor_note"}
+PRIVATE_KEYS = {
+    "correct_answer",
+    "accepted_answers",
+    "evidence",
+    "distractor_note",
+    "difficulty",
+    "start_char",
+    "end_char",
+}
+READING_FIXTURES = Path(__file__).resolve().parents[3] / "libs/core/tests/fixtures/reading"
+_UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 class HttpResponse(Protocol):
@@ -217,6 +231,122 @@ def make_test(db: Cursor) -> Callable[..., SeededTest]:
         return seeded
 
     return create
+
+
+@dataclass
+class SeededReadingTest(SeededTest):
+    answer_key: dict[UUID, str | list[str]] = field(default_factory=dict)
+    # A valid but wrong response per question.
+    wrong_responses: dict[UUID, dict[str, str]] = field(default_factory=dict)
+    # Exact passage slices, so they are private everywhere except in the passage text.
+    evidence_quotes: set[str] = field(default_factory=set)
+
+
+def _reading_content(exam_type: str) -> tuple[ReadingTestContent, set[str]]:
+    """The R-04 sample with fresh ids and a traceable secret in every note and accepted list."""
+    text = (READING_FIXTURES / f"valid_{exam_type}_test.json").read_text(encoding="utf-8")
+    fresh = {old: str(uuid4()) for old in set(_UUID.findall(text))}
+    raw = json.loads(_UUID.sub(lambda match: fresh[match.group()], text))
+    secrets: set[str] = set()
+    for question in (q for s in raw["sections"] for g in s["groups"] for q in g["questions"]):
+        question["distractor_note"] = f"Private distractor note {uuid4().hex[:8]}"
+        secrets.add(question["distractor_note"])
+        if is_text_answer(question["type"]):
+            secret = f"Secretanswer{uuid4().hex[:8]}"
+            question["accepted_answers"].append(secret)
+            secrets.add(secret)
+    return ReadingTestContent.model_validate(raw), secrets
+
+
+def seed_reading_test(db: Cursor, exam_type: str) -> SeededReadingTest:
+    """Publish the 40-question R-04 sample test of ``exam_type`` (academic or general)."""
+    content, secrets = _reading_content(exam_type)
+    db.execute(
+        """INSERT INTO tests (title, status, module, exam_type, blueprint)
+        VALUES (%s, 'published', 'reading', %s, '{}') RETURNING id""",
+        (content.title, exam_type),
+    )
+    row = db.fetchone()
+    assert row is not None
+    seeded = SeededReadingTest(UUID(str(row["id"])), private_values=secrets)
+    for section in content.sections:
+        passage = section.passage.model_dump(mode="json")
+        db.execute(
+            """INSERT INTO passages (id, exam_type, section_no, title, topic, texts, word_count,
+            difficulty, status) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'approved')""",
+            (
+                passage["id"],
+                exam_type,
+                section.section_no,
+                passage["title"],
+                passage["topic"],
+                json.dumps(passage["texts"]),
+                passage["word_count"],
+                passage["difficulty"],
+            ),
+        )
+        db.execute(
+            """INSERT INTO sections (test_id, section_no, passage_id, instructions)
+            VALUES (%s, %s, %s, %s) RETURNING id""",
+            (seeded.id, section.section_no, passage["id"], section.instructions),
+        )
+        section_row = db.fetchone()
+        assert section_row is not None
+        ids = seeded.questions.setdefault(section.section_no, [])
+        for position, group in enumerate(section.groups, start=1):
+            data = group.model_dump(mode="json")
+            db.execute(
+                """INSERT INTO question_groups (id, section_id, position, type, instructions,
+                word_limit, options, n_correct, allow_reuse, image_key, template)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (
+                    data["id"],
+                    section_row["id"],
+                    position,
+                    data["type"],
+                    data["instructions"],
+                    None if data["word_limit"] is None else json.dumps(data["word_limit"]),
+                    None if data["options"] is None else json.dumps(data["options"]),
+                    data["n_correct"],
+                    data["allow_reuse"],
+                    data["image_key"],
+                    data["template"],
+                ),
+            )
+            for question, q in zip(group.questions, data["questions"], strict=True):
+                db.execute(
+                    """INSERT INTO questions (id, test_id, group_id, number, prompt,
+                    correct_answer, accepted_answers, evidence, distractor_note, difficulty,
+                    status, prompt_versions)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'approved', '{}')""",
+                    (
+                        q["id"],
+                        seeded.id,
+                        data["id"],
+                        q["number"],
+                        json.dumps(q["prompt"]),
+                        json.dumps(q["correct_answer"]),
+                        json.dumps(q["accepted_answers"]),
+                        json.dumps(q["evidence"]),
+                        q["distractor_note"],
+                        q["difficulty"],
+                    ),
+                )
+                ids.append(question.id)
+                seeded.answer_key[question.id] = question.correct_answer
+                seeded.evidence_quotes.add(q["evidence"]["quote"])
+                if is_text_answer(question.type):
+                    seeded.wrong_responses[question.id] = {"text": "fixture response"}
+                else:
+                    seeded.choice_questions.add(question.id)
+                    seeded.wrong_responses[question.id] = {
+                        "choice": next(
+                            option.key
+                            for option in group.options or []
+                            if option.key not in question.correct_keys()
+                        )
+                    }
+    return seeded
 
 
 def assert_no_private_data(node: object, private_values: set[str]) -> None:

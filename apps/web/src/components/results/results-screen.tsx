@@ -6,6 +6,7 @@ import { redirect, useParams } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { ScrollRegion } from "@/components/scroll-region";
+import { apiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 import { resultQueryOptions } from "./results-query";
@@ -14,6 +15,7 @@ type Result = components["schemas"]["Result"];
 type QuestionResult = components["schemas"]["QuestionResult"];
 type QuestionType = components["schemas"]["QuestionType"];
 type ReasonCode = components["schemas"]["ReasonCode"];
+type ExamType = NonNullable<Result["exam_type"]>;
 
 const reasonLabels = {
   correct: "Correct",
@@ -49,6 +51,20 @@ export const questionTypeLabels = {
   diagram_label_completion: "Diagram label completion",
 } satisfies Record<QuestionType, string>;
 
+const examTypeLabels = {
+  academic: "Academic Reading",
+  general: "General Training Reading",
+} satisfies Record<ExamType, string>;
+
+/** Fixed option keys that the session page shows as words (§R2). Other keys are letters or numerals. */
+const readingKeyLabels = new Map([
+  ["TRUE", "True"],
+  ["FALSE", "False"],
+  ["YES", "Yes"],
+  ["NO", "No"],
+  ["NOT_GIVEN", "Not given"],
+]);
+
 const percentFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 
 const secondaryLink = "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-slate-50";
@@ -57,7 +73,7 @@ const primaryLink = "inline-flex min-h-11 items-center justify-center rounded-lg
 export function ResultsLoading() {
   return (
     <section aria-labelledby="results-heading" className="space-y-4">
-      <h1 id="results-heading" className="text-display text-ink">Listening results</h1>
+      <h1 id="results-heading" className="text-display text-ink">Results</h1>
       <p role="status" className="rounded-xl bg-surface p-6 text-muted">
         Loading results…
       </p>
@@ -78,7 +94,7 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
   if (query.isError) {
     return (
       <section aria-labelledby="results-heading" className="space-y-4">
-        <h1 id="results-heading" className="text-display text-ink">Listening results</h1>
+        <h1 id="results-heading" className="text-display text-ink">Results</h1>
         <div className="rounded-xl border border-line/30 bg-surface p-6">
           <p role="alert" className="text-ink">We couldn’t load your results.</p>
           <button
@@ -97,25 +113,49 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
   const attemptPath = "/attempts/" + encodeURIComponent(attemptId);
   if (query.data === null) redirect(attemptPath);
 
-  return <ResultView result={query.data} attemptPath={attemptPath} />;
+  return <ResultView result={query.data} attemptId={attemptId} attemptPath={attemptPath} />;
 }
 
-function ResultView({ result, attemptPath }: { result: Result; attemptPath: string }) {
+/** Questions per section of the attempt. The result has no totals, and Reading passages differ in length. */
+function useSectionTotals(attemptId: string, enabled: boolean) {
+  const attempt = useQuery({
+    queryKey: ["attempt", attemptId],
+    enabled,
+    queryFn: async () => {
+      const { data } = await apiClient.GET("/api/v1/attempts/{id}", { params: { path: { id: attemptId } } });
+      if (!data) throw new Error("Attempt unavailable");
+      return data;
+    },
+  });
+  return new Map(attempt.data?.sections.map(({ section_no, groups }) => [
+    section_no,
+    groups.reduce((total, group) => total + group.questions.length, 0),
+  ]));
+}
+
+function ResultView({ result, attemptId, attemptPath }: { result: Result; attemptId: string; attemptPath: string }) {
+  const reading = result.module === "reading";
   const sectionCount = new Set(result.section_scores.map((score) => score.section_no)).size;
-  const isFull = result.questions.length === 40 && sectionCount === 4;
+  const isFull = result.questions.length === 40 && sectionCount === (reading ? 3 : 4);
+  const sectionTotals = useSectionTotals(attemptId, reading && isFull);
+  const examLabel = reading && result.exam_type ? " · " + examTypeLabels[result.exam_type] : "";
   const typeAccuracy = result.type_accuracy
     .filter(({ attempted }) => attempted > 0)
     .map((row) => ({ ...row, accuracy: row.correct / row.attempted * 100 }))
     .sort((left, right) => left.accuracy - right.accuracy);
   const weakType = typeAccuracy.find(({ correct, attempted }) => correct < attempted);
-  const practicePath = weakType
-    ? { pathname: "/tests", query: { question_type: weakType.question_type } }
-    : "/tests";
+  const practicePath = {
+    pathname: "/tests",
+    query: {
+      ...(reading && { module: result.module }),
+      ...(weakType && { question_type: weakType.question_type }),
+    },
+  };
 
   return (
     <article aria-labelledby="results-heading" className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 id="results-heading" className="text-display text-ink">Listening results</h1>
+        <h1 id="results-heading" className="text-display text-ink">{reading ? "Reading" : "Listening"} results</h1>
         <nav aria-label="Result actions" className="flex flex-wrap gap-2">
           <Link className={secondaryLink} href={practicePath}>Practice weak types</Link>
           <Link className={primaryLink} href={attemptPath + "/feedback"}>See explanations</Link>
@@ -130,12 +170,17 @@ function ResultView({ result, attemptPath }: { result: Result; attemptPath: stri
           </Metric>
           {isFull && (
             result.band_estimate === null
-              ? <Metric label="Band estimate" emphasis><span className="text-lg">{result.label}</span></Metric>
-              : <Metric label={result.label + " band"} emphasis>{result.band_estimate.toFixed(1)}</Metric>
+              ? <Metric label={"Band estimate" + examLabel} emphasis><span className="text-lg">{result.label}</span></Metric>
+              : <Metric label={result.label + " band" + examLabel} emphasis>{result.band_estimate.toFixed(1)}</Metric>
           )}
           <Metric label="Accuracy">{percentFormat.format(result.accuracy_percent)}%</Metric>
         </dl>
         {!isFull && <p className="border-t border-line/20 px-6 py-3 text-sm text-muted">{result.label}</p>}
+        {reading && isFull && (
+          <p className="border-t border-line/20 px-6 py-3 text-sm text-muted">
+            Bands are estimates. The marks needed for each band vary slightly between official tests.
+          </p>
+        )}
       </section>
 
       {isFull && (
@@ -144,12 +189,17 @@ function ResultView({ result, attemptPath }: { result: Result; attemptPath: stri
             <section aria-labelledby="section-scores-heading" className="rounded-2xl border border-line/30 bg-surface p-5 shadow-sm sm:p-6">
               <h2 id="section-scores-heading" className="text-lg font-bold text-ink">Section scores</h2>
               <dl className="mt-3 divide-y divide-line/20">
-                {result.section_scores.map(({ section_no, raw_score }) => (
-                  <div key={section_no} className="flex items-baseline justify-between gap-3 py-3">
-                    <dt className="text-muted">Section {section_no}</dt>
-                    <dd className="font-semibold text-ink tabular-nums">{raw_score} <span className="font-normal text-muted">/ 10</span></dd>
-                  </div>
-                ))}
+                {result.section_scores.map(({ section_no, raw_score }) => {
+                  const total = reading ? sectionTotals.get(section_no) : 10;
+                  return (
+                    <div key={section_no} className="flex items-baseline justify-between gap-3 py-3">
+                      <dt className="text-muted">{reading ? "Passage" : "Section"} {section_no}</dt>
+                      <dd className="font-semibold text-ink tabular-nums">
+                        {raw_score} {total !== undefined && <span className="font-normal text-muted">/ {total}</span>}
+                      </dd>
+                    </div>
+                  );
+                })}
               </dl>
             </section>
 
@@ -176,7 +226,7 @@ function ResultView({ result, attemptPath }: { result: Result; attemptPath: stri
 
           <section aria-labelledby="question-review-heading" className="rounded-2xl border border-line/30 bg-surface shadow-sm">
             <h2 id="question-review-heading" className="px-5 py-5 text-lg font-bold text-ink sm:px-6">Question review</h2>
-            <QuestionTable questions={result.questions} />
+            <QuestionTable questions={result.questions} feedbackPath={reading ? attemptPath + "/feedback" : undefined} />
           </section>
         </>
       )}
@@ -193,7 +243,9 @@ function Metric({ label, emphasis = false, children }: { label: string; emphasis
   );
 }
 
-function QuestionTable({ questions }: { questions: QuestionResult[] }) {
+/** `feedbackPath` is set for Reading only: it adds the explanation links and the Reading option names. */
+function QuestionTable({ questions, feedbackPath }: { questions: QuestionResult[]; feedbackPath?: string }) {
+  const optionText = (key: string) => (feedbackPath && readingKeyLabels.get(key)) || key;
   return (
     <ScrollRegion label="Question review table" className="rounded-b-2xl">
       <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
@@ -204,12 +256,13 @@ function QuestionTable({ questions }: { questions: QuestionResult[] }) {
             <th scope="col" className="px-3 py-3">Your answer</th>
             <th scope="col" className="px-3 py-3">Correct answer</th>
             <th scope="col" className="px-3 py-3">Result</th>
+            {feedbackPath && <th scope="col" className="px-3 py-3">Explanation</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-line/20">
           {questions.map(({ question_id, response, correct_answer, is_correct, reason_code }, index) => {
-            const answer = response === null ? null : "text" in response ? response.text : response.choice;
-            const correct = Array.isArray(correct_answer) ? correct_answer.join(", ") : correct_answer;
+            const answer = response === null ? null : "text" in response ? response.text : optionText(response.choice);
+            const correct = Array.isArray(correct_answer) ? correct_answer.map(optionText).join(", ") : optionText(correct_answer);
             const icon = is_correct ? "✓" : reason_code === "blank" ? "–" : "×";
             return (
               <tr key={question_id}>
@@ -224,6 +277,17 @@ function QuestionTable({ questions }: { questions: QuestionResult[] }) {
                     {reasonLabels[reason_code]}
                   </span>
                 </td>
+                {feedbackPath && (
+                  <td className="px-3 py-3">
+                    {/* The feedback page gives each question the id `question-<question_id>`. */}
+                    <Link
+                      href={feedbackPath + "#question-" + question_id}
+                      className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-2 hover:text-brand-strong"
+                    >
+                      Explanation<span className="sr-only"> for question {index + 1}</span>
+                    </Link>
+                  </td>
+                )}
               </tr>
             );
           })}
