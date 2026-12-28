@@ -1,0 +1,19 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { academicReadingFixture } from "@/mocks/reading-fixture";
+import { QuestionPane } from "./question-pane";
+
+afterEach(cleanup);
+
+it("connects a real group renderer to answers and respects the lock", () => {
+  const original = academicReadingFixture.sections[0];
+  const group = original.groups.find((item) => item.type === "sentence_completion")!;
+  const change = vi.fn();
+  const { rerender } = render(<QuestionPane section={{ ...original, groups: [group] }} answers={{}} onChange={change} disabled={false} />);
+  const input = screen.getAllByRole("textbox")[0];
+  fireEvent.change(input, { target: { value: "moss" } });
+  expect(change).toHaveBeenCalled();
+  rerender(<QuestionPane section={{ ...original, groups: [group] }} answers={{}} onChange={change} disabled />);
+  expect(screen.getAllByRole("textbox").every((item) => (item as HTMLInputElement).disabled)).toBe(true);
+});
