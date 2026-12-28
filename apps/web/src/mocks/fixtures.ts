@@ -91,7 +91,21 @@ export const readingResultFixture = {
       matched_answer: null,
       correct_answer: key ?? "moss",
       response: key && wrongKey ? { choice: is_correct ? key : wrongKey } : { text: is_correct ? "moss" : "tiles" },
-      evidence: { paragraph: "A", start_char: 0, end_char: 4, quote: "When", role: "supports" },
+      evidence: { paragraph: "A", start_char: 0, end_char: 4, quote: "When", role: key === "NOT_GIVEN" ? "anchor" : "supports" },
     };
   }),
 } satisfies components["schemas"]["Result"];
+
+// R-35: explanations for the wrong answers of the Reading result above.
+export const readingFeedbackFixture = {
+  status: "ready",
+  items: readingResultFixture.questions.filter(({ is_correct }) => !is_correct).map(({ question_id, correct_answer }) => ({
+    question_id,
+    explanation: {
+      error_tag: correct_answer === "NOT_GIVEN" ? "tfng_confusion" : "paraphrase_miss",
+      why_wrong: "Your answer does not match what the passage says.",
+      where_in_passage: "Read the first sentence of paragraph A again.",
+      tip: "Find the sentence with the same meaning, then compare the two word by word.",
+    },
+  })),
+} satisfies components["schemas"]["Feedback"];
