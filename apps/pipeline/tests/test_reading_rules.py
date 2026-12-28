@@ -6,7 +6,13 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import pytest
-from reading_models import PassageDraft, ReadingGenerationState, SolverValidation
+from reading_models import (
+    DraftGroup,
+    DraftQuestion,
+    PassageDraft,
+    ReadingGenerationState,
+    SolverValidation,
+)
 from validation import reading_rules as rules
 
 from listening_core.reading.passage_rules import word_count
@@ -123,6 +129,31 @@ def test_every_accepted_answer_must_fit_and_be_present(bad: str) -> None:
     assert rules.answer_in_passage(section)[0].startswith("[answer_in_passage]")
 
 
+@pytest.mark.parametrize("answer", ["12 seats.", " 12 Seats!", "baker's,"])
+def test_outer_punctuation_of_an_answer_does_not_count(answer: str) -> None:
+    section = _completion()
+    section.groups[0].questions[0].accepted_answers = [answer]
+    assert rules.answer_in_passage(section) == []
+
+
+def test_messages_name_the_position_that_the_question_writer_sees() -> None:
+    fixture = _fixture().sections[0]
+    group = next(g for g in fixture.groups if g.type == T.TRUE_FALSE_NOT_GIVEN)
+    for q in group.questions:
+        q.number = None
+    first = _completion().groups[0]
+    section = rules.Section("academic", 1, fixture.passage.texts, [first, group])
+    size, target = len(group.questions), group.questions[1]
+    names = section.names
+    assert names[target.id] == f"Q3 (true_false_not_given 2 of {size}, {target.id})"
+    assert names[group.id] == f"group Q2-Q{size + 1} (true_false_not_given, {group.id})"
+    assert names[first.id] == f"group Q1 (sentence_completion, {first.id})"
+    _evidence(target).quote = "A quote never written here."
+    assert any(f"] {names[target.id]}: quote" in e for e in rules.quote_in_paragraph(section))
+    target.number = 27  # a numbered question keeps its final number
+    assert section.names[target.id].startswith("Q27 (")
+
+
 @pytest.mark.parametrize("kind", [T.TRUE_FALSE_NOT_GIVEN, T.YES_NO_NOT_GIVEN])
 def test_mix_starts_at_six_and_checks_both_bounds(kind: QuestionType) -> None:
     section = _section(kind)
@@ -209,6 +240,39 @@ def test_headings_need_spares_unique_openings_and_items(problem: str) -> None:
     else:
         group.questions[1].prompt = group.questions[0].prompt
     assert rules.headings_distractors(section)[0].startswith("[headings_distractors]")
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "shared"),
+    [
+        ("Why the city's oldest bridge closed", "Why the city's newest road opened", None),
+        ("Why the city\u2019s oldest bridge closed", "Why the city's newest road opened", None),
+        ("How a well-known baker began", "How a well-known painter began", None),
+        ("A half-day trip north", "A half-day trip south", None),
+        (
+            "Why the city's oldest bridge closed",
+            "Why the city\u2019s OLDEST road opened",
+            "why the city's oldest",
+        ),
+        (
+            "A half-day trip north by boat",
+            "A half\u2011day trip north on foot",
+            "a half-day trip north",
+        ),
+    ],
+)
+def test_headings_compare_four_whole_words(first: str, second: str, shared: str | None) -> None:
+    section = _section(T.MATCHING_HEADINGS)
+    options = section.groups[0].options
+    assert options
+    options[0].text, options[2].text = first, second
+    errors = rules.headings_distractors(section)
+    if shared is None:
+        assert errors == []
+    else:
+        (error,) = errors
+        keys = f"{options[0].key}, {options[2].key}"
+        assert f"headings {keys} share their first four words {shared!r}" in error
 
 
 @pytest.mark.parametrize(("kind", "low", "high"), [(T.MCQ_SINGLE, 3, 4), (T.MCQ_MULTI, 5, 7)])
@@ -345,7 +409,7 @@ def test_node_requests_a_single_reask_and_recognises_exhausted_r20_retry() -> No
     assert result.validation and not result.validation.passed
     (error,) = result.validation.feedback
     assert error.startswith("[quote_in_paragraph]") and "re-ask once" in error
-    assert str(q.id) in error
+    assert f"Q1 (sentence_completion 1 of 1, {q.id})" in error
     assert result.retry_count == 0
     keyed = KeyedGroup(**group.model_dump(), validation={q.id: {"error": "evidence_not_found"}})
     state.groups = [keyed]
@@ -354,6 +418,31 @@ def test_node_requests_a_single_reask_and_recognises_exhausted_r20_retry() -> No
     (error,) = result.validation.feedback
     assert "flag after re-ask" in error and "re-ask once" not in error
     assert result.groups == [keyed] and result.retry_count == 0
+
+
+def test_node_names_draft_questions_that_have_no_evidence_yet() -> None:
+    state = _state()
+    keyed = state.groups[0]
+    q = DraftQuestion(id=UUID(int=8), type=T.MCQ_SINGLE, prompt={"stem": "Why?"})
+    draft = DraftGroup(
+        id=UUID(int=9),
+        type=T.MCQ_SINGLE,
+        instructions="Choose the correct letter.",
+        word_limit=None,
+        options=[Option(key=k, text=k) for k in "ABC"],
+        n_correct=None,
+        allow_reuse=False,
+        template=None,
+        questions=[q],
+        prompt_versions={},
+    )
+    result = verify_evidence(state.model_copy(update={"groups": [keyed, draft]}))
+    assert result.validation == SolverValidation(
+        passed=False,
+        feedback=[
+            f"[quote_in_paragraph] Q2 (mcq_single 1 of 1, {q.id}): no evidence yet, re-ask once"
+        ],
+    )
 
 
 def test_node_reports_all_failed_rules_together() -> None:

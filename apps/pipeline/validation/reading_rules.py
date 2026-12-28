@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from string import ascii_uppercase
 from uuid import UUID
 
+from reading_models import DraftGroup, DraftQuestion
+
+from listening_core.grading.normalize import normalize
 from listening_core.grading.text_match import match_text
 from listening_core.reading.passage_rules import word_count, word_range
 from listening_core.reading.quotes import find_quote, normalize_for_match
@@ -28,6 +31,29 @@ from validation.rules import copied_ngrams
 type Blueprint = Sequence[Mapping[str, object]]
 _MCQ_SIZES = {QuestionType.MCQ_SINGLE: (3, 4), QuestionType.MCQ_MULTI: (5, 7)}
 _SECTION_COUNTS = {1: 13, 2: 13, 3: 14}
+# One word for a reader: "city's" and "well-known" are not split.
+_WORD = re.compile(r"[^\W_]+(?:['-][^\W_]+)*")
+
+
+def describe_items(groups: Sequence[DraftGroup | QuestionGroup]) -> dict[UUID, str]:
+    """Name every group and question of a section so that the question writer can find it.
+
+    The writer sees question types and section positions, never ids. A question that has its
+    final number keeps it. The id stays in the text for code and logs.
+    """
+    found: dict[UUID, str] = {}
+    position = 0
+    for group in groups:
+        questions: Sequence[DraftQuestion | Question] = group.questions
+        numbers: list[int] = []
+        for index, question in enumerate(questions, start=1):
+            position += 1
+            numbers.append(question.number or position)
+            place = f"{group.type} {index} of {len(questions)}"
+            found[question.id] = f"Q{numbers[-1]} ({place}, {question.id})"
+        span = "-".join(f"Q{n}" for n in sorted({numbers[0], numbers[-1]})) if numbers else "empty"
+        found[group.id] = f"group {span} ({group.type}, {group.id})"
+    return found
 
 
 @dataclass(frozen=True)
@@ -46,6 +72,10 @@ class Section:
         return {p.label: p.text for text in self.texts for p in text.paragraphs}
 
     @property
+    def names(self) -> dict[UUID, str]:
+        return describe_items(self.groups)
+
+    @property
     def spans(self) -> dict[UUID, tuple[int, int]]:
         """Resolve current evidence. A failed lookup has no guessed position."""
         paragraphs = self.paragraphs
@@ -60,12 +90,9 @@ class Section:
         return found
 
 
-def _ref(question: Question) -> str:
-    return f"Q{question.number}" if question.number is not None else str(question.id)
-
-
 def quote_in_paragraph(section: Section) -> list[str]:
     spans = section.spans
+    names = section.names
     errors = []
     for group in section.groups:
         for q in group.questions:
@@ -73,12 +100,14 @@ def quote_in_paragraph(section: Section) -> list[str]:
                 label = q.evidence.paragraph if isinstance(q.evidence, TextEvidence) else "?"
                 action = "flag after re-ask" if q.id in section.reasked else "re-ask once"
                 errors.append(
-                    f"[quote_in_paragraph] {_ref(q)}: quote missing in paragraph {label}, {action}"
+                    f"[quote_in_paragraph] {names[q.id]}: "
+                    f"quote missing in paragraph {label}, {action}"
                 )
     return errors
 
 
 def answer_in_passage(section: Section) -> list[str]:
+    names = section.names
     errors = []
     source = [normalize_for_match(body) for body in section.paragraphs.values()]
     for group in section.groups:
@@ -88,8 +117,9 @@ def answer_in_passage(section: Section) -> list[str]:
             quote = q.evidence.quote if isinstance(q.evidence, TextEvidence) else ""
             bodies = [normalize_for_match(quote), *source]
             for answer in q.accepted_answers:
-                key = normalize_for_match(answer)
-                prefix = f"[answer_in_passage] {_ref(q)}: {answer!r}"
+                # Outer punctuation does not count, as in R-20 and the grader.
+                key = normalize_for_match(normalize(answer))
+                prefix = f"[answer_in_passage] {names[q.id]}: {answer!r}"
                 if not key or not any(key in body for body in bodies):
                     errors.append(f"{prefix} missing from the quote and passage")
                 grade = match_text(answer, [answer], group.word_limit, question_id=q.id)
@@ -99,6 +129,7 @@ def answer_in_passage(section: Section) -> list[str]:
 
 
 def tfng_mix(section: Section) -> list[str]:
+    names = section.names
     errors = []
     for group in section.groups:
         keys = NOT_GIVEN_OPTION_KEYS.get(group.type)
@@ -106,13 +137,12 @@ def tfng_mix(section: Section) -> list[str]:
         if keys and size >= 6:
             counts = Counter(key for q in group.questions for key in q.correct_keys())
             if any(not 2 <= counts[key] <= size // 2 for key in keys):
-                errors.append(
-                    f"[tfng_mix] {group.type} group {group.id}: use each key 2 to {size // 2} times"
-                )
+                errors.append(f"[tfng_mix] {names[group.id]}: use each key 2 to {size // 2} times")
     return errors
 
 
 def evidence_role(section: Section) -> list[str]:
+    names = section.names
     errors = []
     for group in section.groups:
         for q in group.questions:
@@ -122,21 +152,24 @@ def evidence_role(section: Section) -> list[str]:
             if group.type in NOT_GIVEN_OPTION_KEYS:
                 keys = q.correct_keys()
                 if len(keys) != 1 or keys[0] not in NOT_GIVEN_OPTION_KEYS[group.type]:
-                    errors.append(f"[evidence_role] {_ref(q)}: expected one valid statement key")
+                    errors.append(
+                        f"[evidence_role] {names[q.id]}: expected one valid statement key"
+                    )
                     continue
                 if keys[0] in ("FALSE", "NO"):
                     expected = "contradicts"
                 elif keys[0] == "NOT_GIVEN":
                     expected = "anchor"
                     if not (q.distractor_note or "").strip():
-                        errors.append(f"[evidence_role] {_ref(q)}: explain what is missing")
+                        errors.append(f"[evidence_role] {names[q.id]}: explain what is missing")
             if q.evidence.role != expected:
-                errors.append(f"[evidence_role] {_ref(q)}: expected {expected} evidence")
+                errors.append(f"[evidence_role] {names[q.id]}: expected {expected} evidence")
     return errors
 
 
 def group_order(section: Section) -> list[str]:
     spans = section.spans
+    names = section.names
     errors = []
     for group in section.groups:
         if group.type in MATCHING_TYPES:
@@ -148,26 +181,27 @@ def group_order(section: Section) -> list[str]:
                 continue
             position = (q.evidence.paragraph, spans[q.id][0])
             if previous is not None and position < previous:
-                errors.append(f"[group_order] {_ref(q)}: evidence precedes the previous item")
+                errors.append(f"[group_order] {names[q.id]}: evidence precedes the previous item")
             previous = position
     return errors
 
 
 def no_verbatim_copy(section: Section) -> list[str]:
+    names = section.names
     errors = []
     sources = [" ".join(p.text for p in text.paragraphs) for text in section.texts]
     for group in section.groups:
         written = [
-            (f"group {group.id}", group.instructions),
+            (names[group.id], group.instructions),
             *(
-                (_ref(q), value)
+                (names[q.id], value)
                 for q in group.questions
                 for value in q.prompt.values()
                 if isinstance(value, str)
             ),
-            *((f"option {o.key} in {group.id}", o.text) for o in group.options or []),
+            *((f"option {o.key} in {names[group.id]}", o.text) for o in group.options or []),
             *(
-                (f"template {group.id}", part)
+                (f"template of {names[group.id]}", part)
                 for part in TEMPLATE_PLACEHOLDER.split(group.template or "")[::2]
             ),
         ]
@@ -179,18 +213,25 @@ def no_verbatim_copy(section: Section) -> list[str]:
 
 
 def headings_distractors(section: Section) -> list[str]:
+    names = section.names
     errors = []
     allowed = {f"Paragraph {label}" for label in section.paragraphs}
     for group in section.groups:
         if group.type != QuestionType.MATCHING_HEADINGS:
             continue
         options = group.options or []
-        prefix = f"[headings_distractors] group {group.id}:"
+        prefix = f"[headings_distractors] {names[group.id]}:"
         if len(options) < len(group.questions) + MIN_EXTRA_HEADINGS:
             errors.append(f"{prefix} include at least {MIN_EXTRA_HEADINGS} extra headings")
-        starts = [tuple(re.findall(r"[^\W_]+", normalize_for_match(o.text))[:4]) for o in options]
-        if len(set(starts)) != len(starts):
-            errors.append(f"{prefix} headings must have different opening words")
+        starts: dict[tuple[str, ...], list[str]] = {}
+        for option in options:
+            words = _WORD.findall(normalize_for_match(option.text))[:4]
+            starts.setdefault(tuple(words), []).append(option.key)
+        errors.extend(
+            f"{prefix} headings {', '.join(keys)} share their first four words {' '.join(words)!r}"
+            for words, keys in starts.items()
+            if len(keys) > 1
+        )
         items = [str(q.prompt.get("item", "")).strip() for q in group.questions]
         if len(set(items)) != len(items) or not set(items) <= allowed:
             errors.append(f"{prefix} name a different paragraph for each item")
@@ -198,6 +239,7 @@ def headings_distractors(section: Section) -> list[str]:
 
 
 def mcq_options(section: Section) -> list[str]:
+    names = section.names
     errors = []
     for group in section.groups:
         if group.type not in _MCQ_SIZES:
@@ -207,7 +249,7 @@ def mcq_options(section: Section) -> list[str]:
         keys = {normalize_for_match(o.key) for o in options}
         texts = {normalize_for_match(o.text) for o in options}
         if not (low <= len(options) <= high and len(keys) == len(texts) == len(options)):
-            errors.append(f"[mcq_options] group {group.id}: need {low}-{high} distinct options")
+            errors.append(f"[mcq_options] {names[group.id]}: need {low}-{high} distinct options")
     return errors
 
 

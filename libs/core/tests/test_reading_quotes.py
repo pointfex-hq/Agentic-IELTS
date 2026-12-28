@@ -11,6 +11,8 @@ from listening_core.reading.quotes import find_quote, normalize_for_match
         ("The guide\u2019s map", "GUIDE'S", "guide\u2019s"),
         ("Try a half-day walk", "half\u2011day", "half-day"),
         ("At daybreak\u2014today.", "daybreak\u2013today", "daybreak\u2014today"),
+        ("  He said \u201cyes\u201d now", 'said "yes"', "said \u201cyes\u201d"),
+        ('He said "yes" now', "\u201cYes\u201d now", '"yes" now'),
         ("  First\tline.\n  Second line.", " LINE. second ", "line.\n  Second"),
         ("One two ONE TWO", "one two", "One two"),
         ("Straße  \uff21\uff22\uff23 \ufb02ower", "abc flower", "\uff21\uff22\uff23 \ufb02ower"),

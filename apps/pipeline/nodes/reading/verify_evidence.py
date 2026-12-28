@@ -1,7 +1,7 @@
 """Verify a Reading section after R-20 has supplied keys and quotes (§R8 step 6)."""
 
 from reading_models import ReadingGenerationState, SolverValidation
-from validation.reading_rules import Section, validate_section
+from validation.reading_rules import Section, describe_items, validate_section
 
 from listening_core.schemas.question_bank import QuestionGroup, TextEvidence
 
@@ -21,8 +21,9 @@ def verify_evidence(state: ReadingGenerationState) -> ReadingGenerationState:
     if len(groups) != len(state.groups):
         # A checkpoint can contain R-19 drafts without keys yet. Report the
         # missing evidence to the graph instead of validating or aborting them.
+        names = describe_items(state.groups)
         feedback = [
-            f"[quote_in_paragraph] {q.id}: no evidence yet, re-ask once"
+            f"[quote_in_paragraph] {names[q.id]}: no evidence yet, re-ask once"
             for group in state.groups
             if not isinstance(group, QuestionGroup)
             for q in group.questions
