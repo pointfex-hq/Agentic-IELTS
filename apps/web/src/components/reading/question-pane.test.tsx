@@ -17,3 +17,11 @@ it("connects a real group renderer to answers and respects the lock", () => {
   rerender(<QuestionPane section={{ ...original, groups: [group] }} answers={{}} onChange={change} disabled />);
   expect(screen.getAllByRole("textbox").every((item) => (item as HTMLInputElement).disabled)).toBe(true);
 });
+
+it.each(["summary_completion_bank", "diagram_label_completion"] as const)("shows the %s instructions exactly once", (type) => {
+  const section = academicReadingFixture.sections[2];
+  const group = section.groups.find((item) => item.type === type)!;
+  render(<QuestionPane section={{ ...section, groups: [group] }} answers={{}} onChange={vi.fn()} disabled={false} />);
+  expect(screen.getAllByText(group.instructions)).toHaveLength(1);
+  expect(screen.queryAllByText("Unsupported question type: " + type)).toHaveLength(type === "diagram_label_completion" ? 1 : 0);
+});
