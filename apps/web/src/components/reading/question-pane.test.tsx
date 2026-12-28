@@ -40,3 +40,10 @@ it.each(["matching_headings", "matching_information", "matching_features", "matc
   expect(screen.getAllByText(group.instructions)).toHaveLength(1);
   expect(screen.getAllByRole("combobox")).toHaveLength(group.questions.length);
 });
+
+it("contains the visually hidden labels of its inputs, which would otherwise stretch the page", () => {
+  const section = academicReadingFixture.sections[0];
+  render(<QuestionPane section={section} answers={{}} onChange={vi.fn()} disabled={false} />);
+  // `sr-only` is position: absolute. jsdom has no layout; e2e/reading.pw.ts measures the page itself.
+  expect(screen.getByRole("region", { name: "Questions" }).classList).toContain("relative");
+});
