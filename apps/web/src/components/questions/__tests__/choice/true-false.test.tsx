@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { questionRendererRegistry, QuestionRenderer } from "../../registry";
 import { TrueFalse } from "../../choice/true-false";
-import type { QuestionGroup } from "../../types";
+import type { QuestionGroup, QuestionRendererProps } from "../../types";
 
 afterEach(cleanup);
 
@@ -56,8 +57,43 @@ describe("Reading true/false and yes/no renderers", () => {
     expect(first[0].name).not.toBe(second[0].name);
     first[0].focus();
     expect(document.activeElement).toBe(first[0]);
-    const clear = screen.getAllByRole("button", { name: "Clear answer" })[0];
+    const clear = screen.getByRole("button", { name: "Question 1: Clear answer" });
     clear.focus();
     expect(document.activeElement).toBe(clear);
+  });
+
+  it("names each clear button after its question", () => {
+    render(<QuestionRenderer group={fixture("yes_no_not_given")} answers={{}} onChange={vi.fn()} disabled={false} />);
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Question 1: Clear answer", "Question 2: Clear answer"]);
+  });
+
+  it("keeps the clear button focusable after it empties the answer", () => {
+    const onChange = vi.fn();
+    function Harness() {
+      const [answers, setAnswers] = useState<QuestionRendererProps["answers"]>({ q1: { choice: "TRUE" } });
+      return <QuestionRenderer group={fixture("true_false_not_given")} answers={answers} disabled={false}
+        onChange={(id, answer) => { onChange(id, answer); setAnswers((current) => ({ ...current, [id]: answer })); }} />;
+    }
+    render(<Harness />);
+    const clear = screen.getByRole("button", { name: "Question 1: Clear answer" }) as HTMLButtonElement;
+    expect(clear.getAttribute("aria-disabled")).toBe("false");
+    clear.focus();
+    fireEvent.click(clear); // Browsers turn Enter and Space on a focused button into a click.
+    expect(document.activeElement).toBe(clear);
+    // jsdom keeps focus on a disabled button but browsers do not, so check the attribute too.
+    expect(clear.disabled).toBe(false);
+    expect(clear.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(clear);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("highlights only the selected option and dims every option when disabled", () => {
+    const props = { group: fixture("true_false_not_given"), answers: { q1: { choice: "TRUE" } }, onChange: vi.fn() };
+    const rows = () => within(screen.getByRole("group", { name: /trial began/ })).getAllByRole("radio").map((radio) => radio.closest("label")!.className);
+    const { rerender } = render(<QuestionRenderer {...props} disabled={false} />);
+    expect(rows().map((name) => name.includes("bg-brand-soft/50"))).toEqual([true, false, false]);
+    expect(rows().every((name) => name.includes("hover:border-brand") && !name.includes("opacity-65"))).toBe(true);
+    rerender(<QuestionRenderer {...props} disabled />);
+    expect(rows().every((name) => name.includes("opacity-65") && !name.includes("hover:border-brand"))).toBe(true);
   });
 });
