@@ -1,10 +1,11 @@
-# Listening browser tests
+# Browser tests
 
 Use a disposable local PostgreSQL database and the local audio store. Set
 `DATABASE_URL` to that database and set `JWT_SECRET` and `AUDIO_URL_SECRET` for
 the API process. Leave `LLM_PROVIDER` and `LLM_API_KEY` empty. The seed inserts
-the same published test on each run. It contains one text question and five
-seconds of silent audio per section.
+the same two published tests on each run. The Listening one contains one text
+question and five seconds of silent audio per section. The Reading one is the
+40-question Academic sample from `libs/core/tests/fixtures/reading`.
 
 With the repository prerequisites installed, prepare the fixture:
 
@@ -32,6 +33,10 @@ The tests register disposable learners through the browser and start attempts
 from the test catalog. The exam test plays each section and submits through the
 session UI. The practice test checks real playback. The offline test disconnects
 the browser and checks that an edit is saved after reconnecting.
+
+`reading.pw.ts` takes the Reading sample as a full exam from the catalog to the
+result and the feedback, with a reload in between. A second test leaves the exam
+and comes back with the browser's Back button.
 
 Failed cases retain a trace and screenshot under `var/playwright`. To inspect
 a trace, run `pnpm -C apps/web exec playwright show-trace <path-to-trace.zip>`

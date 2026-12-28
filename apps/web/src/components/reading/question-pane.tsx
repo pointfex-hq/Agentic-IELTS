@@ -11,7 +11,7 @@ type Props = { section: components["schemas"]["AttemptSection"]; flagged?: Reado
   & Pick<QuestionRendererProps, "answers" | "onChange" | "disabled">;
 
 export function QuestionPane({ section, answers, onChange, disabled, flagged, onToggleFlag }: Props) {
-  return <section aria-label="Questions" className="min-w-0 overflow-y-auto rounded border border-line p-4 min-[900px]:max-h-[70vh]">
+  return <section aria-label="Questions" className="relative min-w-0 overflow-y-auto rounded border border-line p-4 min-[900px]:max-h-[70vh]">
     <p>{section.instructions}</p>
     {section.groups.map((group) => <div key={group.id} data-question-ids={group.questions.map(({ id }) => id).join(" ")} className="mt-4 scroll-mt-4">
       {placeholderTypes.includes(group.type) && <p>{group.instructions}</p>}
