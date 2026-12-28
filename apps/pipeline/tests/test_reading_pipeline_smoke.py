@@ -178,9 +178,11 @@ def _run(
                     paragraphs[evidence.paragraph][evidence.start_char : evidence.end_char]
                     == evidence.quote
                 )
+        state.validation = SolverValidation(passed=True)
         return state
 
     def solve(state: ReadingGenerationState) -> ReadingGenerationState:
+        assert state.validation and state.validation.passed, state.validation
         groups = _groups(state)
         questions = [q for group in groups for q in group.questions]
         answers = [
