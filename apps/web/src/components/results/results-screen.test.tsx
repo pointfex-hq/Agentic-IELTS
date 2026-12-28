@@ -6,6 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import type { components } from "@/lib/api/schema";
+import { readingResultFixture } from "@/mocks/fixtures";
+import { academicReadingFixture } from "@/mocks/reading-fixture";
 
 import { resultQueryOptions } from "./results-query";
 import { ResultsScreen } from "./results-screen";
@@ -204,4 +206,97 @@ it("announces when results are loading", () => {
   const markup = renderResults(createQueryClient());
   expect(markup).toContain('role="status"');
   expect(markup).toContain("Loading results");
+});
+
+async function renderReading(result: Result, attemptLoaded = true) {
+  const client = await loadFixture(http.get(url, () => HttpResponse.json(result)));
+  if (attemptLoaded) client.setQueryData(["attempt", attemptId], academicReadingFixture);
+  return renderResults(client);
+}
+
+/** Text of each `<tag>` element, with nested markup removed. */
+function texts(markup: string, tag: string) {
+  return [...markup.matchAll(new RegExp("<" + tag + "[ >].*?</" + tag + ">", "g"))]
+    .map(([element]) => element.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim());
+}
+
+it("shows the Academic Reading band, passage scores and type accuracy", async () => {
+  const markup = await renderReading(readingResultFixture);
+  expect(texts(markup, "h1")).toEqual(["Reading results"]);
+  expect(texts(markup, "dt")).toEqual([
+    "Raw score", "Estimated band · Academic Reading", "Accuracy", "Passage 1", "Passage 2", "Passage 3",
+  ]);
+  expect(texts(markup, "dd")).toEqual(["30/ 40", "7.0", "75%", "10 / 13", "10 / 13", "10 / 14"]);
+  expect(markup).toContain("Bands are estimates.");
+  expect(markup).toContain("Accuracy by question type");
+  expect(markup).toContain("Matching headings");
+  expect(markup).toContain('href="/tests?module=reading&amp;question_type=');
+  expect(markup).not.toContain("Listening");
+});
+
+it("labels a General Training result with its exam type", async () => {
+  const markup = await renderReading({ ...readingResultFixture, exam_type: "general", band_estimate: 6 });
+  expect(markup).toContain("Estimated band · General Training Reading");
+  expect(markup).toContain(">6.0<");
+  expect(markup).not.toContain("Academic");
+});
+
+it("shows the below-band label from the API for Reading", async () => {
+  const markup = await renderReading({
+    ...readingResultFixture, raw_score: 3, band_estimate: null, label: "Below Band 2.5 (no estimate)",
+  });
+  expect(markup).toContain("Band estimate · Academic Reading");
+  expect(markup).toContain("Below Band 2.5 (no estimate)");
+  expect(markup).not.toContain("Estimated band");
+});
+
+it("shows only the raw score and accuracy for a Reading practice attempt", async () => {
+  const markup = await renderReading({
+    ...readingResultFixture,
+    raw_score: 10,
+    accuracy_percent: 1000 / 13,
+    band_estimate: null,
+    label: "Partial attempt: raw score only",
+    section_scores: [{ section_no: 1, raw_score: 10 }],
+    questions: readingResultFixture.questions.slice(0, 13),
+  });
+  expect(texts(markup, "dt")).toEqual(["Raw score", "Accuracy"]);
+  expect(texts(markup, "dd")).toEqual(["10/ 13", "76.9%"]);
+  expect(markup).toContain("Partial attempt: raw score only");
+  expect(markup).not.toMatch(/band/i);
+  expect(markup).not.toContain("Question review");
+});
+
+it("lists each Reading question with its answers, mark and feedback link", async () => {
+  const [first, second, third, fourth, ...others] = readingResultFixture.questions;
+  const questions: QuestionResult[] = [
+    { ...first, correct_answer: "NOT_GIVEN", response: { choice: "TRUE" }, is_correct: false, reason_code: "wrong" },
+    { ...second, correct_answer: "iii", response: { choice: "iii" }, is_correct: true, reason_code: "correct" },
+    { ...third, correct_answer: ["A", "C"], response: null, is_correct: false, reason_code: "blank" },
+    { ...fourth, correct_answer: "felt pads", response: { text: "NO" }, is_correct: false, reason_code: "wrong" },
+    ...others,
+  ];
+  const markup = await renderReading({ ...readingResultFixture, questions });
+  const rows = markup.split("<tr").slice(2);
+  expect(rows).toHaveLength(40);
+  expect(rows.slice(0, 4).map((row) => texts("<tr" + row, "t[hd]"))).toEqual([
+    ["1", "True", "Not given", "×Incorrect", "Explanation for question 1"],
+    ["2", "iii", "iii", "✓Correct", "Explanation for question 2"],
+    ["3", "Unanswered", "A, C", "–No answer", "Explanation for question 3"],
+    ["4", "NO", "felt pads", "×Incorrect", "Explanation for question 4"],
+  ]);
+  rows.forEach((row, index) => {
+    expect(row).toContain('href="' + attemptPath + "/feedback#question-" + questions[index].question_id + '"');
+  });
+  expect(markup).not.toContain("When");
+});
+
+it("still shows the Reading passage scores when the attempt is not loaded", async () => {
+  const markup = await renderReading(readingResultFixture, false);
+  expect(texts(markup, "dd").slice(3)).toEqual(["10", "10", "10"]);
+});
+
+it("does not add feedback links to the Listening question table", async () => {
+  const client = await loadFixture(http.get(url, () => HttpResponse.json(fullResult)));
+  expect(renderResults(client)).not.toContain("#question-");
 });
