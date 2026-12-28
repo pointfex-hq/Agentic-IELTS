@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { academicReadingFixture } from "@/mocks/reading-fixture";
+import { academicReadingFixture, generalReadingFixture } from "@/mocks/reading-fixture";
 import { saveAnswers } from "@/lib/session/session-api";
 import type { QuestionRendererProps } from "@/components/questions/types";
+import { SessionScreen } from "@/components/session/session-screen";
 import { ReadingSession } from "./reading-session";
 
 vi.mock("@/lib/session/session-api", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/session/session-api")>(), saveAnswers: vi.fn(async () => ({ kind: "saved" })) }));
@@ -11,6 +12,10 @@ vi.mock("@/components/questions/registry", () => ({ QuestionRenderer: ({ group, 
 afterEach(cleanup);
 
 describe("Reading session", () => {
+  it("routes a Reading attempt to the Reading layout", () => {
+    render(<SessionScreen attempt={academicReadingFixture} />);
+    expect(screen.getByRole("heading", { name: "Reading session" })).toBeTruthy();
+  });
   it("switches both panes and preserves answers", () => {
     render(<ReadingSession attempt={academicReadingFixture} />);
     expect(screen.getByRole("button", { name: "Passage 3" })).toBeTruthy();
@@ -47,6 +52,25 @@ describe("Reading session", () => {
     vi.useRealTimers();
   });
 
+  it("immediately locks after a refreshed server time passes the deadline", () => {
+    const attempt = { ...academicReadingFixture, mode: "exam" as const, deadline_at: "2026-01-01T00:00:05Z" };
+    const { rerender } = render(<ReadingSession attempt={attempt} />);
+    expect((screen.getAllByRole("textbox")[0] as HTMLInputElement).disabled).toBe(false);
+    rerender(<ReadingSession attempt={{ ...attempt, server_now: "2026-01-01T00:00:06Z" }} />);
+    expect(screen.getAllByRole("textbox").every((input) => (input as HTMLInputElement).disabled)).toBe(true);
+  });
+
+  it("does not start a deadline timer for practice or submitted attempts", () => {
+    vi.useFakeTimers();
+    const interval = vi.spyOn(window, "setInterval");
+    const { rerender } = render(<ReadingSession attempt={academicReadingFixture} />);
+    expect(interval).not.toHaveBeenCalled();
+    rerender(<ReadingSession attempt={{ ...academicReadingFixture, status: "submitted", deadline_at: "2026-01-01T01:00:00Z" }} />);
+    expect(interval).not.toHaveBeenCalled();
+    interval.mockRestore();
+    vi.useRealTimers();
+  });
+
   it("opens the current passage when it exists in the attempt", () => {
     render(<ReadingSession attempt={{ ...academicReadingFixture, current_section: 2 }} />);
     expect(screen.getByText(academicReadingFixture.sections[1].passage.title)).toBeTruthy();
@@ -56,6 +80,40 @@ describe("Reading session", () => {
     render(<ReadingSession attempt={{ ...academicReadingFixture, sections: [academicReadingFixture.sections[1]] }} />);
     expect(screen.queryByRole("button", { name: "Passage 1" })).toBeNull();
     expect(screen.getByRole("button", { name: "Passage 2" })).toBeTruthy();
+  });
+
+  it("starts both panes at the top when switching passages", () => {
+    render(<ReadingSession attempt={academicReadingFixture} />);
+    const passage = screen.getByRole("region", { name: "Passage" });
+    const questions = screen.getByRole("region", { name: "Questions" });
+    passage.scrollTop = 200;
+    questions.scrollTop = 100;
+    fireEvent.click(screen.getByRole("button", { name: "Passage 2" }));
+    expect(screen.getByRole("region", { name: "Passage" }).scrollTop).toBe(0);
+    expect(screen.getByRole("region", { name: "Questions" }).scrollTop).toBe(0);
+  });
+
+  it("renders General Training text headings and paragraphs", () => {
+    render(<ReadingSession attempt={generalReadingFixture} />);
+    const texts = generalReadingFixture.sections[0].passage.texts;
+    expect(texts.length).toBeGreaterThan(1);
+    for (const text of texts) {
+      if (text.heading) expect(screen.getByRole("heading", { name: text.heading })).toBeTruthy();
+      expect(screen.getByText(text.paragraphs[0].text)).toBeTruthy();
+    }
+  });
+
+  it("keeps debounced edits pending when server time is refreshed", async () => {
+    vi.useFakeTimers();
+    vi.mocked(saveAnswers).mockClear();
+    const attempt = { ...academicReadingFixture, mode: "exam" as const, deadline_at: "2026-01-01T01:00:00Z" };
+    const { rerender } = render(<ReadingSession attempt={attempt} />);
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "moss" } });
+    rerender(<ReadingSession attempt={{ ...attempt, server_now: "2026-01-01T00:00:01Z" }} />);
+    expect(saveAnswers).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(saveAnswers).toHaveBeenCalledWith(expect.anything(), attempt.id, expect.any(Array), false);
+    vi.useRealTimers();
   });
 
   it("restores a saved answer and batches edits after the debounce", async () => {
