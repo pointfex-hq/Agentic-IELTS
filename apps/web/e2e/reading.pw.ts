@@ -68,7 +68,7 @@ async function expectNoEmptySpaceBelow(page: Page) {
   }), { message: "empty pixels below the page content" }).toBeLessThanOrEqual(1);
 }
 
-test("takes a full Academic test from the catalog to the result", async ({ page }) => {
+test("takes a full Academic test from the catalog to the feedback", async ({ page }) => {
   const attempt = await startFullTest(page);
   const startedWith = await secondsLeft(page);
   expect(startedWith).toBeGreaterThan(59 * 60);
@@ -131,6 +131,25 @@ test("takes a full Academic test from the catalog to the result", async ({ page 
   await expect(score.getByText("3.5", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Section scores" }).getByRole("definition"))
     .toHaveText([/^4\s*\/ 13$/, /^3\s*\/ 13$/, /^1\s*\/ 14$/]);
+
+  // The link of the wrong answer opens its card and marks the evidence. No LLM is configured, so the text is the fallback.
+  await page.getByRole("link", { name: "Explanation for question 5", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(attempt + "/feedback#question-[a-f0-9-]+$"));
+  const passage = page.getByRole("region", { name: "Passage", exact: true });
+  const evidence = passage.locator("mark");
+  await expect(passage.getByRole("heading", { name: "A small trial on a coastal roof" })).toBeVisible();
+  await expect(evidence).toHaveText("The team put the sensors along the outer edge of each tray");
+  await expect(evidence).toBeInViewport();
+  const wrong = page.getByRole("article", { name: /^Question 5: / });
+  await expect(wrong.getByText("Your answer: True", { exact: true })).toBeVisible();
+  await expect(wrong.getByText("Correct answer: False", { exact: true })).toBeVisible();
+  await expect(wrong.getByText(/^Tip: /)).toBeVisible();
+
+  // Another answer moves the highlight, here to a different passage.
+  await page.getByRole("article", { name: /^Question 33: / }).getByRole("button", { name: "Show in the passage" }).click();
+  await expect(passage.getByRole("heading", { name: "When has a tidal channel moved?" })).toBeVisible();
+  await expect(evidence).toHaveText("the team checks the gauge against a marker on the path");
+  await expect(evidence).toBeInViewport();
 });
 
 test("keeps the answers after leaving the exam and going back in the browser", async ({ page }) => {
