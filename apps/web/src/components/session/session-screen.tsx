@@ -178,7 +178,7 @@ function ListeningSession({ attempt }: { attempt: AttemptState }) {
       {current.groups.map((group) => <div key={group.id} className="rounded-xl border border-line/30 p-4"><QuestionRenderer group={group} answers={answers} onChange={setAnswer} disabled={!editable} /></div>)}
     </section>
     <button type="button" onClick={openReview} className="rounded bg-brand px-5 py-3 font-semibold text-white">Review and submit</button>
-    <dialog ref={reviewRef} aria-labelledby="review-heading" onClose={() => setReviewing(false)} className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-line bg-surface p-5 text-ink backdrop:bg-ink/60">
+    <dialog ref={reviewRef} aria-labelledby="review-heading" onClose={() => { if (!reviewRef.current?.open) setReviewing(false); }} className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-line bg-surface p-5 text-ink backdrop:bg-ink/60">
       <h2 ref={reviewHeadingRef} id="review-heading" tabIndex={-1} className="text-lg font-bold outline-none">Ready to submit?</h2>
       <p className="mt-2 text-muted">{unanswered.length ? `${unanswered.length} question(s) are unanswered: ${questionList(unanswered, numbers)}.` : "All questions have an answer."}</p>
       {flaggedIds.length > 0 && <p className="mt-1 text-muted">Flagged for review: {questionList(flaggedIds, numbers)}.</p>}
