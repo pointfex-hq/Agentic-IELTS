@@ -160,10 +160,23 @@ def test_every_question_gets_its_key_and_offsets_set_by_code(
             assert question.status == "draft"
 
 
-def test_offsets_count_from_the_start_of_the_paragraph() -> None:
-    assert node.locate_quote("One. Two. Two.", "Two.") == (5, 9)
-    assert node.locate_quote("One. Two.", "two.") is None
-    assert node.locate_quote("One. Two.", "") is None
+@pytest.mark.parametrize(
+    ("quote", "span"),
+    [
+        ("Two.", (5, 9)),
+        ("two.", (5, 9)),
+        ('THE BAKER\'S  "OLD" HALL', (15, 37)),
+        ("Three.", (0, 38)),  # not found: the whole paragraph, with the quote as returned
+        ("", (0, 38)),
+    ],
+)
+def test_evidence_stores_the_words_of_the_passage(quote: str, span: tuple[int, int]) -> None:
+    text = "One. Two. Two. The baker\u2019s \u201cold\u201d hall."
+    key = node.QuestionKey(number=1, correct_answer="x", paragraph="A", quote=quote, difficulty=1)
+    evidence = node._evidence(key, {"A": text}, "supports")
+    assert (evidence.start_char, evidence.end_char) == span
+    found = span != (0, len(text))
+    assert evidence.quote == (text[slice(*span)] if found else quote)
 
 
 @pytest.mark.parametrize(
