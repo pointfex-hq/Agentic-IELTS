@@ -25,6 +25,42 @@ export const progressFixture = {
   weakest_types: [],
 } satisfies components["schemas"]["ProgressSummary"];
 
+type Schemas = components["schemas"];
+
+const readingSection = (section_no: number, title: string, n_questions: number, question_types: Schemas["QuestionType"][]) => (
+  { section_no, title, n_questions, question_types, instructions: `Read passage ${section_no} and answer its questions.` }
+) satisfies Schemas["SectionInfo"];
+
+/** Reading tests with their passages. The catalog mock leaves `sections` out. */
+export const readingTestFixtures = [
+  {
+    id: "5c1e7a52-6f0b-4b57-9d35-28a1c0de0001",
+    title: "Academic Reading Practice",
+    module: "reading",
+    exam_type: "academic",
+    section_count: 3,
+    question_types: ["matching_headings", "mcq_single", "true_false_not_given"],
+    sections: [
+      readingSection(1, "A small trial on a coastal roof", 13, ["matching_headings", "true_false_not_given"]),
+      readingSection(2, "Reusing heat at the Larch Street bakery", 13, ["mcq_single"]),
+      readingSection(3, "When has a tidal channel moved?", 14, ["matching_headings", "mcq_single"]),
+    ],
+  },
+  {
+    id: "5c1e7a52-6f0b-4b57-9d35-28a1c0de0002",
+    title: "General Training Reading Practice",
+    module: "reading",
+    exam_type: "general",
+    section_count: 3,
+    question_types: ["matching_information", "sentence_completion"],
+    sections: [
+      readingSection(1, "Services around Harbour Square", 13, ["matching_information"]),
+      readingSection(2, "A shift in the museum print studio", 13, ["sentence_completion"]),
+      readingSection(3, "What a repair workshop counts", 14, ["matching_information", "sentence_completion"]),
+    ],
+  },
+] satisfies Schemas["TestDetail"][];
+
 // R-34: the result of the Academic Reading fixture. Every fourth question is missed: 30 / 40.
 const readingRows = academicReadingFixture.sections.flatMap(({ section_no, groups }) =>
   groups.flatMap(({ type, options, questions }) => questions.map(({ id }) => ({ id, section_no, type, options }))),

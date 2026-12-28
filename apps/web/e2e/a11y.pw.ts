@@ -126,7 +126,7 @@ test("the skip link is the first stop and leads to the page content", async ({ p
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: `Open test ${tests[0].title}` })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Listening", exact: true })).toBeFocused(); // the module switch
 });
 
 test("every stop in a practice session shows a focus outline, and no stop is a trap", async ({ page }) => {
