@@ -19,11 +19,9 @@ Tick each item with concrete evidence (CI run URL, commit SHA, or command output
   - *Current status:* To be recorded on the final integrated `dev` commit. The unpatched `pillow 13.0.0` advisory (`CVE-2026-137940`) is allowlisted on `dev` (#231); the real upgrade stays open in #212.
 - [ ] **2. All blocker bugs closed**
   - *Required:* All Reading P0/blocker issues from the team bug bash (`R-43`) closed and verified on `dev`.
-  - *Current status:* The bug bash `R-43` (#202) has not run. It needs these open tasks first:
-    - Backend: `R-07` (#169), `R-08` (#178), `R-12` (#192), `R-26` (#194, see item 6)
-    - Pipeline: `R-20` (#183), `R-21` (#184), `R-22` (#185), `R-23` (#186), `R-24` (#187)
-    - Frontend and review tool: `R-28` (#188), `R-29` (#175), `R-30` (#189), `R-31` (#176), `R-32` (#190), `R-33` (#191), `R-34` (#195), `R-35` (#196), `R-39` (#198)
-    - Content: `R-40` (#199), `R-41` (#200)
+  - *Current status:* The bug bash `R-43` (#202) has not run. Backend, pipeline and learner UI tasks are merged on `dev`. Still open before the bug bash:
+    - Review tool: `R-39` (#198). The tool is merged (#247), but the admin API returns only the evidence paragraph, not the full passage, so a NOT GIVEN answer cannot be fully checked. This needs a `contract-change` PR before `R-41`.
+    - Content: `R-40` (#199, draft PR #239) and `R-41` (#200)
   - *Not blocking (stretch):* `R-25` (#204), `R-36` (#205), `R-45` (#206), `R-46` (#207), `R-47` (#208), `R-48` (#209), `R-49` (#210).
 - [ ] **3. Migration `0004` tested on a copy of the real database**
   - *Required:* Restore a copy of the target database into an isolated database per [restore-database.md](restore-database.md), run `alembic -c apps/api/alembic.ini upgrade head`, and verify existing Listening rows (`tests.module = 'listening'`, `user_*_stats.module = 'listening'`), all 8 Reading `question_type` enum values, and constraints stay intact.
@@ -36,18 +34,18 @@ Tick each item with concrete evidence (CI run URL, commit SHA, or command output
   - *Current status:* Pending `R-40` (#199, seed library generation) and `R-41` (#200, human review and publication of at least 2 Academic and 1 General Training test).
 - [ ] **6. Reading feedback (`R-26`) works through the API**
   - *Required:* `GET /api/v1/attempts/{id}/feedback` returns Reading explanations for a submitted Reading attempt.
-  - *Current status:* The worker, prompts and tests are merged on `dev` (#229). Still open in `R-26` (#194): `FeedbackItem.explanation` in `apps/api/app/schemas/http.py` accepts only the Listening `Explanation`, so a stored `ReadingExplanation` fails validation. It needs a `contract-change` PR (schema, `docs/api/openapi.json`, web client).
+  - *Current status:* Merged on `dev`: the worker, prompts and tests (#229), the API contract (#232) and the feedback page (#249). Covered by `apps/api/tests/test_reading_feedback.py` in CI. Explanations from a real LLM provider are not checked yet. Tick on the final integrated `dev` commit.
 - [ ] **7. Reading E2E tests green**
   - *Required:* Playwright Reading end-to-end suite (`R-37`) passes on `dev` covering catalog filtering, split-screen session, 60-minute timer, autosave, submit, band display, and evidence highlight.
-  - *Current status:* Pending `R-37` (#197).
-- [x] **8. Listening smoke test and E2E green**
-  - *Evidence:* On `dev` commit `e032dd3`, [Listening E2E](https://github.com/pointfex-hq/Agentic-IELTS/actions/runs/51628711863) and [CI](https://github.com/pointfex-hq/Agentic-IELTS/actions/runs/51628711891) (all existing Listening pytest and vitest suites) are green. Re-verify on the final integrated `dev` SHA.
-- [x] **9. Runbooks updated and link/Rule Book checks passing on `dev`**
+  - *Current status:* `apps/web/e2e/reading.pw.ts` (#252) runs in the `Listening E2E/playwright` job. Tick on the final integrated `dev` commit.
+- [ ] **8. Listening smoke test and E2E green**
+  - *Current status:* Both workflows run on every push to `dev`. Record the CI and Listening E2E run URLs of the final integrated `dev` commit here.
+- [ ] **9. Runbooks updated and link/Rule Book checks passing on `dev`**
   - *Required:* `R-42` merged to `dev` with [deploy.md](deploy.md), [rollback.md](rollback.md), [regenerate-api.md](regenerate-api.md), [restore-database.md](restore-database.md), and [validate-docs.md](validate-docs.md) verified, `scripts/check_markdown_links.py` passing, and `scripts/check_rulebook.py` passing for both Listening and `docs/rulebook/reading`.
-  - *Evidence:* `R-42` (#220) and `R-05` (#211) are merged. On `dev` commit `02044c6` the link check reports 0 errors, and the Rule Book check passes for Listening (171 rules) and Reading (52 rules). Re-verify on the final `dev` SHA.
-- [x] **10. Rollback plan documented and verified on `dev`**
+  - *Interim evidence:* `R-42` (#220) and `R-05` (#211) are merged. On `dev` commit `02044c6` the link check reports 0 errors, and the Rule Book check passes for Listening (171 rules) and Reading (52 rules). Re-verify on the final `dev` SHA.
+- [ ] **10. Rollback plan documented and verified on `dev`**
   - *Required:* [rollback.md](rollback.md) and [restore-database.md](restore-database.md) merged on `dev`, matching the `0004` downgrade guard in #213 (refusing downgrade while Reading rows exist and documenting `pg_restore` recovery).
-  - *Evidence:* `R-42` is merged (#220). The text matches the `0004` downgrade guard (#213): on a test database the downgrade to `0003` works without Reading rows and is refused with one. The rehearsal on a copy of the real database is item 3.
+  - *Interim evidence:* `R-42` is merged (#220). The text matches the `0004` downgrade guard (#213): on a test database the downgrade to `0003` works without Reading rows and is refused with one. The rehearsal on a copy of the real database is item 3. Re-verify on the final `dev` SHA.
 
 ## Beta build verification (`make beta-up`)
 
@@ -76,12 +74,14 @@ Then verify end to end in the browser at `http://localhost:3000`:
 - **IELTS Reading module (Academic and General Training):** 3-passage, 40-question Reading tests in both Exam (single 60-minute timer + 10 s grace period) and Practice (1–3 sections, untimed) modes.
 - **Database schema (`0004_reading_module`):** Module and exam-type support on `tests`, `passages` table linked from `sections.passage_id`, nullable `sections.audio_id`, and per-module stats keys on `user_type_stats` and `user_error_stats`.
 - **Exam-type band estimation:** Separate IDP-verified Academic and General Training raw-to-band conversion tables (`band_tables/reading_academic.json`, `band_tables/reading_general.json`) alongside Listening (`band_tables/listening.json`).
-- **Module-aware Learner & Admin APIs:** Module/exam-type catalog filters, Reading attempts with `PassagePublic` payloads, post-submit `TextEvidence`, module-isolated progress and recommendations, and Reading admin review/publish enforcement (40 approved questions + 3 linked passages).
+- **Module-aware Learner & Admin APIs:** Module/exam-type catalog filters, Reading attempts with `PassagePublic` payloads, post-submit `TextEvidence`, module-isolated progress and recommendations, and Reading admin review/publish enforcement (40 approved questions + 3 different passages that match the exam type and section).
 - **Operations & CI:** Updated deploy, rollback, restore, API regeneration, and validation runbooks plus CI Rule Book validation.
 
 ### Known issues / limitations (v1)
 - Reading passage text cannot be edited in-place through the admin API (regenerate the passage instead).
 - Diagram label completion images (`R-45`), passage highlight/notes (`R-36`), and optional practice per-passage timer (`R-46`) are stretch items outside v1.
+- Diagram label questions show no answer input until `R-45`, so do not publish a test that contains them.
+- Saving answers has no rate limit, for Listening or Reading (see #192).
 - Band estimates are labelled **Estimated** (derived from published average raw-to-band tables) and are computed only for full 40-question attempts.
 - *(Update before tagging with any remaining non-blocker items from the `R-43` bug bash and the state of the `pillow` upgrade in #212.)*
 
