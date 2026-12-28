@@ -18,6 +18,13 @@ it("connects a real group renderer to answers and respects the lock", () => {
   expect(screen.getAllByRole("textbox").every((item) => (item as HTMLInputElement).disabled)).toBe(true);
 });
 
+it.each(["true_false_not_given", "yes_no_not_given"] as const)("shows the %s instructions exactly once", (type) => {
+  const section = academicReadingFixture.sections.find(({ groups }) => groups.some((item) => item.type === type))!;
+  const group = section.groups.find((item) => item.type === type)!;
+  render(<QuestionPane section={{ ...section, groups: [group] }} answers={{}} onChange={vi.fn()} disabled={false} />);
+  expect(screen.getAllByText(group.instructions)).toHaveLength(1);
+});
+
 it.each(["matching_headings", "matching_information", "matching_features", "matching_sentence_endings"] as const)("shows the %s instructions exactly once", (type) => {
   const section = academicReadingFixture.sections[0];
   const group = { ...section.groups.find((item) => item.type === "matching_headings")!, type };
