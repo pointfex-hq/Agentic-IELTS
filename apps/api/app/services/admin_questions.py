@@ -443,7 +443,7 @@ def reject_question(
 
 
 def publish_test(db: Cursor, test_id: UUID) -> AdminPublication:
-    """Publish a test once all 40 questions are approved (plus 3 passages for Reading)."""
+    """Publish a test once all 40 questions are approved (plus 3 fitting passages for Reading)."""
     db.execute("SELECT id, status, module FROM tests WHERE id = %s", (test_id,))
     test = db.fetchone()
     if test is None:
@@ -482,7 +482,11 @@ def _check_reading_publishable(db: Cursor, test_id: UUID, total: int, approved: 
     missing_numbers = [n for n in range(1, 41) if n not in approved_numbers]
 
     db.execute(
-        "SELECT section_no, passage_id FROM sections WHERE test_id = %s ORDER BY section_no",
+        """SELECT s.section_no, s.passage_id, t.exam_type,
+        p.exam_type AS passage_exam_type, p.section_no AS passage_section_no
+        FROM sections s JOIN tests t ON t.id = s.test_id
+        LEFT JOIN passages p ON p.id = s.passage_id
+        WHERE s.test_id = %s ORDER BY s.section_no""",
         (test_id,),
     )
     sections = db.fetchall()
@@ -493,12 +497,44 @@ def _check_reading_publishable(db: Cursor, test_id: UUID, total: int, approved: 
         problems.append(f"missing or unapproved questions: {numbers_text}")
     if len(sections) != 3 or linked_passages != 3:
         problems.append(f"expected 3 linked passages, found {linked_passages}")
+    problems.extend(_reading_section_problems(sections))
     if problems:
         raise ApiError(
             422,
             ErrorCode.INVALID_REQUEST,
             message=f"Reading test cannot be published: {'; '.join(problems)}.",
         )
+
+
+def _reading_section_problems(sections: list[dict[str, Any]]) -> list[str]:
+    """Section and passage rules of ``ReadingTestContent`` that the database does not enforce."""
+    problems: list[str] = []
+    section_nos = [int(s["section_no"]) for s in sections]
+    if section_nos != [1, 2, 3]:
+        found = ", ".join(str(n) for n in section_nos) or "none"
+        problems.append(f"sections must be numbered 1, 2, 3, found {found}")
+
+    linked: dict[UUID, list[int]] = {}
+    for section in sections:
+        if section["passage_id"] is None:
+            continue
+        number = int(section["section_no"])
+        linked.setdefault(section["passage_id"], []).append(number)
+        if section["passage_exam_type"] != section["exam_type"]:
+            problems.append(
+                f"section {number} has a passage for exam type {section['passage_exam_type']}, "
+                f"expected {section['exam_type']}"
+            )
+        if section["passage_section_no"] != number:
+            problems.append(
+                f"section {number} has a passage written for section "
+                f"{section['passage_section_no']}"
+            )
+    for numbers in linked.values():
+        if len(numbers) > 1:
+            numbers_text = ", ".join(str(n) for n in numbers)
+            problems.append(f"the same passage is linked to sections {numbers_text}")
+    return problems
 
 
 def _detail_row(db: Cursor, question_id: UUID) -> dict[str, Any]:

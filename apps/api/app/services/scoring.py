@@ -28,7 +28,7 @@ def band_for(
     module: str = "listening",
     exam_type: str | None = None,
 ) -> Band:
-    # TODO(R-08): delegate to R-08 scoring helper if its signature differs once merged.
+    """Estimate a band only when the attempt covers all 40 questions of the test (§R2)."""
     if not 0 <= raw <= question_count <= 40:
         raise ValueError(f"invalid {module} score")
     if question_count != 40:

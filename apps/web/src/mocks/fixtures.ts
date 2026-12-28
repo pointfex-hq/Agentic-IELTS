@@ -1,5 +1,7 @@
 import type { components } from "@/lib/api/schema";
 
+import { academicReadingFixture } from "./reading-fixture";
+
 export const testFixture = {
   id: "d3bbf9da-17b3-4f2d-a1e8-7fcb29d3c5ea",
   title: "Everyday Listening Practice",
@@ -58,3 +60,38 @@ export const readingTestFixtures = [
     ],
   },
 ] satisfies Schemas["TestDetail"][];
+
+// R-34: the result of the Academic Reading fixture. Every fourth question is missed: 30 / 40.
+const readingRows = academicReadingFixture.sections.flatMap(({ section_no, groups }) =>
+  groups.flatMap(({ type, options, questions }) => questions.map(({ id }) => ({ id, section_no, type, options }))),
+).map((row, index) => ({ ...row, is_correct: index % 4 !== 3 }));
+
+export const readingResultFixture = {
+  module: "reading",
+  exam_type: "academic",
+  raw_score: 30,
+  accuracy_percent: 75,
+  band_estimate: 7,
+  label: "Estimated",
+  section_scores: academicReadingFixture.sections.map(({ section_no }) => ({
+    section_no,
+    raw_score: readingRows.filter((row) => row.section_no === section_no && row.is_correct).length,
+  })),
+  type_accuracy: [...new Set(readingRows.map(({ type }) => type))].map((question_type) => {
+    const rows = readingRows.filter(({ type }) => type === question_type);
+    return { question_type, attempted: rows.length, correct: rows.filter(({ is_correct }) => is_correct).length };
+  }),
+  questions: readingRows.map(({ id, options, is_correct }) => {
+    const key = options?.at(-1)?.key;
+    const wrongKey = options?.[0]?.key;
+    return {
+      question_id: id,
+      is_correct,
+      reason_code: is_correct ? "correct" : "wrong",
+      matched_answer: null,
+      correct_answer: key ?? "moss",
+      response: key && wrongKey ? { choice: is_correct ? key : wrongKey } : { text: is_correct ? "moss" : "tiles" },
+      evidence: { paragraph: "A", start_char: 0, end_char: 4, quote: "When", role: "supports" },
+    };
+  }),
+} satisfies components["schemas"]["Result"];
