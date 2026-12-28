@@ -77,6 +77,16 @@ def _parser() -> argparse.ArgumentParser:
         "--tests", type=_positive_int, required=True, help="target draft count"
     )
     reading_batch.add_argument("--budget-usd", required=True, help="cumulative batch spending cap")
+    assemble_test = actions.add_parser(
+        "assemble", help="assemble validated sections 1, 2 and 3 into a draft Reading test"
+    )
+    assemble_test.add_argument(
+        "--sections",
+        nargs="+",
+        required=True,
+        metavar="SECTION_ID",
+        help="three section IDs of one exam type, separated by spaces or commas",
+    )
     for action in ("section", "resume", "status"):
         command = actions.add_parser(action)
         command.add_argument("--fake", action="store_true", help="use FakeLLMClient")
@@ -362,6 +372,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                 except argparse.ArgumentTypeError as exc:
                     parser.error(str(exc))
                 return command(args.exam_type, args.tests, limit)
+            if args.action == "assemble":
+                from assemble_reading import AssemblyError, assemble_reading
+
+                try:
+                    ids = section_ids(args.sections)
+                except ValueError:
+                    parser.error("--sections needs section UUIDs")
+                engine = database_engine()
+                try:
+                    test_id = assemble_reading(sessionmaker(engine), ids)
+                except AssemblyError as exc:
+                    print("\n".join(exc.errors), file=sys.stderr)
+                    return 1
+                finally:
+                    engine.dispose()
+                print(f"test_id={test_id} status=draft")
+                return 0
         finally:
             sys.path.pop(0)
         from langchain_core.runnables import RunnableConfig

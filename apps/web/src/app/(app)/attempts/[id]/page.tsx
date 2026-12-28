@@ -13,12 +13,15 @@ export default function AttemptPage() {
 
 function AttemptContent() {
   const id = useParams<{ id: string }>()?.id ?? "";
-  const query = useQuery({ queryKey: ["attempt", id], enabled: Boolean(id), queryFn: async () => {
+  // The session reads the answers and the server time once, when it starts, so it must never start
+  // from a cached attempt. The feedback page caches under ["attempt", id], hence the separate key.
+  const query = useQuery({ queryKey: ["attempt-session", id], enabled: Boolean(id), staleTime: 0, gcTime: 0, queryFn: async () => {
     const { data } = await apiClient.GET("/api/v1/attempts/{id}", { params: { path: { id } } });
     if (!data) throw new Error("Attempt unavailable");
     return data;
   } });
-  if (!id || query.isPending) return <p role="status">Loading your attempt…</p>;
+  // Data first: a background refetch that fails must not close a running session.
+  if (query.data) return <SessionScreen attempt={query.data} />;
   if (query.isError) return <p role="alert">We couldn’t load this attempt.</p>;
-  return <SessionScreen attempt={query.data} />;
+  return <p role="status">Loading your attempt…</p>;
 }

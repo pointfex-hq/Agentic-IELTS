@@ -24,6 +24,7 @@ from listening_core.grading.normalize import normalize
 from listening_core.llm.client import LLMOutputError, StructuredLLM
 from listening_core.llm.fake import FakeLLMClient
 from listening_core.llm.structured import describe_validation_error
+from listening_core.reading.quotes import find_quote
 from listening_core.schemas.question_bank import (
     MATCHING_TYPES,
     NOT_GIVEN_OPTION_KEYS,
@@ -70,7 +71,7 @@ class QuestionKey(BaseModel):
     correct_answer: TypableText
     accepted_answers: list[TypableText] = []
     paragraph: str
-    quote: str  # not typable: it must match the passage character for character
+    quote: str  # matched by find_quote, which ignores case, spacing and quote or dash style
     distractor_note: str | None = None
     difficulty: int = Field(ge=1, le=5)
 
@@ -88,13 +89,6 @@ class KeyedGroup(QuestionGroup):
     # {"error": "evidence_not_found" | "invalid_key", "message": ...} and/or {"notes": [...]}
     validation: dict[UUID, dict[str, Any]] = Field(default_factory=dict)
     prompt_versions: dict[str, int] = Field(default_factory=dict)  # questions.prompt_versions (§5)
-
-
-# TODO(R-21): replace when merged (find_quote in listening_core.reading.quotes).
-def locate_quote(paragraph_text: str, quote: str) -> tuple[int, int] | None:
-    """Start (inclusive) and end (exclusive) of the quote inside this paragraph's text."""
-    start = paragraph_text.find(quote) if quote else -1
-    return None if start < 0 else (start, start + len(quote))
 
 
 # --------------------------------------------------------------------------- checks
@@ -141,12 +135,12 @@ def _quote_errors(
     draft: DraftGroup, question: DraftQuestion, key: QuestionKey, paragraphs: Mapping[str, str]
 ) -> list[str]:
     label, quote = _label(key), key.quote.strip()
-    if locate_quote(paragraphs.get(label, ""), quote) is None:
+    if find_quote(paragraphs.get(label, ""), quote) is None:
         errors = [f"{_QUOTE_RULE} {quote!r} is not in paragraph {label!r} word for word"]
         errors += [
             f"the quote is in paragraph {other}"
             for other, text in paragraphs.items()
-            if locate_quote(text, quote)
+            if find_quote(text, quote)
         ]
         return errors
     # These two types fix the paragraph, so evidence from another one cannot prove the answer.
@@ -253,7 +247,9 @@ def _evidence(key: QuestionKey | None, paragraphs: Mapping[str, str], role: Role
     text = paragraphs[label]
     # A quote that is not found keeps its words, so that the validator rejects it, and gets the
     # whole paragraph: never a guessed span.
-    start, end = locate_quote(text, quote) or (0, max(len(text), 1))
+    if (span := find_quote(text, quote)) is not None:
+        quote = text[slice(*span)]  # the passage's own characters, for exact lookups later
+    start, end = span or (0, max(len(text), 1))
     return TextEvidence(paragraph=label, start_char=start, end_char=end, quote=quote, role=role)
 
 

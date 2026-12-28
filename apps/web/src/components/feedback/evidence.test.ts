@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { evidenceLineIndex, evidenceWindow, quoteRange } from "./evidence";
+import { codePointRange, evidenceLineIndex, evidenceWindow, quoteRange } from "./evidence";
 
 const lines = [
   { start_s: 0, end_s: 10, speaker: "Guide", text: "Welcome! Park behind the hall, please." },
@@ -45,5 +45,36 @@ describe("evidenceWindow", () => {
   it("plays from 3 s before the evidence to 3 s after it, never before 0", () => {
     expect(evidenceWindow({ start_s: 12.5, end_s: 16, quote: "q" })).toEqual({ startAt: 9.5, loop: { start: 9.5, end: 19 } });
     expect(evidenceWindow({ start_s: 1.5, end_s: 4, quote: "q" })).toEqual({ startAt: 0, loop: { start: 0, end: 7 } });
+  });
+});
+
+describe("codePointRange", () => {
+  const text = "Moss dries slowly.";
+  const marked = (value: string, start: number, end: number) => {
+    const range = codePointRange(value, start, end);
+    return range && value.slice(...range);
+  };
+
+  it("marks a span at the start, in the middle and at the end", () => {
+    expect(marked(text, 0, 4)).toBe("Moss");
+    expect(marked(text, 5, 10)).toBe("dries");
+    expect(marked(text, 11, 18)).toBe("slowly.");
+    expect(marked(text, 0, 18)).toBe(text);
+  });
+
+  it("counts code points like the API, also after and inside characters outside the BMP", () => {
+    const emoji = "The 🌿 moss 𝒙 dries.";
+    expect(marked(emoji, 6, 10)).toBe("moss"); // Python: emoji[6:10]
+    expect(marked(emoji, 4, 5)).toBe("🌿");
+    expect(marked(emoji, 13, 19)).toBe("dries.");
+  });
+
+  it("cuts or drops offsets outside the text", () => {
+    expect(marked(text, 11, 500)).toBe("slowly.");
+    expect(codePointRange(text, 18, 20)).toBeNull();
+    expect(codePointRange(text, 500, 600)).toBeNull();
+    expect(codePointRange(text, -3, 4)).toBeNull();
+    expect(codePointRange(text, 4, 4)).toBeNull();
+    expect(codePointRange("", 0, 1)).toBeNull();
   });
 });

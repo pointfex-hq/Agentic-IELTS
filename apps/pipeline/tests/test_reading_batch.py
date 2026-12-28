@@ -10,7 +10,7 @@ import cli
 import pytest
 from alembic import command
 from alembic.config import Config
-from batch_reading import Budget, _MeteredProvider, run_batch
+from batch_reading import Budget, _assemble, _MeteredProvider, run_batch
 from graphs.generation import CheckpointedGraph
 from graphs.reading_generation import build_reading_graph
 from langgraph.checkpoint.memory import InMemorySaver
@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from listening_core.config import ModelPrice
-from listening_core.db.models import GenerationRun, ListeningTest
+from listening_core.db.models import GenerationRun, ListeningTest, Question, QuestionGroup, Section
 from listening_core.db.session import database_engine
 from listening_core.llm.budget import BudgetExceededError
 from listening_core.llm.client import LLMClient, ProviderResponse
@@ -27,11 +27,14 @@ from listening_core.llm.fake import FakeLLMClient
 from listening_core.schemas.reading import ExamType
 
 if TYPE_CHECKING:
+    import test_reading_pipeline_smoke as smoke
     from reading import NODE_REGISTRY
     from reading.plan_passage import load_reading_topics
 else:
     from nodes.reading import NODE_REGISTRY
     from nodes.reading.plan_passage import load_reading_topics
+
+    from apps.pipeline.tests import test_reading_pipeline_smoke as smoke
 
 
 @pytest.fixture
@@ -224,3 +227,57 @@ def test_invalid_budget(amount: str) -> None:
             ["reading", "batch", "--exam-type", "academic", "--tests", "2", "--budget-usd", amount]
         )
     assert error.value.code == 2
+
+
+def test_seed_library(sessions: sessionmaker[Session]) -> None:
+    # Exercise all registered nodes, including the real R-23 bank and assembly.
+    _check_seed_batch(sessions, "academic", 3)
+    _check_seed_batch(sessions, "general", 2)
+
+
+def _check_seed_batch(sessions: sessionmaker[Session], exam: ExamType, count: int) -> None:
+    clients: list[FakeLLMClient] = []
+
+    def graph(budget: Budget) -> CheckpointedGraph:
+        section = next(sections)
+        client = FakeLLMClient(
+            {
+                "FactSheet": {
+                    "claims": [
+                        {"id": str(i), "kind": "detail", "text": f"Route {i} admits walkers."}
+                        for i in range(14)
+                    ],
+                    "planned_absent": ["Hours", "Fees", "Guides", "Dogs"],
+                    "forbidden_terms": ["tunnel", "bicycle", "taxi"],
+                },
+                "PassageDraft": smoke._passage(exam, section),
+                "GeneratedGroup": smoke._questions,
+                "GroupKeys": smoke._keys,
+                "SolverAnswers": smoke._solutions,
+            }
+        )
+        clients.append(client)
+        return build_reading_graph(
+            llm=client, session_factory=sessions, checkpointer=InMemorySaver()
+        )
+
+    sections = iter([1, 2, 3] * count)
+    ids = run_batch(exam, count, Decimal(1), sessions, graph, _assemble)
+    assert len(set(ids)) == count
+    clients.clear()
+    sections = iter([1, 2, 3] * count)
+    assert run_batch(exam, count, Decimal(1), sessions, graph, _assemble) == ids
+    assert not any(client.calls for client in clients)
+    with sessions() as db:
+        for test_id in ids:
+            draft = db.get_one(ListeningTest, test_id)
+            assert (draft.status, draft.exam_type) == ("draft", exam)
+            copies = db.scalars(select(Section.id).where(Section.test_id == test_id)).all()
+            assert len(copies) == 3
+            numbers = db.scalars(
+                select(Question.number)
+                .join(QuestionGroup, QuestionGroup.id == Question.group_id)
+                .where(QuestionGroup.section_id.in_(copies))
+                .order_by(Question.number)
+            ).all()
+            assert list(numbers) == list(range(1, 41))

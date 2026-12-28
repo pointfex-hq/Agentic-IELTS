@@ -1,7 +1,10 @@
 import { createElement } from "react";
+import { BankCompletion } from "./choice/bank-completion";
 import { Labelling } from "./choice/labelling";
+import { ReadingMatching } from "./choice/matching";
 import { MultiChoice, SingleChoice } from "./choice/multiple-choice";
 import { ChoiceSelectionGroup } from "./choice/selection-group";
+import { TrueFalse } from "./choice/true-false";
 import { PromptCompletion } from "./completion/prompt";
 import { TemplateCompletion } from "./completion/template";
 import type { QuestionRendererComponent, QuestionRendererProps, QuestionType } from "./types";
@@ -24,14 +27,14 @@ export const questionRendererRegistry: Record<QuestionType, QuestionRendererComp
   map_labelling: Labelling,
   plan_labelling: Labelling,
   diagram_labelling: Labelling,
-  // Reading types: placeholders until their renderers exist.
-  true_false_not_given: UnsupportedQuestionType, // TODO(R-31)
-  yes_no_not_given: UnsupportedQuestionType, // TODO(R-31)
-  matching_headings: UnsupportedQuestionType, // TODO(R-32)
-  matching_information: UnsupportedQuestionType, // TODO(R-32)
-  matching_features: UnsupportedQuestionType, // TODO(R-32)
-  matching_sentence_endings: UnsupportedQuestionType, // TODO(R-32)
-  summary_completion_bank: UnsupportedQuestionType, // TODO(R-33)
+  // Reading types: unimplemented renderers retain task-specific placeholders.
+  true_false_not_given: TrueFalse,
+  yes_no_not_given: TrueFalse,
+  matching_headings: ReadingMatching,
+  matching_information: ReadingMatching,
+  matching_features: ReadingMatching,
+  matching_sentence_endings: ReadingMatching,
+  summary_completion_bank: BankCompletion,
   diagram_label_completion: UnsupportedQuestionType, // TODO(R-45)
 };
 

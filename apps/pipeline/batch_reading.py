@@ -7,11 +7,11 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from importlib import import_module
 from time import monotonic
 from typing import TYPE_CHECKING
 from uuid import NAMESPACE_URL, UUID, uuid5
 
+from assemble_reading import assemble_reading
 from batch import HistoryGraph
 from graphs.generation import CheckpointedGraph, RunLockedError, run_lock
 from graphs.reading_generation import STEPS, build_reading_graph
@@ -251,29 +251,19 @@ def run_batch(
     return completed
 
 
-def _assembler() -> Assembler:
-    # TODO(R-23): replace when merged. Confirm the Listening-style factory and ID handoff.
-    assemble_reading = import_module("assemble_reading").assemble_reading
-
-    def assemble(db: Session, exam: ExamType, runs: list[GenerationRun]) -> UUID:
-        ids = []
-        for run in runs:
-            section_id = db.scalars(
-                select(Section.id)
-                .join(Passage, Section.passage_id == Passage.id)
-                .where(
-                    Passage.exam_type == exam,
-                    Passage.section_no == run.section_no,
-                    Passage.topic == run.topic,
-                    Passage.status == "validated",
-                )
-            ).one()
-            ids.append(section_id)
-        # Keep assembly and completion links in one transaction, even on a crash.
-        factory = sessionmaker(bind=db.connection(), join_transaction_mode="create_savepoint")
-        return UUID(str(assemble_reading(factory, ids)))
-
-    return assemble
+def _assemble(db: Session, exam: ExamType, runs: list[GenerationRun]) -> UUID:
+    # Each bank run initially links its own single-section draft.
+    ids = [
+        db.scalars(
+            select(Section.id).where(
+                Section.test_id == run.test_id, Section.section_no == run.section_no
+            )
+        ).one()
+        for run in runs
+    ]
+    # Keep assembly and completion links in one transaction, even on a crash.
+    factory = sessionmaker(bind=db.connection(), join_transaction_mode="create_savepoint")
+    return assemble_reading(factory, ids)
 
 
 def command(exam: ExamType, tests: int, budget_usd: Decimal) -> int:
@@ -293,7 +283,6 @@ def command(exam: ExamType, tests: int, budget_usd: Decimal) -> int:
                 raise ValueError(f"{name} is required")
         if not daily_budget_usd():
             raise ValueError("Set a positive LLM_DAILY_BUDGET_USD")
-        assemble = _assembler()
         engine = database_engine()
         try:
             with (
@@ -305,9 +294,11 @@ def command(exam: ExamType, tests: int, budget_usd: Decimal) -> int:
                 def graph(budget: Budget) -> CheckpointedGraph:
                     client = create_llm_client(offline=True)
                     client.provider = _MeteredProvider(client, budget)
-                    return build_reading_graph(llm=client, checkpointer=saver)
+                    return build_reading_graph(
+                        llm=client, checkpointer=saver, session_factory=sessionmaker(engine)
+                    )
 
-                done = run_batch(exam, tests, budget_usd, sessionmaker(engine), graph, assemble)
+                done = run_batch(exam, tests, budget_usd, sessionmaker(engine), graph, _assemble)
                 return 0 if len(done) == tests else 1
         finally:
             engine.dispose()
