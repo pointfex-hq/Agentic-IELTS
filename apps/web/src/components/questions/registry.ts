@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { BankCompletion } from "./choice/bank-completion";
 import { Labelling } from "./choice/labelling";
 import { ReadingMatching } from "./choice/matching";
 import { MultiChoice, SingleChoice } from "./choice/multiple-choice";
@@ -33,7 +34,7 @@ export const questionRendererRegistry: Record<QuestionType, QuestionRendererComp
   matching_information: ReadingMatching,
   matching_features: ReadingMatching,
   matching_sentence_endings: ReadingMatching,
-  summary_completion_bank: UnsupportedQuestionType, // TODO(R-33)
+  summary_completion_bank: BankCompletion,
   diagram_label_completion: UnsupportedQuestionType, // TODO(R-45)
 };
 
