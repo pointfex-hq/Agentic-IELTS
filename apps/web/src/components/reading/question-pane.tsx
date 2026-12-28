@@ -2,10 +2,9 @@ import { QuestionRenderer } from "@/components/questions/registry";
 import type { QuestionRendererProps } from "@/components/questions/types";
 import type { components } from "@/lib/api/schema";
 
-// TODO(R-32/R-33/R-45): these placeholder renderers do not yet show instructions.
+// TODO(R-33/R-45): these placeholder renderers do not yet show instructions.
 const placeholderTypes: ReadonlyArray<components["schemas"]["QuestionType"]> = [
-  "matching_headings", "matching_information",
-  "matching_features", "matching_sentence_endings", "summary_completion_bank", "diagram_label_completion",
+  "summary_completion_bank", "diagram_label_completion",
 ];
 
 export function QuestionPane({ section, answers, onChange, disabled }: { section: components["schemas"]["AttemptSection"] } & Pick<QuestionRendererProps, "answers" | "onChange" | "disabled">) {
