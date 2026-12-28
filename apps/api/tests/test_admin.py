@@ -618,12 +618,13 @@ def seed_reading_questions(
     validation: dict[str, Any] | None = None,
     quote: str = READING_QUOTE,
     link_all_passages: bool = True,
+    exam_type: str = "academic",
 ) -> SeededTest:
-    """Create one draft Reading Academic test with up to 3 sections (13/13/14 split)."""
+    """Create one draft Reading test with up to 3 sections (13/13/14 split)."""
     db.execute(
         """INSERT INTO tests (title, status, module, exam_type, blueprint)
-        VALUES (%s, 'draft', 'reading', 'academic', '{}') RETURNING id""",
-        (f"Reading Review {uuid4().hex[:8]}",),
+        VALUES (%s, 'draft', 'reading', %s, '{}') RETURNING id""",
+        (f"Reading Review {uuid4().hex[:8]}", exam_type),
     )
     row = db.fetchone()
     assert row is not None
@@ -647,9 +648,9 @@ def seed_reading_questions(
                 db.execute(
                     """INSERT INTO passages (exam_type, section_no, title, topic, texts,
                     word_count, difficulty, status)
-                    VALUES ('academic', %s, %s, 'maritime', %s, 800, 3, 'approved')
+                    VALUES (%s, %s, %s, 'maritime', %s, 800, 3, 'approved')
                     RETURNING id""",
-                    (section_no, f"Passage {section_no}", json.dumps(texts)),
+                    (exam_type, section_no, f"Passage {section_no}", json.dumps(texts)),
                 )
                 passage = db.fetchone()
                 assert passage is not None
@@ -872,3 +873,84 @@ def test_publish_reading_requires_40_approved_and_3_passages(
     }
     catalog = client.get("/api/v1/tests?module=reading", headers=as_user(make_user())).json()
     assert str(seeded.test_id) in {row["id"] for row in catalog}
+
+
+def _publish_error(client: TestClient, db: Cursor, test_id: UUID) -> str:
+    """Publish a test that must be refused, check it stays a draft and return the message."""
+    response = client.post(f"/api/v1/admin/tests/{test_id}/publish", headers=admin_headers())
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_request"
+    db.execute("SELECT status FROM tests WHERE id = %s", (test_id,))
+    row = db.fetchone()
+    assert row is not None and row["status"] == "draft"
+    return str(response.json()["error"]["message"])
+
+
+@pytest.mark.parametrize("exam_type", ["academic", "general"])
+def test_publish_reading_succeeds_for_each_exam_type(
+    client: TestClient, db: Cursor, exam_type: str
+) -> None:
+    seeded = seed_reading_questions(db, status="approved", exam_type=exam_type)
+
+    response = client.post(f"/api/v1/admin/tests/{seeded.test_id}/publish", headers=admin_headers())
+    assert response.status_code == 200
+    assert response.json()["status"] == "published"
+
+
+def test_publish_reading_rejects_wrong_section_numbers(client: TestClient, db: Cursor) -> None:
+    seeded = seed_reading_questions(db, status="approved")
+    # The sections table allows number 4 because Listening has four sections.
+    db.execute(
+        "UPDATE sections SET section_no = 4 WHERE test_id = %s AND section_no = 3",
+        (seeded.test_id,),
+    )
+
+    message = _publish_error(client, db, seeded.test_id)
+    assert "sections must be numbered 1, 2, 3, found 1, 2, 4" in message
+
+
+def test_publish_reading_rejects_a_passage_linked_twice(client: TestClient, db: Cursor) -> None:
+    seeded = seed_reading_questions(db, status="approved")
+    db.execute(
+        """UPDATE sections SET passage_id =
+        (SELECT passage_id FROM sections WHERE test_id = %s AND section_no = 1)
+        WHERE test_id = %s AND section_no = 2""",
+        (seeded.test_id, seeded.test_id),
+    )
+
+    message = _publish_error(client, db, seeded.test_id)
+    assert "the same passage is linked to sections 1, 2" in message
+
+
+@pytest.mark.parametrize(("exam_type", "other"), [("academic", "general"), ("general", "academic")])
+def test_publish_reading_rejects_a_passage_of_the_other_exam_type(
+    client: TestClient, db: Cursor, exam_type: str, other: str
+) -> None:
+    seeded = seed_reading_questions(db, status="approved", exam_type=exam_type)
+    db.execute(
+        """UPDATE passages SET exam_type = %s WHERE id =
+        (SELECT passage_id FROM sections WHERE test_id = %s AND section_no = 2)""",
+        (other, seeded.test_id),
+    )
+
+    message = _publish_error(client, db, seeded.test_id)
+    assert message == (
+        "Reading test cannot be published: "
+        f"section 2 has a passage for exam type {other}, expected {exam_type}."
+    )
+
+
+def test_publish_reading_rejects_a_passage_of_another_section(
+    client: TestClient, db: Cursor
+) -> None:
+    seeded = seed_reading_questions(db, status="approved")
+    db.execute(
+        """UPDATE passages SET section_no = 1 WHERE id =
+        (SELECT passage_id FROM sections WHERE test_id = %s AND section_no = 3)""",
+        (seeded.test_id,),
+    )
+
+    message = _publish_error(client, db, seeded.test_id)
+    assert message == (
+        "Reading test cannot be published: section 3 has a passage written for section 1."
+    )
