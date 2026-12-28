@@ -63,3 +63,36 @@ Record the three validated section IDs from the bank. Supply them in section ord
 ## Cost log
 
 Fake runs cost USD 0 in provider fees. Live cost has not been measured yet. The daily budget is a shared ceiling, not a per-test estimate. Retries and repairs can increase spend. After the first authorized live run, record the date, exam type, section, models, retry count and printed `cost_usd` here. Sum the three section estimates plus any discarded runs for a full-test estimate. Reconcile unknown or interrupted runs with the provider's usage report.
+
+## Seed batch (R-40)
+
+**Live generation is blocked on this revision.** R-24 is present. R-21 evidence checks, R-22 blind solvers and R-23 bank writes and assembly are missing from the registry. Confirm the R-23 assembly signature and section ID handoff before the first paid run. The batch refuses missing nodes. The offline tests use temporary PostgreSQL transactions and fake answers. They create no reusable seed content.
+
+### Preflight and execution
+
+Run `uv run listening-gen reading batch --help` and `uv run pytest -q apps/pipeline/tests/test_reading_batch.py` first. The tests require a migrated **test** PostgreSQL database. For the paid run, switch to the team's persistent seed database, verify the target and backup, and load the private provider settings described above. Do not log the environment.
+
+Set separate approved cumulative USD limits in the shell variables `ACADEMIC_CAP` and `GENERAL_CAP`. The shared `LLM_DAILY_BUDGET_USD` must also be positive. Academic runs first. The second command runs only if all three Academic drafts are complete.
+
+```sh
+uv run listening-gen reading batch --exam-type academic --tests 3 --budget-usd "${ACADEMIC_CAP:?set the approved Academic cap}" &&
+uv run listening-gen reading batch --exam-type general --tests 2 --budget-usd "${GENERAL_CAP:?set the approved General cap}"
+```
+
+Each invocation targets the specified total for that exam type in this database. It selects unused topics, processes sections 1–3 in order and assembles only validated sections. It never approves or publishes content.
+
+### Recovery and costs
+
+- **Interrupted run** — Repeat the same command against the same database. Stable run IDs identify each slot. The graph resumes from PostgreSQL checkpoints. A committed draft is reused. A Reading advisory lock prevents overlapping batch runs.
+- **Exit 1** — Check the last diagnostic. For `needs_human`, review all `reject=` lines privately. Report prompt problems to role B with the run ID and rule IDs. Resolve the issue before restarting. The next invocation replaces the rejected section with an unused topic and keeps the other validated sections. Earlier attempts remain in the cost total.
+- **Exit 3** — Inspect the batch cap, the shared UTC-day allowance and provider limits. The requested cap includes previous runs for the requested slots. Repeating the command does not reset spend. The next request must fit at its estimated maximum. If an attempt has no confirmed usage, its conservative reservation remains charged. Reconcile with the provider before increasing a limit.
+- **Exit 0** — Record the returned test IDs and verify draft status, exam type, 3 sections and 40 questions per test in the seed database. Give the draft IDs to the review team.
+
+### Live run log
+
+No live sections or draft IDs were produced during implementation. The team credentials, daily spending limit and persistent database target were unavailable. No measured spend, rejects or timings are available.
+
+Append one row per live section attempt group, including rejected replacements. Use the section's `run` ID to associate rejection lines. `attempts` counts solver rounds. `cost_usd` is cumulative for that run ID, so avoid double counting after resume. `seconds` measures the current invocation's section work. Record each assembled `test_id` on its three rows. Keep draft text, answer keys and credentials out of this log.
+
+| Exam | Test | Section | Run ID | Attempts | Reject reasons | needs_human | USD | Seconds | Draft ID |
+| --- | ---: | ---: | --- | ---: | --- | ---: | ---: | ---: | --- |

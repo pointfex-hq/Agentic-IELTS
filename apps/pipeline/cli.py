@@ -71,6 +71,12 @@ def _parser() -> argparse.ArgumentParser:
 
     reading = commands.add_parser("reading", help="Reading generation with stub nodes")
     actions = reading.add_subparsers(dest="action", required=True)
+    reading_batch = actions.add_parser("batch", help="resume or generate draft Reading tests")
+    reading_batch.add_argument("--exam-type", choices=("academic", "general"), required=True)
+    reading_batch.add_argument(
+        "--tests", type=_positive_int, required=True, help="target draft count"
+    )
+    reading_batch.add_argument("--budget-usd", required=True, help="cumulative batch spending cap")
     for action in ("section", "resume", "status"):
         command = actions.add_parser(action)
         command.add_argument("--fake", action="store_true", help="use FakeLLMClient")
@@ -347,6 +353,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             from graphs.reading_generation import build_reading_graph
             from reading_models import ReadingGenerationState
+
+            if args.action == "batch":
+                from batch_reading import command, positive_budget
+
+                try:
+                    limit = positive_budget(args.budget_usd)
+                except argparse.ArgumentTypeError as exc:
+                    parser.error(str(exc))
+                return command(args.exam_type, args.tests, limit)
         finally:
             sys.path.pop(0)
         from langchain_core.runnables import RunnableConfig
