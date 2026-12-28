@@ -71,6 +71,16 @@ def _parser() -> argparse.ArgumentParser:
 
     reading = commands.add_parser("reading", help="Reading generation with stub nodes")
     actions = reading.add_subparsers(dest="action", required=True)
+    assemble_test = actions.add_parser(
+        "assemble", help="assemble validated sections 1, 2 and 3 into a draft Reading test"
+    )
+    assemble_test.add_argument(
+        "--sections",
+        nargs="+",
+        required=True,
+        metavar="SECTION_ID",
+        help="three section IDs of one exam type, separated by spaces or commas",
+    )
     for action in ("section", "resume", "status"):
         command = actions.add_parser(action)
         command.add_argument("--fake", action="store_true", help="use FakeLLMClient")
@@ -347,6 +357,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             from graphs.reading_generation import build_reading_graph
             from reading_models import ReadingGenerationState
+
+            if args.action == "assemble":
+                from assemble_reading import AssemblyError, assemble_reading
+
+                try:
+                    ids = section_ids(args.sections)
+                except ValueError:
+                    parser.error("--sections needs section UUIDs")
+                engine = database_engine()
+                try:
+                    test_id = assemble_reading(sessionmaker(engine), ids)
+                except AssemblyError as exc:
+                    print("\n".join(exc.errors), file=sys.stderr)
+                    return 1
+                finally:
+                    engine.dispose()
+                print(f"test_id={test_id} status=draft")
+                return 0
         finally:
             sys.path.pop(0)
         from langchain_core.runnables import RunnableConfig

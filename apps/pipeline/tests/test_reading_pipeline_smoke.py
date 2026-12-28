@@ -1,16 +1,26 @@
 """R-24 offline integration through the registered Reading nodes."""
 
 import json
+import os
 import re
+from collections.abc import Iterator
 from string import ascii_uppercase
 from typing import TYPE_CHECKING
+from uuid import UUID, uuid4
 
+import assemble_reading as assembly
 import pytest
+from alembic import command
+from alembic.config import Config
 from graphs.reading_generation import build_reading_graph
+from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 from reading_models import ReadingGenerationState, SolverValidation
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
 
-from listening_core.db.models import ListeningTest
+from listening_core.db.models import GenerationRun, ListeningTest, Section
+from listening_core.db.session import database_engine
 from listening_core.grading.graders import grade_attempt
 from listening_core.llm.fake import FakeCall, FakeLLMClient
 from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
@@ -22,7 +32,6 @@ from listening_core.schemas.question_bank import (
 )
 from listening_core.schemas.reading import (
     ExamType,
-    ReadingSectionContent,
     ReadingTestContent,
 )
 
@@ -147,8 +156,15 @@ class _Answers(BaseModel):
 
 
 def _run(
-    monkeypatch: pytest.MonkeyPatch, exam: ExamType, section: int, failures: int = 0
+    monkeypatch: pytest.MonkeyPatch,
+    exam: ExamType,
+    section: int,
+    failures: int = 0,
+    *,
+    bank: sessionmaker[Session] | None = None,
+    run_id: UUID | None = None,
 ) -> ReadingGenerationState:
+    """Run one section. With ``bank`` the registered ``save_to_bank`` writes to PostgreSQL."""
     llm = FakeLLMClient(
         {
             "FactSheet": {
@@ -212,7 +228,6 @@ def _run(
         state.validation = SolverValidation(passed=passed, feedback=[] if passed else [FEEDBACK])
         return state
 
-    # TODO(R-23): replace when merged with transactional bank and assembly fixtures.
     def save(state: ReadingGenerationState) -> ReadingGenerationState:
         assert state.validation and state.validation.passed
         for group in _groups(state):
@@ -224,13 +239,18 @@ def _run(
     if "verify_evidence" not in NODE_REGISTRY:
         monkeypatch.setitem(NODE_REGISTRY, "verify_evidence", verify)
     monkeypatch.setitem(NODE_REGISTRY, "validate_solver", solve)
-    monkeypatch.setitem(NODE_REGISTRY, "save_to_bank", save)
-    graph = build_reading_graph(llm=llm)
+    if bank is None:
+        monkeypatch.setitem(NODE_REGISTRY, "save_to_bank", save)
+    else:
+        # TODO(R-22): drop when merged. The stand-in solver above sets no question status.
+        monkeypatch.setitem(NODE_REGISTRY, "validate_solver", lambda s: _with_status(solve(s)))
+    graph = build_reading_graph(llm=llm, session_factory=bank)
+    config: RunnableConfig = {"configurable": {"thread_id": f"reading:{run_id}"}}
     result = ReadingGenerationState.model_validate(
-        graph.invoke(ReadingGenerationState(exam_type=exam, section_no=section))
+        graph.invoke(ReadingGenerationState(exam_type=exam, section_no=section), config)
     )
     assert result.retry_count == min(2, failures)
-    assert saved == ([] if failures == 3 else [section])
+    assert saved == ([] if failures == 3 or bank else [section])
     assert sum(c.schema_name == "_Answers" for c in llm.calls) == 2 * (result.retry_count + 1)
     if failures:
         writers = [c for c in llm.calls if c.schema_name == "GeneratedGroup"]
@@ -238,37 +258,68 @@ def _run(
     return result
 
 
+def _with_status(state: ReadingGenerationState) -> ReadingGenerationState:
+    for group in _groups(state):
+        for question in group.questions:
+            question.status = "validated"
+    return state
+
+
+@pytest.fixture
+def bank() -> Iterator[sessionmaker[Session]]:
+    """A migrated database whose writes are rolled back after the test."""
+    if "DATABASE_URL" not in os.environ:
+        pytest.skip("needs PostgreSQL")
+    command.upgrade(Config("apps/api/alembic.ini"), "head")
+    engine = database_engine()
+    with engine.connect() as connection:
+        outer = connection.begin()
+        try:
+            yield sessionmaker(connection, join_transaction_mode="create_savepoint")
+        finally:
+            outer.rollback()
+    engine.dispose()
+
+
 @pytest.mark.parametrize("exam", ["academic", "general"])
-def test_draft(monkeypatch: pytest.MonkeyPatch, exam: ExamType) -> None:
-    # TODO(R-23): replace when merged. Assemble in memory only.
-    sections: list[ReadingSectionContent] = []
-    number = 0
+def test_draft(
+    monkeypatch: pytest.MonkeyPatch, exam: ExamType, bank: sessionmaker[Session]
+) -> None:
+    """Three generated sections, saved and assembled by the registered node and the real assembly."""
+    section_ids: list[UUID] = []
     for section in (1, 2, 3):
-        state = _run(monkeypatch, exam, section)
+        run_id = uuid4()
+        state = _run(monkeypatch, exam, section, bank=bank, run_id=run_id)
         assert state.status == "validated" and isinstance(state.passage, CheckedPassage)
-        groups = _groups(state)
-        for group in groups:
-            for question in group.questions:
-                number += 1
-                question.number = number
-                assert question.status == "validated"
-        sections.append(
-            ReadingSectionContent(
-                section_no=section,
-                instructions="Read the texts.",
-                passage=state.passage,
-                groups=groups,
+        with bank() as session:
+            run = session.get_one(GenerationRun, run_id)
+            assert (run.module, run.status) == ("reading", "validated")
+            section_ids.append(
+                session.scalars(select(Section.id).where(Section.test_id == run.test_id)).one()
             )
-        )
-    draft = ListeningTest(title="Walking routes", module="reading", exam_type=exam, status="draft")
-    content = ReadingTestContent(title=draft.title, exam_type=exam, sections=sections)
-    checked = ReadingTestContent.model_validate_json(content.model_dump_json())
-    assert (draft.module, draft.status, draft.exam_type) == ("reading", "draft", checked.exam_type)
+
+    test_id = assembly.assemble_reading(bank, section_ids)
+
+    with bank() as session:
+        draft = session.get_one(ListeningTest, test_id)
+        copies = session.scalars(select(Section.id).where(Section.test_id == test_id)).all()
+        sources, _ = assembly._load(session, copies)
+        sections = [assembly._content(source) for source in sources]
+    assert (draft.module, draft.status, draft.exam_type) == ("reading", "draft", exam)
+    checked = ReadingTestContent(title=draft.title, exam_type=exam, sections=sections)
     assert 2150 <= sum(s.passage.word_count for s in checked.sections) <= 2750
     assert [sum(len(g.questions) for g in s.groups) for s in checked.sections] == [13, 13, 14]
-    assert [q.number for s in checked.sections for g in s.groups for q in g.questions] == list(
-        range(1, 41)
-    )
+    questions = [q for s in checked.sections for g in s.groups for q in g.questions]
+    assert [q.number for q in questions] == list(range(1, 41))
+    assert {q.status for q in questions} == {"validated"}
+    # The copied rows still hold gradable keys and quotes at the stored offsets.
+    for content in checked.sections:
+        paragraphs = {p.label: p.text for t in content.passage.texts for p in t.paragraphs}
+        for question in (q for g in content.groups for q in g.questions):
+            evidence = question.evidence
+            assert isinstance(evidence, TextEvidence)
+            text = paragraphs[evidence.paragraph]
+            assert text[evidence.start_char : evidence.end_char] == evidence.quote
 
 
 def test_retry(monkeypatch: pytest.MonkeyPatch) -> None:

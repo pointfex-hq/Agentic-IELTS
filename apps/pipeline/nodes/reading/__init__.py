@@ -9,6 +9,7 @@ from . import (
     extract_keys_evidence,
     generate_questions,
     plan_passage,
+    save_to_bank,
     verify_evidence,
     write_passage,
 )
@@ -20,4 +21,5 @@ NODE_REGISTRY: dict[str, Callable[..., ReadingGenerationState]] = {
     "generate_questions": generate_questions.generate_questions,
     "extract_keys_evidence": extract_keys_evidence.extract_keys_evidence,
     "verify_evidence": verify_evidence.verify_evidence,
+    "save_to_bank": save_to_bank.save_to_bank,
 }

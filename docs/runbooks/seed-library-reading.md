@@ -4,7 +4,7 @@ Run these commands from the repository root with Python 3.12 and uv. Use a devel
 
 ## Check the pipeline offline
 
-Run `make setup` once. The focused smoke tests use `FakeLLMClient` and need neither a database nor a provider key.
+Run `make setup` once. The focused smoke tests use `FakeLLMClient` and need no provider key. `test_draft` also needs PostgreSQL (`make db-up` and `DATABASE_URL`) and is skipped without it. Its writes are rolled back.
 
 ```sh
 uv run pytest -q apps/pipeline/tests/test_reading_pipeline_smoke.py
@@ -12,9 +12,9 @@ uv run listening-gen reading section --exam-type academic --section 1 --fake
 uv run listening-gen reading section --exam-type general --section 2 --fake
 ```
 
-The CLI examples exercise the section entry point. With no canned responses they can return a stub status. Unset `DATABASE_URL` for in-memory CLI checkpoints. The tests supply canned responses, exercise both three-section blueprints, check retry feedback and validate the assembled content against `ReadingTestContent`.
+The CLI examples exercise the section entry point. With no canned responses they can return a stub status. Unset `DATABASE_URL` for in-memory CLI checkpoints. The tests supply canned responses, exercise both three-section blueprints, check retry feedback, save and assemble the sections with the real R-23 code and validate the stored test against `ReadingTestContent`.
 
-At the R-24 base revision, R-21 evidence verification, R-22 solver validation and R-23 bank writes and assembly are pending. The smoke suite checks quote offsets, grades canned answers and builds the draft in memory at these boundaries. It does not prove database persistence. The live runner refuses incomplete registries before spending money.
+R-22 solver validation may still be pending. The live runner refuses incomplete registries before spending money.
 
 ## Prepare a manual live run
 
@@ -30,7 +30,13 @@ uv run python apps/pipeline/scripts/reading_live_run.py --help
 uv run python apps/pipeline/scripts/reading_live_run.py --exam-type academic --section 1
 ```
 
-This manual `llm-live` command refuses CI execution. The preview uses the configured provider and incurs charges. It pauses before the bank write. Budget accounting still writes to PostgreSQL. Adding `--save` starts a **new paid run** and persists the section only after the solver passes.
+This manual `llm-live` command refuses CI execution. The preview uses the configured provider and incurs charges. It pauses before the bank write. Budget accounting still writes to PostgreSQL. Adding `--save` starts a **new paid run** and persists the section only after the solver passes. It prints a `run_id` first, and the `section_id` once the section is saved.
+
+A `--save` run keeps a checkpoint in PostgreSQL after every step. If it stops for any reason, such as a lost connection or the daily budget, do not start again. Continue it, and only the unfinished steps are paid for:
+
+```sh
+uv run python apps/pipeline/scripts/reading_live_run.py --resume RUN_ID
+```
 
 ## Build one draft test
 
@@ -41,7 +47,7 @@ uv run pytest -q 'apps/pipeline/tests/test_reading_pipeline_smoke.py::test_draft
 uv run pytest -q 'apps/pipeline/tests/test_reading_pipeline_smoke.py::test_draft[general]'
 ```
 
-For a database draft, first check that R-23 has installed the assembly command. Stop if the help command fails. Choose one exam type for all three sections.
+For a database draft, choose one exam type for all three sections.
 
 ```sh
 uv run listening-gen reading assemble --help
@@ -50,7 +56,13 @@ for section in 1 2 3; do
 done
 ```
 
-Record the three validated section IDs from the bank. Supply them in section order to `uv run listening-gen reading assemble` using the argument format shown by R-23's help. The current baseline has no assembly CLI or confirmed ID flag. Check for one Reading draft with 13, 13 and 14 questions numbered 1–40, and 2,150–2,750 passage words in total. Leave publication to human review.
+Take the three printed `section_id` values, or find them again with `uv run listening-gen status`, and assemble them:
+
+```sh
+uv run listening-gen reading assemble --sections SECTION_1 SECTION_2 SECTION_3
+```
+
+A refusal lists every broken rule and changes nothing. A section can be used in one test only. Assembly copies the three sections into the new draft. The three single-section drafts stay in the bank as the record of each run: review the assembled draft, not those. Check for one Reading draft with 13, 13 and 14 questions numbered 1–40, and 2,150–2,750 passage words in total. Leave publication to human review.
 
 ## Interpret the output
 
