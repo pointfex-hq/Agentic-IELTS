@@ -79,3 +79,17 @@ export function evidenceWindow(evidence: Evidence): { startAt: number; loop: { s
   const start = Math.max(0, evidence.start_s - EVIDENCE_PADDING_S);
   return { startAt: start, loop: { start, end: evidence.end_s + EVIDENCE_PADDING_S } };
 }
+
+/**
+ * `TextEvidence` offsets as a `[start, end)` range of the JavaScript string `text`.
+ *
+ * The API counts Unicode code points (Python), while JavaScript counts UTF-16 units, so one emoji
+ * moves every later offset by one. An end after the text is cut to the text; returns null when
+ * nothing of the text is left to mark.
+ */
+export function codePointRange(text: string, start: number, end: number): [number, number] | null {
+  const points = Array.from(text);
+  if (start < 0 || start >= points.length || end <= start) return null;
+  const from = points.slice(0, start).join("").length;
+  return [from, from + points.slice(start, end).join("").length];
+}

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { components } from "@/lib/api/schema";
-import { progressFixture, readingResultFixture, readingTestFixtures, testFixture, userFixture } from "./fixtures";
+import { progressFixture, readingFeedbackFixture, readingResultFixture, readingTestFixtures, testFixture, userFixture } from "./fixtures";
 import { academicReadingFixture, generalReadingFixture } from "./reading-fixture";
 
 const proxy = "*/api/proxy/api/v1";
@@ -60,4 +60,7 @@ export const handlers = [
   http.post(`${proxy}/auth/refresh`, () => HttpResponse.json({ error: { code: "not_authenticated", message: "Sign in to continue." } }, { status: 401 })),
   // R-34: Reading result page.
   http.get(`${proxy}/attempts/:id/result`, () => HttpResponse.json(readingResultFixture)),
+  // R-35: Reading feedback page.
+  http.get(`${proxy}/attempts/:id`, ({ params }) => HttpResponse.json({ ...academicReadingFixture, id: String(params.id), status: "submitted" })),
+  http.get(`${proxy}/attempts/:id/feedback`, () => HttpResponse.json(readingFeedbackFixture)),
 ];

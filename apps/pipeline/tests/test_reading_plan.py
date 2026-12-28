@@ -188,6 +188,7 @@ def test_graph_runs_the_planner_and_a_second_run_starts_clean(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delitem(NODE_REGISTRY, "generate_questions")
+    monkeypatch.delitem(NODE_REGISTRY, "validate_solver")
     passage = PassageDraft(
         texts=[
             PassageText(heading=None, paragraphs=[Paragraph(label="A", text="river " * 700)]),

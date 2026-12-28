@@ -12,9 +12,9 @@ uv run listening-gen reading section --exam-type academic --section 1 --fake
 uv run listening-gen reading section --exam-type general --section 2 --fake
 ```
 
-The CLI examples exercise the section entry point. With no canned responses they can return a stub status. Unset `DATABASE_URL` for in-memory CLI checkpoints. The tests supply canned responses, exercise both three-section blueprints, check retry feedback, save and assemble the sections with the real R-23 code and validate the stored test against `ReadingTestContent`.
+The CLI examples exercise the section entry point. With no canned responses they can return a stub status. Unset `DATABASE_URL` for in-memory CLI checkpoints. The tests supply canned responses, exercise both three-section blueprints, check retry feedback, save and assemble the sections with the real pipeline nodes and validate the stored test against `ReadingTestContent`.
 
-R-22 solver validation may still be pending. The live runner refuses incomplete registries before spending money.
+All generation, validation and bank nodes are registered. The live runner refuses incomplete registries before spending money.
 
 ## Prepare a manual live run
 

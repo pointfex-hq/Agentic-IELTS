@@ -14,16 +14,13 @@ from alembic import command
 from alembic.config import Config
 from graphs.reading_generation import build_reading_graph
 from langchain_core.runnables import RunnableConfig
-from pydantic import BaseModel
-from reading_models import ReadingGenerationState, SolverValidation
+from reading_models import ReadingGenerationState
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from listening_core.db.models import GenerationRun, ListeningTest, Section
 from listening_core.db.session import database_engine
-from listening_core.grading.graders import grade_attempt
 from listening_core.llm.fake import FakeCall, FakeLLMClient
-from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.question_bank import (
     QuestionGroup,
     QuestionType,
@@ -46,7 +43,7 @@ else:
 
 ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii")
 SITES = ("harbour", "orchard", "meadow", "forest", "lake", "hill", "marsh", "quarry")
-FEEDBACK = "solver_mismatch on the first statement"
+FEEDBACK = "[solver_mismatch] Q1 (true_false_not_given 1 of "
 
 
 def _quote(i: int) -> str:
@@ -150,9 +147,23 @@ def _groups(state: ReadingGenerationState) -> list[QuestionGroup]:
     return groups
 
 
-# TODO(R-22): replace when merged with the registered solver and its response model.
-class _Answers(BaseModel):
-    answers: list[ChoiceAnswer | TextAnswer]
+def _solutions(call: FakeCall) -> dict[str, object]:
+    """Both solvers agree with ``_keys``. They see every group of the section in one call."""
+    groups = json.loads(call.user.split("<questions>")[1].split("</questions>")[0])
+    answers: list[dict[str, object]] = []
+    for group in groups:
+        kind = QuestionType(group["type"])
+        shape = "text" if is_text_answer(kind) else "choice"
+        for i, question in enumerate(group["questions"]):
+            answers.append(
+                {
+                    "number": question["number"],
+                    "answer": {shape: _answer(kind, i)},
+                    "reason": "The first sentence of the paragraph says so.",
+                    "ambiguous": False,
+                }
+            )
+    return {"answers": answers}
 
 
 def _run(
@@ -182,68 +193,27 @@ def _run(
     )
     saved: list[int] = []
 
-    # TODO(R-21): replace when merged. Check real R-20 offsets in the interim.
-    def verify(state: ReadingGenerationState) -> ReadingGenerationState:
-        assert state.passage
-        paragraphs = {p.label: p.text for t in state.passage.texts for p in t.paragraphs}
-        for group in _groups(state):
-            for question in group.questions:
-                evidence = question.evidence
-                assert isinstance(evidence, TextEvidence)
-                assert (
-                    paragraphs[evidence.paragraph][evidence.start_char : evidence.end_char]
-                    == evidence.quote
-                )
-        state.validation = SolverValidation(passed=True)
-        return state
+    def solve(call: FakeCall) -> dict[str, object]:
+        reply = _solutions(call)
+        attempt, second_run = divmod(
+            sum(c.schema_name == "SolverAnswers" for c in llm.calls) - 1, 2
+        )
+        if second_run and attempt < failures:
+            answers = reply["answers"]
+            assert isinstance(answers, list)
+            answers[0]["answer"] = {"choice": "FALSE"}  # the key is TRUE
+        return reply
 
-    def solve(state: ReadingGenerationState) -> ReadingGenerationState:
-        assert state.validation and state.validation.passed, state.validation
-        groups = _groups(state)
-        questions = [q for group in groups for q in group.questions]
-        answers = [
-            TextAnswer(text=_answer(g.type, i))
-            if is_text_answer(g.type)
-            else ChoiceAnswer(choice=_answer(g.type, i))
-            for g in groups
-            for i in range(len(g.questions))
-        ]
-        passed = True
-        for model in ("solver", "skeptic"):
-            if model == "skeptic" and state.retry_count < failures:
-                answers[0] = ChoiceAnswer(choice="FALSE")
-            llm.add(_Answers, _Answers(answers=answers))
-            reply = llm.generate_structured(
-                _Answers,
-                model,
-                json.dumps([q.prompt for q in questions]),
-                model=model,
-                temperature=0,
-                max_tokens=1000,
-            )
-            grades = grade_attempt(
-                groups, {q.id: a for q, a in zip(questions, reply.answers, strict=True)}
-            )
-            passed &= all(g.is_correct for g in grades)
-        state.validation = SolverValidation(passed=passed, feedback=[] if passed else [FEEDBACK])
-        return state
+    llm.add("SolverAnswers", solve)
 
     def save(state: ReadingGenerationState) -> ReadingGenerationState:
         assert state.validation and state.validation.passed
-        for group in _groups(state):
-            for question in group.questions:
-                question.status = "validated"
+        assert {q.status for group in _groups(state) for q in group.questions} == {"validated"}
         saved.append(state.section_no)
         return state
 
-    if "verify_evidence" not in NODE_REGISTRY:
-        monkeypatch.setitem(NODE_REGISTRY, "verify_evidence", verify)
-    monkeypatch.setitem(NODE_REGISTRY, "validate_solver", solve)
     if bank is None:
         monkeypatch.setitem(NODE_REGISTRY, "save_to_bank", save)
-    else:
-        # TODO(R-22): drop when merged. The stand-in solver above sets no question status.
-        monkeypatch.setitem(NODE_REGISTRY, "validate_solver", lambda s: _with_status(solve(s)))
     graph = build_reading_graph(llm=llm, session_factory=bank)
     config: RunnableConfig = {"configurable": {"thread_id": f"reading:{run_id}"}}
     result = ReadingGenerationState.model_validate(
@@ -251,18 +221,11 @@ def _run(
     )
     assert result.retry_count == min(2, failures)
     assert saved == ([] if failures == 3 or bank else [section])
-    assert sum(c.schema_name == "_Answers" for c in llm.calls) == 2 * (result.retry_count + 1)
+    assert sum(c.schema_name == "SolverAnswers" for c in llm.calls) == 2 * (result.retry_count + 1)
     if failures:
         writers = [c for c in llm.calls if c.schema_name == "GeneratedGroup"]
         assert FEEDBACK not in writers[0].user and FEEDBACK in writers[-1].user
     return result
-
-
-def _with_status(state: ReadingGenerationState) -> ReadingGenerationState:
-    for group in _groups(state):
-        for question in group.questions:
-            question.status = "validated"
-    return state
 
 
 @pytest.fixture
@@ -305,6 +268,13 @@ def test_draft(
         copies = session.scalars(select(Section.id).where(Section.test_id == test_id)).all()
         sources, _ = assembly._load(session, copies)
         sections = [assembly._content(source) for source in sources]
+        rows = [question for source in sources for question in source.questions]
+    # What the review tool and the approve endpoint read.
+    for row in rows:
+        assert row.validation is not None
+        assert row.validation["passed"] is True and row.validation["reject_reason"] is None
+        assert row.validation["solver_answers"].keys() == {"solver", "solver_skeptic"}
+        assert row.prompt_versions.keys() >= {"keys_evidence", "solver", "solver_skeptic"}
     assert (draft.module, draft.status, draft.exam_type) == ("reading", "draft", exam)
     checked = ReadingTestContent(title=draft.title, exam_type=exam, sections=sections)
     assert 2150 <= sum(s.passage.word_count for s in checked.sections) <= 2750

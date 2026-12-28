@@ -324,6 +324,10 @@ def _short(state: ReadingGenerationState) -> None:
     state.groups = state.groups[:1]
 
 
+def _empty(state: ReadingGenerationState) -> None:
+    state.passage, state.groups = None, []
+
+
 def _wrong_section(state: ReadingGenerationState) -> None:
     state.section_no = 2
 
@@ -334,6 +338,7 @@ def _wrong_section(state: ReadingGenerationState) -> None:
         (_unvalidated, "validated questions"),
         (_rejected, "passed solver validation"),
         (_short, r"\[question_count\]"),
+        (_empty, "checked passage"),
         (_wrong_section, "same exam type and section"),
     ],
 )
@@ -516,6 +521,15 @@ def test_assemble_command(sessions: Sessions, capsys: pytest.CaptureFixture[str]
     with pytest.raises(SystemExit) as error:
         cli.main(["reading", "assemble", "--sections", "one"])
     assert error.value.code == 2
+
+
+def test_fake_section_command_saves_nothing(
+    sessions: Sessions, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = ["reading", "section", "--fake", "--exam-type", "academic", "--section", "1"]
+    assert cli.main(args) == 0
+    assert "status=validated" in capsys.readouterr().out
+    assert _row_counts(sessions) == [0, 0, 0, 0, 0]
 
 
 # --------------------------------------------------------------------------- paid runs
