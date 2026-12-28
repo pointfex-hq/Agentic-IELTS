@@ -1,9 +1,12 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ScrollRegion } from "@/components/scroll-region";
 
-import { questionRangeLabel, type QuestionRendererProps } from "../types";
+import { questionRangeLabel, type Question, type QuestionRendererProps } from "../types";
 import { GroupInstructions } from "./group-instructions";
 import { CompletionInput } from "./text-input";
+
+/** `renderSlot` replaces the text input at every placeholder, for example with a select. */
+type TemplateProps = QuestionRendererProps & { renderSlot?: (question: Question) => ReactNode };
 
 const placeholder = /{{Q:([^}]+)}}/g;
 
@@ -15,7 +18,12 @@ function safeMarkdownText(text: string, key: string): ReactNode[] {
   return text.split("**").map((part, index) => index % 2 === 1 ? <strong key={`${key}-${index}`}>{part}</strong> : part);
 }
 
-function inlineContent(text: string, props: QuestionRendererProps): ReactNode[] {
+function slotControl(question: Question, props: TemplateProps) {
+  if (props.renderSlot) return <Fragment key={question.id}>{props.renderSlot(question)}</Fragment>;
+  return <CompletionInput key={question.id} question={question} answers={props.answers} onChange={props.onChange} disabled={props.disabled} />;
+}
+
+function inlineContent(text: string, props: TemplateProps): ReactNode[] {
   const parts: ReactNode[] = [];
   let cursor = 0;
   let match: RegExpExecArray | null;
@@ -26,7 +34,7 @@ function inlineContent(text: string, props: QuestionRendererProps): ReactNode[] 
     if (!placeholderQuestion) {
       parts.push(<span key={`missing-${match.index}`} className="rounded bg-red-100 px-1 text-red-800" role="alert">Missing question</span>);
     } else {
-      parts.push(<CompletionInput key={placeholderQuestion.id} question={placeholderQuestion} answers={props.answers} onChange={props.onChange} disabled={props.disabled} />);
+      parts.push(slotControl(placeholderQuestion, props));
     }
     cursor = placeholder.lastIndex;
   }
@@ -40,7 +48,7 @@ function unplacedQuestions(template: string, group: QuestionRendererProps["group
   return group.questions.filter((question) => !placed.has(question.id));
 }
 
-function TemplateBody({ template, props, flowChart }: { template: string; props: QuestionRendererProps; flowChart?: boolean }) {
+function TemplateBody({ template, props, flowChart }: { template: string; props: TemplateProps; flowChart?: boolean }) {
   const lines = template.split("\n");
   const isTable = lines.some((line) => line.trim().startsWith("|"));
 
@@ -81,12 +89,19 @@ function TemplateBody({ template, props, flowChart }: { template: string; props:
   return <div className="space-y-2">{lines.filter(Boolean).map(renderTextLine)}</div>;
 }
 
-export function TemplateCompletion(props: QuestionRendererProps) {
+/** The group template with a control at every placeholder, then the controls it does not place. */
+export function TemplateContent(props: TemplateProps) {
   const template = props.group.template;
   const unplaced = template ? unplacedQuestions(template, props.group) : props.group.questions;
+  return <>
+    {template ? <TemplateBody template={template} props={props} flowChart={props.group.type === "flow_chart_completion"} /> : <p role="alert" className="rounded border border-line p-3 text-muted">This completion question has no template.</p>}
+    {unplaced.map((question) => <p key={question.id}>{slotControl(question, props)}</p>)}
+  </>;
+}
+
+export function TemplateCompletion(props: QuestionRendererProps) {
   return <section className="space-y-3" aria-label={questionRangeLabel(props.group)}>
     <GroupInstructions group={props.group} />
-    {template ? <TemplateBody template={template} props={props} flowChart={props.group.type === "flow_chart_completion"} /> : <p role="alert" className="rounded border border-line p-3 text-muted">This completion question has no template.</p>}
-    {unplaced.map((question) => <p key={question.id}><CompletionInput question={question} answers={props.answers} onChange={props.onChange} disabled={props.disabled} /></p>)}
+    <TemplateContent {...props} />
   </section>;
 }

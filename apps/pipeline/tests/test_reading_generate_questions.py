@@ -293,7 +293,7 @@ def test_graph_retry_and_checkpoint(monkeypatch: pytest.MonkeyPatch) -> None:
         result = next(results) or SolverValidation(passed=True)
         return state.model_copy(update={"validation": result})
 
-    for name in ("plan_passage", "write_passage", "check_passage"):
+    for name in ("plan_passage", "write_passage", "check_passage", "extract_keys_evidence"):
         monkeypatch.delitem(NODE_REGISTRY, name)
     monkeypatch.setitem(NODE_REGISTRY, "validate_solver", validate)
     llm = FakeLLMClient({"GeneratedGroup": _group})

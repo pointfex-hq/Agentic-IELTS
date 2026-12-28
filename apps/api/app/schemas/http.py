@@ -15,7 +15,7 @@ from listening_core.schemas.answers import ChoiceAnswer, TextAnswer
 from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import GradeResult
 from listening_core.schemas.question_bank import Evidence, GroupPublic, QuestionType, TextEvidence
-from listening_core.schemas.reading import PassagePublic
+from listening_core.schemas.reading import PassagePublic, ReadingExplanation
 
 Mode = Literal["exam", "practice"]
 Module = Literal["listening", "reading"]
@@ -323,7 +323,9 @@ class Result(SubmitResult):
 
 class FeedbackItem(BaseModel):
     question_id: UUID
-    explanation: Explanation | None
+    # Listening or Reading (§R6). Both forbid extra fields and each requires its own ``where_in_*``,
+    # so stored data matches exactly one of them.
+    explanation: Explanation | ReadingExplanation | None
 
 
 class Feedback(BaseModel):

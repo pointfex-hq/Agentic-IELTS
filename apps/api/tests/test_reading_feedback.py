@@ -6,14 +6,19 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from pydantic import BaseModel
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pydantic import BaseModel, ValidationError
 
 from app.deps import Cursor
+from app.routers.results import feedback_queue
+from app.schemas.http import FeedbackItem
 from app.services.feedback import explainer as explainer_module
 from app.services.feedback import tagging
 from app.services.feedback.explainer import (
@@ -35,10 +40,12 @@ from app.services.feedback.tagging import ReadingTagClassification, tag_answers
 from app.services.feedback.worker import FeedbackWorker, Transaction
 from listening_core.llm.budget import LearnerFallbackError
 from listening_core.llm.fake import FakeCall, FakeLLMClient
-from listening_core.schemas.feedback import ErrorTag
+from listening_core.schemas.feedback import ErrorTag, Explanation
 from listening_core.schemas.grading import ReasonCode
 from listening_core.schemas.question_bank import Option, QuestionType, TextEvidence, WordLimit
 from listening_core.schemas.reading import Paragraph, ReadingExplanation
+
+from .conftest import as_user
 
 MODEL = "explainer-model"
 # TODO(R-04): use the Reading fixture test when merged.
@@ -464,9 +471,8 @@ def _insert(db: Cursor, sql: str, values: tuple[Any, ...]) -> UUID:
     return UUID(str(row["id"]))
 
 
-@pytest.fixture
-def attempt(db: Cursor, make_user: Callable[[], UUID]) -> UUID:
-    """A submitted Reading attempt: Q1 TRUE for NOT_GIVEN, Q2 TRUE for FALSE, Q3 blank."""
+def _seed_test(db: Cursor) -> tuple[UUID, list[UUID]]:
+    """A published one-passage Reading test: Q1 is NOT_GIVEN, Q2 and Q3 are FALSE."""
     test = _insert(
         db,
         """INSERT INTO tests (title,status,blueprint,module,exam_type)
@@ -490,19 +496,8 @@ def attempt(db: Cursor, make_user: Callable[[], UUID]) -> UUID:
         VALUES (%s,1,'true_false_not_given','Agree?',%s,false)""",
         (section, json.dumps([option.model_dump() for option in TFNG_OPTIONS])),
     )
-    attempt_id = _insert(
-        db,
-        """INSERT INTO attempts (user_id,test_id,mode,section_nos,status,started_at)
-        VALUES (%s,%s,'practice','{1}','submitted',now())""",
-        (make_user(), test),
-    )
-    answers = [
-        (NOT_GIVEN, {"choice": "TRUE"}, "wrong"),
-        (TFNG, {"choice": "TRUE"}, "wrong"),
-        (TFNG, None, "blank"),
-    ]
-    for number, (context, response, reason) in enumerate(answers, start=1):
-        question = _insert(
+    questions = [
+        _insert(
             db,
             """INSERT INTO questions (test_id,group_id,number,prompt,correct_answer,
             accepted_answers,evidence,difficulty,status,prompt_versions)
@@ -516,6 +511,23 @@ def attempt(db: Cursor, make_user: Callable[[], UUID]) -> UUID:
                 context.evidence.model_dump_json(),
             ),
         )
+        for number, context in enumerate((NOT_GIVEN, TFNG, TFNG), start=1)
+    ]
+    return test, questions
+
+
+@pytest.fixture
+def attempt(db: Cursor, make_user: Callable[[], UUID]) -> UUID:
+    """A submitted Reading attempt: Q1 TRUE for NOT_GIVEN, Q2 TRUE for FALSE, Q3 blank."""
+    test, questions = _seed_test(db)
+    attempt_id = _insert(
+        db,
+        """INSERT INTO attempts (user_id,test_id,mode,section_nos,status,started_at)
+        VALUES (%s,%s,'practice','{1}','submitted',now())""",
+        (make_user(), test),
+    )
+    answers = [({"choice": "TRUE"}, "wrong"), ({"choice": "TRUE"}, "wrong"), (None, "blank")]
+    for question, (response, reason) in zip(questions, answers, strict=True):
         db.execute(
             """INSERT INTO answers (attempt_id,question_id,response,saved_at,is_correct,
             reason_code) VALUES (%s,%s,%s::jsonb,now(),false,%s)""",
@@ -605,3 +617,102 @@ def test_worker_gives_unreadable_evidence_the_fixed_text(
     assert rows[1]["prompt_version"] == UNAVAILABLE_VERSION
     broken = ReadingExplanation.model_validate(rows[1]["explanation"])
     assert "could not prepare" in broken.why_wrong
+
+
+# --------------------------------------------------------------------------- API
+
+
+def test_feedback_route_returns_reading_explanations(
+    client: TestClient, db: Cursor, tx: Transaction, make_user: Callable[[], UUID]
+) -> None:
+    """Submit through the API, then pending, an LLM text, the fallback and the fixed text."""
+    cast(FastAPI, client.app).dependency_overrides[feedback_queue] = lambda: Mock()
+    test, questions = _seed_test(db)
+    headers = as_user(make_user())
+    created = client.post(
+        "/api/v1/attempts",
+        json={"test_id": str(test), "mode": "practice", "section_nos": [1]},
+        headers=headers,
+    )
+    assert created.status_code == 200, created.text
+    attempt_id = UUID(created.json()["id"])
+    path = f"/api/v1/attempts/{attempt_id}"
+    for question in questions[:2]:  # Q3 stays blank
+        saved = client.put(
+            f"{path}/answers/{question}", json={"response": {"choice": "TRUE"}}, headers=headers
+        )
+        assert saved.status_code == 200, saved.text
+
+    early = client.get(f"{path}/feedback", headers=headers)
+    assert (early.status_code, early.json()["error"]["code"]) == (409, "attempt_not_submitted")
+    assert client.post(f"{path}/submit", headers=headers).status_code == 200
+    other = client.get(f"{path}/feedback", headers=as_user(make_user()))
+    assert (other.status_code, other.json()["error"]["code"]) == (403, "forbidden")
+
+    pending = client.get(f"{path}/feedback", headers=headers)
+    assert pending.status_code == 200
+    assert pending.json() == {
+        "status": "pending",
+        "items": [{"question_id": str(q), "explanation": None} for q in questions],
+    }
+
+    def tutor(call: FakeCall) -> ReadingExplanation:
+        """Explains Q1; the budget is gone for Q3 (Q2 never reaches the LLM)."""
+        return _tutor(call) if NOT_GIVEN.prompt["statement"] in call.user else _fail(call)
+
+    db.execute("UPDATE questions SET evidence='{\"broken\":1}' WHERE id=%s", (questions[1],))
+    fake = FakeLLMClient({"ReadingExplanation": tutor})
+    FeedbackWorker(Explainer(fake, model=MODEL), transaction=tx).process(attempt_id)
+    rows = _rows(db, attempt_id)
+    assert [(r["status"], r["prompt_version"]) for r in rows] == [
+        ("ready", READING_PROMPT_VERSION),
+        ("failed", UNAVAILABLE_VERSION),
+        ("ready", READING_FALLBACK_VERSION),
+    ]
+
+    ready = client.get(f"{path}/feedback", headers=headers)
+    assert ready.status_code == 200
+    body = ready.json()
+    assert body["status"] == "ready"
+    assert body["items"] == [
+        {"question_id": str(q), "explanation": row["explanation"]}
+        for q, row in zip(questions, rows, strict=True)
+    ]
+    explained, unavailable, fallback = (
+        ReadingExplanation.model_validate(item["explanation"]) for item in body["items"]
+    )
+    assert explained.where_in_passage == "See paragraph A."
+    assert explained.error_tag == ErrorTag.TFNG_CONFUSION
+    assert "could not prepare" in unavailable.why_wrong
+    assert TFNG.evidence.quote in fallback.where_in_passage
+
+
+SHARED = {"why_wrong": "Why.", "tip": "Tip.", "error_tag": "other"}
+
+
+@pytest.mark.parametrize(
+    ("where", "model"),
+    [("where_in_audio", Explanation), ("where_in_passage", ReadingExplanation)],
+)
+def test_feedback_item_keeps_the_stored_shape(where: str, model: type[BaseModel]) -> None:
+    stored = {"why_wrong": "Why.", where: "Here.", "tip": "Tip.", "error_tag": "other"}
+    item = FeedbackItem.model_validate({"question_id": uuid4(), "explanation": stored})
+    assert type(item.explanation) is model
+    # Same keys in the same order, nothing added: Listening bytes do not change.
+    assert item.model_dump_json() == json.dumps(
+        {"question_id": str(item.question_id), "explanation": stored}, separators=(",", ":")
+    )
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        SHARED,
+        {**SHARED, "where_in_audio": "Here.", "where_in_passage": "Here."},
+        {**SHARED, "where_in_passage": None},
+    ],
+    ids=["neither", "both", "null"],
+)
+def test_feedback_item_rejects_a_mixed_shape(stored: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        FeedbackItem.model_validate({"question_id": uuid4(), "explanation": stored})

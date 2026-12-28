@@ -10,6 +10,7 @@ import type { components } from "@/lib/api/schema";
 
 import { evidenceLineIndex, evidenceWindow, quoteRange } from "./evidence";
 import { feedbackQueryOptions, type FeedbackLang } from "./feedback-query";
+import { ReadingFeedback } from "./reading-feedback";
 
 type QuestionResult = components["schemas"]["QuestionResult"];
 type FeedbackItem = components["schemas"]["FeedbackItem"];
@@ -70,6 +71,37 @@ export function FeedbackScreen({ attemptId }: { attemptId: string }) {
     },
   });
 
+  const header = (
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 id="feedback-heading" className="text-display text-ink">Feedback</h1>
+        <p className="text-muted">Review the evidence behind each answer.</p>
+      </div>
+      <div role="group" aria-label="Feedback language" className="flex gap-2">
+        {(Object.keys(languages) as FeedbackLang[]).map((value) => (
+          <button
+            key={value}
+            type="button"
+            lang={value}
+            aria-pressed={lang === value}
+            onClick={() => setLang(value)}
+            className="rounded border border-line px-3 py-2 aria-pressed:bg-brand-soft"
+          >
+            {languages[value]}
+          </button>
+        ))}
+      </div>
+    </header>
+  );
+  if (attempt.data && result.data?.module === "reading") {
+    return (
+      <article className="space-y-6" aria-labelledby="feedback-heading">
+        {header}
+        <ReadingFeedback attempt={attempt.data} result={result.data} feedback={feedback} />
+      </article>
+    );
+  }
+
   if (attempt.isPending || result.isPending || feedback.isPending) return <FeedbackLoading />;
   if (attempt.isError || result.isError || feedback.isError) {
     return <p role="alert">We couldn’t load feedback. Please try again.</p>;
@@ -86,26 +118,7 @@ export function FeedbackScreen({ attemptId }: { attemptId: string }) {
 
   return (
     <article className="space-y-6" aria-labelledby="feedback-heading">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 id="feedback-heading" className="text-display text-ink">Feedback</h1>
-          <p className="text-muted">Review the evidence behind each answer.</p>
-        </div>
-        <div role="group" aria-label="Feedback language" className="flex gap-2">
-          {(Object.keys(languages) as FeedbackLang[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              lang={value}
-              aria-pressed={lang === value}
-              onClick={() => setLang(value)}
-              className="rounded border border-line px-3 py-2 aria-pressed:bg-brand-soft"
-            >
-              {languages[value]}
-            </button>
-          ))}
-        </div>
-      </header>
+      {header}
       {feedback.data.status === "pending" && (
         <div role="status" className="animate-pulse rounded-xl bg-slate-100 p-5">Preparing your explanations…</div>
       )}
@@ -175,7 +188,9 @@ function FeedbackCard({
             {explanation.error_tag.replaceAll("_", " ")}
           </span>
           <p className="mt-3">{explanation.why_wrong}</p>
-          <p className="mt-2 text-sm text-muted">{explanation.where_in_audio}</p>
+          <p className="mt-2 text-sm text-muted">
+            {"where_in_passage" in explanation ? explanation.where_in_passage : explanation.where_in_audio}
+          </p>
           <p className="mt-2 text-sm"><span className="font-semibold">Tip: </span>{explanation.tip}</p>
         </div>
       ) : (
