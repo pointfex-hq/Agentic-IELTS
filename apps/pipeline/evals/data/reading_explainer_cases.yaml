@@ -1,0 +1,1051 @@
+[
+  {
+    "id": "RE-TAG-SPELLING",
+    "synthetic": true,
+    "question_type": "sentence_completion",
+    "instructions": "Complete the sentence. Choose ONE WORD ONLY from the passage.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "After 1846 the mill could also produce ____ flour."
+    },
+    "correct_answer": "barley",
+    "accepted_answers": [
+      "barley"
+    ],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "the owner was soon able to grind barley as well as wheat",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "Rule tag; the LLM suggests another one.",
+    "learner_answer": "barly",
+    "reason_code": "spelling_near_miss",
+    "fake_reply": {
+      "why_wrong": "The word was found, but one letter is missing. The correct answer is \"barley\".",
+      "where_in_passage": "In paragraph B the owner starts to grind a second grain.",
+      "tip": "Copy the word letter by letter from the passage.",
+      "error_tag": "other"
+    },
+    "expected_tag": "spelling",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-PLURAL",
+    "synthetic": true,
+    "question_type": "sentence_completion",
+    "instructions": "Complete the sentence. Choose ONE WORD ONLY from the passage.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Flour was carried away from the mill by ____."
+    },
+    "correct_answer": "boat",
+    "accepted_answers": [
+      "boat"
+    ],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Flour left by boat, since the lane to the village was too soft for loaded carts.",
+      "role": "supports"
+    },
+    "distractor_note": "Carts could not use the lane.",
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "Rule tag for a wrong final s.",
+    "learner_answer": "boats",
+    "reason_code": "plural_mismatch",
+    "fake_reply": {
+      "why_wrong": "The passage uses the singular form. The correct answer is \"boat\".",
+      "where_in_passage": "Paragraph B says how the flour left the mill.",
+      "tip": "Copy the word with or without its final s, as printed.",
+      "error_tag": "other"
+    },
+    "expected_tag": "plural",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-WORD-LIMIT",
+    "synthetic": true,
+    "question_type": "sentence_completion",
+    "instructions": "Complete the sentence. Choose ONE WORD ONLY from the passage.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Flour was carried away from the mill by ____."
+    },
+    "correct_answer": "boat",
+    "accepted_answers": [
+      "boat"
+    ],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Flour left by boat, since the lane to the village was too soft for loaded carts.",
+      "role": "supports"
+    },
+    "distractor_note": "Carts could not use the lane.",
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "Rule tag for an answer that is too long.",
+    "learner_answer": "by boat",
+    "reason_code": "exceeds_word_limit",
+    "fake_reply": {
+      "why_wrong": "The instructions allow a single word. The correct answer is \"boat\".",
+      "where_in_passage": "Paragraph B says how the flour left the mill.",
+      "tip": "Read the word limit before you write.",
+      "error_tag": "other"
+    },
+    "expected_tag": "word_limit",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-BLANK",
+    "synthetic": true,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "It weighed less than the first one."
+      },
+      {
+        "key": "B",
+        "text": "It broke down less often."
+      },
+      {
+        "key": "C",
+        "text": "It could be made locally."
+      }
+    ],
+    "prompt": {
+      "stem": "What was one advantage of the wheel fitted in 1846?"
+    },
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Its iron replacement, fitted in 1846, was heavier but needed far less repair",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "Rule tag for a blank answer.",
+    "learner_answer": null,
+    "reason_code": "blank",
+    "fake_reply": {
+      "why_wrong": "A blank answer cannot score. The correct answer is B (It broke down less often.).",
+      "where_in_passage": "Paragraph B compares the two wheels.",
+      "tip": "Always write a guess, because a wrong guess costs nothing.",
+      "error_tag": "other"
+    },
+    "expected_tag": "blank",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-TFNG",
+    "synthetic": true,
+    "question_type": "true_false_not_given",
+    "instructions": "Do the following statements agree with the information in the passage?",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "TRUE",
+        "text": "The statement agrees with the information"
+      },
+      {
+        "key": "FALSE",
+        "text": "The statement contradicts the information"
+      },
+      {
+        "key": "NOT_GIVEN",
+        "text": "There is no information on this"
+      }
+    ],
+    "prompt": {
+      "stem": "The residents who bought the mill had worked there before."
+    },
+    "correct_answer": "NOT_GIVEN",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "C",
+      "quote": "a group of residents bought it and opened it to visitors",
+      "role": "anchor"
+    },
+    "distractor_note": "The passage does not say who the residents were.",
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "Rule tag: FALSE for NOT GIVEN.",
+    "learner_answer": "FALSE",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The passage says who bought the mill but nothing about their past jobs. The correct answer is NOT GIVEN.",
+      "where_in_passage": "Paragraph C only says that residents bought the building.",
+      "tip": "Ask first whether the text gives this information at all.",
+      "error_tag": "other"
+    },
+    "expected_tag": "tfng_confusion",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-TFNG-YNNG",
+    "synthetic": true,
+    "question_type": "yes_no_not_given",
+    "instructions": "Do the following statements agree with the views of the writer?",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "YES",
+        "text": "The statement agrees with the views of the writer"
+      },
+      {
+        "key": "NO",
+        "text": "The statement contradicts the views of the writer"
+      },
+      {
+        "key": "NOT_GIVEN",
+        "text": "It is impossible to say what the writer thinks about this"
+      }
+    ],
+    "prompt": {
+      "stem": "Amber lamps solve the whole problem."
+    },
+    "correct_answer": "NO",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "I welcome the change, although it is only a first step.",
+      "role": "contradicts"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "Street lamps are usually judged by how safe they make people feel, and seldom by what they do to other species. That is a mistake. Moths pollinate a large number of garden plants after dark, and a brightly lit road can keep them away from the flowers they would otherwise visit."
+      },
+      {
+        "label": "B",
+        "text": "Some councils have replaced white lamps with amber ones, which attract fewer insects. I welcome the change, although it is only a first step. Lamps that switch off between midnight and five would save money as well as moths, and residents of the towns that tried this quickly grew used to darker streets."
+      }
+    ],
+    "note": "Rule tag: NOT GIVEN for NO.",
+    "learner_answer": "NOT_GIVEN",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The writer does give an opinion here and calls the change a beginning. The correct answer is NO.",
+      "where_in_passage": "Paragraph B describes the change as a first step.",
+      "tip": "Look for words that limit an opinion, such as only.",
+      "error_tag": "other"
+    },
+    "expected_tag": "tfng_confusion",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-DISTRACTOR",
+    "synthetic": true,
+    "question_type": "sentence_completion",
+    "instructions": "Complete the sentence. Choose ONE WORD ONLY from the passage.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Flour was carried away from the mill by ____."
+    },
+    "correct_answer": "boat",
+    "accepted_answers": [
+      "boat"
+    ],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Flour left by boat, since the lane to the village was too soft for loaded carts.",
+      "role": "supports"
+    },
+    "distractor_note": "Carts could not use the lane.",
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The LLM chooses the tag.",
+    "learner_answer": "carts",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The passage mentions two kinds of transport, but one could not use the soft lane. The correct answer is \"boat\".",
+      "where_in_passage": "Paragraph B says how the flour left the mill.",
+      "tip": "Check why each detail is mentioned before you copy it.",
+      "error_tag": "distractor_trap"
+    },
+    "expected_tag": "distractor_trap",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-PARAPHRASE",
+    "synthetic": true,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "It weighed less than the first one."
+      },
+      {
+        "key": "B",
+        "text": "It broke down less often."
+      },
+      {
+        "key": "C",
+        "text": "It could be made locally."
+      }
+    ],
+    "prompt": {
+      "stem": "What was one advantage of the wheel fitted in 1846?"
+    },
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Its iron replacement, fitted in 1846, was heavier but needed far less repair",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The LLM chooses the tag.",
+    "learner_answer": "C",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The option says in other words that the wheel \"needed far less repair\". The correct answer is B (It broke down less often.).",
+      "where_in_passage": "Paragraph B compares the two wheels.",
+      "tip": "Look for the same meaning, not for the same words.",
+      "error_tag": "paraphrase_miss"
+    },
+    "expected_tag": "paraphrase_miss",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-MAIN-IDEA",
+    "synthetic": true,
+    "question_type": "matching_headings",
+    "instructions": "Choose the correct heading for the paragraph from the list of headings.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "i",
+        "text": "How sea water was put to work"
+      },
+      {
+        "key": "ii",
+        "text": "A stronger machine and new products"
+      },
+      {
+        "key": "iii",
+        "text": "From closure to a second life"
+      },
+      {
+        "key": "iv",
+        "text": "Why villagers opposed the project"
+      }
+    ],
+    "prompt": {
+      "item": "Paragraph C"
+    },
+    "correct_answer": "iii",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "C",
+      "quote": "Grinding ended in 1921, when a storm broke the gate",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The LLM chooses the tag.",
+    "learner_answer": "ii",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The paragraph moves from the end of the business to its reopening for visitors. The correct answer is iii (From closure to a second life).",
+      "where_in_passage": "Paragraph C covers the years after the storm.",
+      "tip": "Sum up the whole paragraph in a few words before you choose.",
+      "error_tag": "main_idea_miss"
+    },
+    "expected_tag": "main_idea_miss",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-OTHER",
+    "synthetic": true,
+    "question_type": "matching_information",
+    "instructions": "Which paragraph contains the following information?",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "Paragraph A"
+      },
+      {
+        "key": "B",
+        "text": "Paragraph B"
+      }
+    ],
+    "prompt": {
+      "item": "what happens when a tool is brought back too late"
+    },
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "a late return costs two pounds a day",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "Members may borrow up to four tools at a time. Small hand tools can be kept for two weeks, while electric tools must come back within three days."
+      },
+      {
+        "label": "B",
+        "text": "There is no charge for borrowing, but a late return costs two pounds a day. Please clean every tool before you bring it back; dirty items will not be accepted at the desk."
+      }
+    ],
+    "note": "The LLM finds no typical cause.",
+    "learner_answer": "A",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The cost of a late return is named directly. The correct answer is Paragraph B.",
+      "where_in_passage": "Paragraph B gives a price per day.",
+      "tip": "Scan for numbers when a question is about cost.",
+      "error_tag": "other"
+    },
+    "expected_tag": "other",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-TRUE-FALSE",
+    "synthetic": true,
+    "question_type": "true_false_not_given",
+    "instructions": "Do the following statements agree with the information in the passage?",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "TRUE",
+        "text": "The statement agrees with the information"
+      },
+      {
+        "key": "FALSE",
+        "text": "The statement contradicts the information"
+      },
+      {
+        "key": "NOT_GIVEN",
+        "text": "There is no information on this"
+      }
+    ],
+    "prompt": {
+      "stem": "The iron wheel weighed less than the elm one."
+    },
+    "correct_answer": "FALSE",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Its iron replacement, fitted in 1846, was heavier but needed far less repair",
+      "role": "contradicts"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "A TRUE/FALSE swap is not tfng_confusion.",
+    "learner_answer": "TRUE",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The passage says the opposite about the weight. The correct answer is FALSE.",
+      "where_in_passage": "Paragraph B calls the new wheel heavier.",
+      "tip": "Compare every adjective in the statement with the text.",
+      "error_tag": "distractor_trap"
+    },
+    "expected_tag": "distractor_trap",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-TAG-NOT-ALLOWED",
+    "synthetic": true,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "It weighed less than the first one."
+      },
+      {
+        "key": "B",
+        "text": "It broke down less often."
+      },
+      {
+        "key": "C",
+        "text": "It could be made locally."
+      }
+    ],
+    "prompt": {
+      "stem": "What was one advantage of the wheel fitted in 1846?"
+    },
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Its iron replacement, fitted in 1846, was heavier but needed far less repair",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "missed_signpost is a Listening tag, so it becomes other.",
+    "learner_answer": "C",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The passage says nothing about where the wheel was made. The correct answer is B (It broke down less often.).",
+      "where_in_passage": "Paragraph B compares the two wheels.",
+      "tip": "Look for the same meaning, not for the same words.",
+      "error_tag": "missed_signpost"
+    },
+    "expected_tag": "other",
+    "expected_fallback": null
+  },
+  {
+    "id": "RE-FALLBACK-LLM-ERROR",
+    "synthetic": true,
+    "question_type": "sentence_completion",
+    "instructions": "Complete the sentence. Choose ONE WORD ONLY from the passage.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Flour was carried away from the mill by ____."
+    },
+    "correct_answer": "boat",
+    "accepted_answers": [
+      "boat"
+    ],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Flour left by boat, since the lane to the village was too soft for loaded carts.",
+      "role": "supports"
+    },
+    "distractor_note": "Carts could not use the lane.",
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The LLM call fails.",
+    "learner_answer": "carts",
+    "reason_code": "wrong",
+    "fake_reply": null,
+    "expected_tag": "other",
+    "expected_fallback": "llm_error"
+  },
+  {
+    "id": "RE-FALLBACK-LLM-ERROR-RULE-TAG",
+    "synthetic": true,
+    "question_type": "sentence_completion",
+    "instructions": "Complete the sentence. Choose ONE WORD ONLY from the passage.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "After 1846 the mill could also produce ____ flour."
+    },
+    "correct_answer": "barley",
+    "accepted_answers": [
+      "barley"
+    ],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "the owner was soon able to grind barley as well as wheat",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The LLM call fails; the rule tag stays.",
+    "learner_answer": "barly",
+    "reason_code": "spelling_near_miss",
+    "fake_reply": null,
+    "expected_tag": "spelling",
+    "expected_fallback": "llm_error"
+  },
+  {
+    "id": "RE-FALLBACK-NAMES-LABEL",
+    "synthetic": true,
+    "question_type": "true_false_not_given",
+    "instructions": "Do the following statements agree with the information in the passage?",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "TRUE",
+        "text": "The statement agrees with the information"
+      },
+      {
+        "key": "FALSE",
+        "text": "The statement contradicts the information"
+      },
+      {
+        "key": "NOT_GIVEN",
+        "text": "There is no information on this"
+      }
+    ],
+    "prompt": {
+      "stem": "The residents who bought the mill had worked there before."
+    },
+    "correct_answer": "NOT_GIVEN",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "C",
+      "quote": "a group of residents bought it and opened it to visitors",
+      "role": "anchor"
+    },
+    "distractor_note": "The passage does not say who the residents were.",
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The reply names the wrong label; the rule tag stays.",
+    "learner_answer": "FALSE",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "It would be false only if the text denied it. The correct answer is NOT GIVEN.",
+      "where_in_passage": "Paragraph C only says that residents bought the building.",
+      "tip": "Ask first whether the text gives this information.",
+      "error_tag": "other"
+    },
+    "expected_tag": "tfng_confusion",
+    "expected_fallback": "names_wrong_answer"
+  },
+  {
+    "id": "RE-FALLBACK-OTHER-KEY",
+    "synthetic": true,
+    "question_type": "sentence_completion",
+    "instructions": "Complete the sentence. Choose ONE WORD ONLY from the passage.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Flour was carried away from the mill by ____."
+    },
+    "correct_answer": "boat",
+    "accepted_answers": [
+      "boat"
+    ],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Flour left by boat, since the lane to the village was too soft for loaded carts.",
+      "role": "supports"
+    },
+    "distractor_note": "Carts could not use the lane.",
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The reply states a second answer.",
+    "learner_answer": "road",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The lane was too soft. The correct answer is \"boat\".",
+      "where_in_passage": "Paragraph B says how the flour left the mill.",
+      "tip": "The right answer is \"lane\".",
+      "error_tag": "paraphrase_miss"
+    },
+    "expected_tag": "other",
+    "expected_fallback": "contradicts_answer_key"
+  },
+  {
+    "id": "RE-FALLBACK-NO-KEY",
+    "synthetic": true,
+    "question_type": "mcq_single",
+    "instructions": "Choose the correct letter, A, B or C.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "A",
+        "text": "It weighed less than the first one."
+      },
+      {
+        "key": "B",
+        "text": "It broke down less often."
+      },
+      {
+        "key": "C",
+        "text": "It could be made locally."
+      }
+    ],
+    "prompt": {
+      "stem": "What was one advantage of the wheel fitted in 1846?"
+    },
+    "correct_answer": "B",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Its iron replacement, fitted in 1846, was heavier but needed far less repair",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The reply never states the answer.",
+    "learner_answer": "C",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The passage compares the repairs of the two wheels.",
+      "where_in_passage": "Paragraph B compares the two wheels.",
+      "tip": "Look for the same meaning.",
+      "error_tag": "paraphrase_miss"
+    },
+    "expected_tag": "other",
+    "expected_fallback": "missing_correct_answer"
+  },
+  {
+    "id": "RE-FALLBACK-PARAGRAPH",
+    "synthetic": true,
+    "question_type": "sentence_completion",
+    "instructions": "Complete the sentence. Choose ONE WORD ONLY from the passage.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "Flour was carried away from the mill by ____."
+    },
+    "correct_answer": "boat",
+    "accepted_answers": [
+      "boat"
+    ],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "Flour left by boat, since the lane to the village was too soft for loaded carts.",
+      "role": "supports"
+    },
+    "distractor_note": "Carts could not use the lane.",
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The reply sends the learner to the wrong paragraph.",
+    "learner_answer": "carts",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "One kind of transport could not use the soft lane. The correct answer is \"boat\".",
+      "where_in_passage": "Paragraph A says how the flour left the mill.",
+      "tip": "Check why each detail is mentioned.",
+      "error_tag": "distractor_trap"
+    },
+    "expected_tag": "other",
+    "expected_fallback": "wrong_paragraph"
+  },
+  {
+    "id": "RE-FALLBACK-QUOTE",
+    "synthetic": true,
+    "question_type": "sentence_completion",
+    "instructions": "Complete the sentence. Choose ONE WORD ONLY from the passage.",
+    "word_limit": {
+      "max_words": 1,
+      "allow_number": false
+    },
+    "options": null,
+    "prompt": {
+      "label": "After 1846 the mill could also produce ____ flour."
+    },
+    "correct_answer": "barley",
+    "accepted_answers": [
+      "barley"
+    ],
+    "evidence": {
+      "paragraph": "B",
+      "quote": "the owner was soon able to grind barley as well as wheat",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The reply invents a quote.",
+    "learner_answer": "rice",
+    "reason_code": "wrong",
+    "fake_reply": {
+      "why_wrong": "The passage says \"the mill sold a new kind of grain\". The correct answer is \"barley\".",
+      "where_in_passage": "In paragraph B the owner starts to grind a second grain.",
+      "tip": "Look for the second grain.",
+      "error_tag": "paraphrase_miss"
+    },
+    "expected_tag": "other",
+    "expected_fallback": "quote_not_in_passage"
+  },
+  {
+    "id": "RE-FALLBACK-MARKING-RULE",
+    "synthetic": true,
+    "question_type": "matching_headings",
+    "instructions": "Choose the correct heading for the paragraph from the list of headings.",
+    "word_limit": null,
+    "options": [
+      {
+        "key": "i",
+        "text": "How sea water was put to work"
+      },
+      {
+        "key": "ii",
+        "text": "A stronger machine and new products"
+      },
+      {
+        "key": "iii",
+        "text": "From closure to a second life"
+      },
+      {
+        "key": "iv",
+        "text": "Why villagers opposed the project"
+      }
+    ],
+    "prompt": {
+      "item": "Paragraph C"
+    },
+    "correct_answer": "iii",
+    "accepted_answers": [],
+    "evidence": {
+      "paragraph": "C",
+      "quote": "Grinding ended in 1921, when a storm broke the gate",
+      "role": "supports"
+    },
+    "distractor_note": null,
+    "paragraphs": [
+      {
+        "label": "A",
+        "text": "The tide mill at Carrow stands on a narrow creek, two kilometres from the open sea. Twice a day the rising water filled a pond behind the building, and a gate held it there until the creek was low enough for the wheel to turn. Because the timetable followed the moon rather than the sun, millers often started work in the middle of the night."
+      },
+      {
+        "label": "B",
+        "text": "The first wheel was made of elm and lasted for about thirty years. Its iron replacement, fitted in 1846, was heavier but needed far less repair, and the owner was soon able to grind barley as well as wheat. Flour left by boat, since the lane to the village was too soft for loaded carts."
+      },
+      {
+        "label": "C",
+        "text": "Grinding ended in 1921, when a storm broke the gate and the owner could not afford a new one. The building was used to store fishing nets until a group of residents bought it and opened it to visitors. Today volunteers run the wheel on the first Sunday of each month."
+      }
+    ],
+    "note": "The answer is not an option, so the LLM is not asked.",
+    "learner_answer": "ix",
+    "reason_code": "invalid_option",
+    "fake_reply": null,
+    "expected_tag": "other",
+    "expected_fallback": "marking_rule"
+  }
+]

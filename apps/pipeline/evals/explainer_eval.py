@@ -8,6 +8,9 @@ exact Rule Book snippets). Production also never asks the LLM about a reused let
 answer that is not an option (it uses its fixed template), while this eval does. Live
 explainer scores therefore measure a slightly weaker prompt than learners receive until
 shared prompt rendering is moved into ``libs/core`` as a separate follow-up.
+
+The Reading half (R-25) has the same limit: ``check_reading_reply`` and ``reading_rule_tag`` are
+simplified mirrors of ``Explainer.explain_reading`` (R-26), so a change there needs one here.
 """
 
 import json
@@ -17,10 +20,10 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from string import Template
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid5
 
-from pydantic import TypeAdapter
+from pydantic import BaseModel, ConfigDict, TypeAdapter
 from rapidfuzz import fuzz
 
 from evals.schemas import (
@@ -29,20 +32,30 @@ from evals.schemas import (
     ExplainerMetrics,
     JudgeVerdict,
 )
+from evals.validator_eval import ReadingCase
 from listening_core.grading.normalize import normalize
 from listening_core.grading.text_match import match_text
 from listening_core.llm.client import StructuredLLM
-from listening_core.llm.fake import FakeCall, FakeLLMClient
-from listening_core.schemas.feedback import Explanation
-from listening_core.schemas.question_bank import is_text_answer
+from listening_core.llm.fake import FakeCall, FakeLLMClient, FakeLLMMissingResponseError
+from listening_core.reading.quotes import normalize_for_match
+from listening_core.schemas.feedback import ErrorTag, Explanation
+from listening_core.schemas.grading import ReasonCode
+from listening_core.schemas.question_bank import (
+    NOT_GIVEN_OPTION_KEYS,
+    QuestionType,
+    is_text_answer,
+)
+from listening_core.schemas.reading import ReadingExplanation
 from listening_core.schemas.transcript import Segment, Transcript
 from listening_core.transcripts import DEFAULT_WINDOW_PAD_S, full_text, get_window
 
 DEFAULT_EXPLAINER_DATA = Path(__file__).with_name("data") / "explainer_cases.yaml"
+DEFAULT_READING_EXPLAINER_DATA = DEFAULT_EXPLAINER_DATA.with_name("reading_explainer_cases.yaml")
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _EXPLAIN_PROMPT_FILE = (
     _REPO_ROOT / "apps" / "api" / "app" / "services" / "feedback" / "prompts" / "explain.v2.md"
 )
+_READING_PROMPT_FILE = _EXPLAIN_PROMPT_FILE.with_name("reading_explainer.v1.md")
 _NAMESPACE = UUID("31b0e1bc-53a4-4f17-9d1a-88b6d5a20044")
 
 EXPLAINER_TEMPERATURE = 0.3  # MASTER_CONTEXT §10
@@ -142,17 +155,17 @@ def load_explainer_cases(path: Path = DEFAULT_EXPLAINER_DATA) -> list[ExplainerC
 
 
 @cache
-def _load_explain_prompt() -> tuple[str, Template, Template]:
-    content = _EXPLAIN_PROMPT_FILE.read_text(encoding="utf-8")
+def _load_explain_prompt(path: Path = _EXPLAIN_PROMPT_FILE) -> tuple[str, Template, Template]:
+    content = path.read_text(encoding="utf-8")
     match = _FRONT_MATTER.match(content)
     if match is None:
-        raise ValueError(f"{_EXPLAIN_PROMPT_FILE.name} must start with front matter")
+        raise ValueError(f"{path.name} must start with front matter")
     header = dict(_HEADER_FIELD.findall(match.group("header")))
     if "name" not in header or not header.get("version", "").isdecimal():
-        raise ValueError(f"{_EXPLAIN_PROMPT_FILE.name} front matter needs name and version")
+        raise ValueError(f"{path.name} front matter needs name and version")
     body = match.group("body")
     if body.count(_USER_MARKER) != 1:
-        raise ValueError(f"{_EXPLAIN_PROMPT_FILE.name} needs one user-prompt marker")
+        raise ValueError(f"{path.name} needs one user-prompt marker")
     system, user = body.split(_USER_MARKER)
     version_tag = f"{header['name']}.v{header['version']}"
     return version_tag, Template(system.strip()), Template(user.strip())
@@ -555,3 +568,275 @@ def _time_range(start_s: float, end_s: float) -> str:
 
 def _rate(numerator: int, denominator: int) -> float:
     return round(numerator / denominator, 4) if denominator else 0.0
+
+
+# --------------------------------------------------------------------------- Reading (§R10, R-25)
+
+MAX_READING_QUOTE_WORDS = 12
+MIN_CHECKED_QUOTE_WORDS = 4  # shorter quoted bits are answers or labels
+
+_READING_RULE_TAGS: Mapping[ReasonCode, ErrorTag] = {
+    ReasonCode.SPELLING_NEAR_MISS: ErrorTag.SPELLING,
+    ReasonCode.PLURAL_MISMATCH: ErrorTag.PLURAL,
+    ReasonCode.EXCEEDS_WORD_LIMIT: ErrorTag.WORD_LIMIT,
+    ReasonCode.BLANK: ErrorTag.BLANK,
+}
+_READING_LLM_TAGS = (
+    ErrorTag.DISTRACTOR_TRAP,
+    ErrorTag.PARAPHRASE_MISS,
+    ErrorTag.MAIN_IDEA_MISS,
+    ErrorTag.OTHER,
+)
+READING_TAGS = (*_READING_RULE_TAGS.values(), ErrorTag.TFNG_CONFUSION, *_READING_LLM_TAGS)
+
+ReadingFallbackReason = Literal[
+    "marking_rule",
+    "llm_error",
+    "empty_field",
+    "too_long",
+    "missing_correct_answer",
+    "contradicts_answer_key",
+    "names_wrong_answer",
+    "wrong_paragraph",
+    "quote_not_in_passage",
+]
+
+_CURLY_QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"'})
+_OTHER_CLAIM = re.compile(
+    r"\b(?:correct|right)\s+answers?\b|\banswers?\s+(?:is|are|was|were)\s*:?\s*\"", re.IGNORECASE
+)
+_PARAGRAPH_REF = re.compile(r"\bparagraphs?\s+([A-Z])\b", re.IGNORECASE)
+_QUOTED = re.compile(r'"([^"\n]+)"')
+
+
+class ReadingExplainerCase(ReadingCase):
+    """A wrong or blank answer with the reply of the LLM and what the learner must get."""
+
+    learner_answer: str | None
+    reason_code: ReasonCode
+    fake_reply: ReadingExplanation | None  # None: the LLM call fails
+    expected_tag: ErrorTag
+    expected_fallback: ReadingFallbackReason | None = None
+
+
+class ReadingOutcome(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tag: ErrorTag
+    fallback_reason: ReadingFallbackReason | None
+
+
+class ReadingExplainerFailure(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    case_id: str
+    expected: ReadingOutcome
+    actual: ReadingOutcome
+    detail: str
+
+
+class TagCount(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    total: int
+    passed: int
+
+
+class ReadingExplainerMetrics(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    total: int
+    passed: int  # the expected tag, and the expected fallback or none
+    pass_rate: float
+    fallback_rate: float  # cases that end in the template instead of the LLM text
+    fallback_reasons: dict[ReadingFallbackReason, int]
+    by_tag: dict[ErrorTag, TagCount]
+    prompt_version: str
+    failures: list[ReadingExplainerFailure]
+
+
+def load_reading_explainer_cases(
+    path: Path = DEFAULT_READING_EXPLAINER_DATA,
+) -> list[ReadingExplainerCase]:
+    return TypeAdapter(list[ReadingExplainerCase]).validate_json(path.read_bytes())
+
+
+def reading_answer_sentence(case: ReadingExplainerCase) -> str:
+    """The one sentence that may state the answer. Production writes it the same way."""
+    key = case.correct_answer
+    if is_text_answer(case.question_type):
+        shown = f'"{key}"'
+    elif case.question_type in NOT_GIVEN_OPTION_KEYS:
+        shown = key.replace("_", " ")
+    elif case.question_type == QuestionType.MATCHING_INFORMATION:
+        shown = f"Paragraph {key}"
+    else:
+        shown = f"{key} ({next(o.text for o in case.options or () if o.key == key)})"
+    return f"The correct answer is {shown}."
+
+
+def reading_rule_tag(case: ReadingExplainerCase) -> ErrorTag | None:
+    """The tag that code decides (§R10), or None when the LLM chooses it."""
+    if case.reason_code in _READING_RULE_TAGS:
+        return _READING_RULE_TAGS[case.reason_code]
+    answers = {case.learner_answer, case.correct_answer}
+    labels = NOT_GIVEN_OPTION_KEYS.get(case.question_type, frozenset())
+    if len(answers) == 2 and answers <= labels and "NOT_GIVEN" in answers:
+        return ErrorTag.TFNG_CONFUSION
+    return None
+
+
+def render_reading_explain_prompt(case: ReadingExplainerCase) -> tuple[str, str, str]:
+    """``reading_explainer.v1.md`` for one case, with the same simplified rulebook line as
+    ``render_explain_prompt``."""
+    version_tag, system_tmpl, user_tmpl = _load_explain_prompt(_READING_PROMPT_FILE)
+    labels = [p.label for p in case.paragraphs]
+    index = labels.index(case.evidence.paragraph)
+    window = case.paragraphs[max(0, index - 1) : index + 2]
+    others = [a for a in case.accepted_answers if a != case.correct_answer]
+    rule_tag = reading_rule_tag(case)
+    allowed = ", ".join(sorted(_READING_LLM_TAGS))
+    user = user_tmpl.substitute(
+        question_type=case.question_type.value,
+        instructions=case.instructions,
+        word_limit=f"{case.word_limit.max_words} word(s)" if case.word_limit else "(none)",
+        question=json.dumps(next(iter(case.prompt.values())), ensure_ascii=False),
+        options="\n".join(f"{o.key}: {o.text}" for o in case.options or ()) or "(none)",
+        learner_answer=json.dumps(case.learner_answer) if case.learner_answer else "(blank)",
+        reason_code=case.reason_code.value,
+        answer_sentence=reading_answer_sentence(case),
+        accepted_answers=", ".join(json.dumps(a) for a in others) or "(none)",
+        evidence_paragraph=case.evidence.paragraph,
+        evidence_role=case.evidence.role,
+        evidence_quote=json.dumps(case.evidence.quote, ensure_ascii=False),
+        distractor_note=case.distractor_note or "(none)",
+        rulebook=f"Reason code: {case.reason_code.value}",
+        error_tag=rule_tag.value if rule_tag else f"(none: choose one of {allowed})",
+        passage_window="\n".join(f"[{p.label}] {p.text}" for p in window),
+    )
+    return version_tag, system_tmpl.substitute(language=_LANGUAGE_INSTRUCTIONS["en"]), user
+
+
+def check_reading_reply(
+    reply: ReadingExplanation, case: ReadingExplainerCase
+) -> ReadingFallbackReason | None:
+    """Why the reply is thrown away for the template, or None when the learner sees it."""
+    parts = (reply.why_wrong, reply.where_in_passage, reply.tip)
+    if any(not part.strip() for part in parts):
+        return "empty_field"
+    text = "\n".join(" ".join(part.translate(_CURLY_QUOTES).split()) for part in parts)
+    if len(text) > MAX_EXPLANATION_CHARS:
+        return "too_long"
+    sentence = reading_answer_sentence(case)
+    if sentence not in text:
+        return "missing_correct_answer"
+    rest = text.replace(sentence, " ")
+    if _OTHER_CLAIM.search(rest):
+        return "contradicts_answer_key"
+    if _names_wrong_reading_answer(rest, case):
+        return "names_wrong_answer"
+    if set(_PARAGRAPH_REF.findall(reply.where_in_passage)) != {case.evidence.paragraph}:
+        return "wrong_paragraph"
+    if not _reading_quotes_allowed(rest, case):
+        return "quote_not_in_passage"
+    return None
+
+
+def _names_wrong_reading_answer(text: str, case: ReadingExplainerCase) -> bool:
+    if _LEARNER_REFERENCE.search(text):
+        return True
+    if is_text_answer(case.question_type):
+        answer = (case.learner_answer or "").strip()
+        pattern = rf"(?<!\w){re.escape(answer)}(?!\w)"
+        return bool(answer) and re.search(pattern, text, re.IGNORECASE) is not None
+    wrong = [o.key for o in case.options or () if o.key != case.correct_answer]
+    if case.question_type in NOT_GIVEN_OPTION_KEYS:
+        # "no" is an ordinary word, so the label NO counts in capitals only.
+        labels = "|".join(k if k == "NO" else f"(?i:{k.replace('_', ' ')})" for k in wrong)
+        return re.search(rf"\b(?:{labels})\b", text) is not None
+    if case.question_type != QuestionType.MATCHING_INFORMATION:  # its options are paragraphs
+        text = _PARAGRAPH_REF.sub(" ", text)
+    return any(
+        _is_letter(match)
+        for key in wrong
+        for match in re.finditer(rf"(?<![\w']){re.escape(key)}(?![\w'])", text)
+    )
+
+
+def _reading_quotes_allowed(text: str, case: ReadingExplainerCase) -> bool:
+    task = (*case.prompt.values(), case.instructions, *(o.text for o in case.options or ()))
+    sources = [normalize_for_match(s) for s in (*(p.text for p in case.paragraphs), *task)]
+    for quote in _QUOTED.findall(text):
+        words = len(quote.split())
+        if words > MAX_READING_QUOTE_WORDS:
+            return False
+        needle = normalize_for_match(quote).strip(".,;:!? ")
+        if words >= MIN_CHECKED_QUOTE_WORDS and not any(needle in source for source in sources):
+            return False
+    return True
+
+
+def make_fake_reading_explainer_client(case: ReadingExplainerCase) -> FakeLLMClient:
+    """Returns ``case.fake_reply``. Without one the call raises, like a provider that is down."""
+    return FakeLLMClient({"ReadingExplanation": case.fake_reply} if case.fake_reply else {})
+
+
+def explain_reading_case(
+    case: ReadingExplainerCase, *, llm: FakeLLMClient | None = None
+) -> ReadingOutcome:
+    """The steps of ``Explainer.explain_reading`` for one case: tag and fallback reason."""
+    rule_tag = reading_rule_tag(case)
+
+    def fallback(reason: ReadingFallbackReason) -> ReadingOutcome:
+        return ReadingOutcome(tag=rule_tag or ErrorTag.OTHER, fallback_reason=reason)
+
+    if case.reason_code == ReasonCode.INVALID_OPTION:
+        return fallback("marking_rule")  # the template states the rule; the LLM is not asked
+    _, system, user = render_reading_explain_prompt(case)
+    try:
+        reply = (llm or make_fake_reading_explainer_client(case)).generate_structured(
+            ReadingExplanation,
+            system,
+            user,
+            model="fake-explainer",
+            temperature=EXPLAINER_TEMPERATURE,
+            max_tokens=EXPLAINER_MAX_TOKENS,
+        )
+    except FakeLLMMissingResponseError:
+        return fallback("llm_error")
+    problem = check_reading_reply(reply, case)
+    if problem is not None:
+        return fallback(problem)
+    allowed = reply.error_tag if reply.error_tag in _READING_LLM_TAGS else ErrorTag.OTHER
+    return ReadingOutcome(tag=rule_tag or allowed, fallback_reason=None)
+
+
+def evaluate_reading_explainer(cases: Sequence[ReadingExplainerCase]) -> ReadingExplainerMetrics:
+    """Check the tag and the fallback decision of every case (fake mode only)."""
+    by_tag = {tag: TagCount(total=0, passed=0) for tag in READING_TAGS}
+    reasons: dict[ReadingFallbackReason, int] = {}
+    failures: list[ReadingExplainerFailure] = []
+    for case in cases:
+        expected = ReadingOutcome(tag=case.expected_tag, fallback_reason=case.expected_fallback)
+        actual = explain_reading_case(case)
+        by_tag[case.expected_tag].total += 1
+        by_tag[case.expected_tag].passed += actual == expected
+        if actual.fallback_reason is not None:
+            reasons[actual.fallback_reason] = reasons.get(actual.fallback_reason, 0) + 1
+        if actual != expected:
+            failures.append(
+                ReadingExplainerFailure(
+                    case_id=case.id, expected=expected, actual=actual, detail=case.note
+                )
+            )
+    total, passed = len(cases), len(cases) - len(failures)
+    return ReadingExplainerMetrics(
+        total=total,
+        passed=passed,
+        pass_rate=_rate(passed, total),
+        fallback_rate=_rate(sum(reasons.values()), total),
+        fallback_reasons=reasons,
+        by_tag=by_tag,
+        prompt_version=_load_explain_prompt(_READING_PROMPT_FILE)[0],
+        failures=failures,
+    )
