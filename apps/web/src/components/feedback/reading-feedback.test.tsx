@@ -168,6 +168,19 @@ async function show(question: { id: string }) {
 
 const highlighted = () => document.querySelectorAll<HTMLElement>('[aria-current="true"]');
 
+it("describes a True/False swap without reclassifying other mistakes", async () => {
+  useFeedback(() => ({
+    ...ready,
+    items: ready.items.map((item) => item.question_id === wrong.id || item.question_id === mcq.id
+      ? { ...item, explanation: explanation("Compare the statement with the evidence.", "other") }
+      : item),
+  }));
+  renderScreen();
+  expect(await (await card(wrong)).findByText("True/False mix-up")).toBeTruthy();
+  expect((await card(notGiven)).getByText("Not given confusion")).toBeTruthy();
+  expect((await card(mcq)).getByText("Other")).toBeTruthy();
+});
+
 it("has a card for every question, with option names, and an explanation for the wrong ones", async () => {
   useFeedback(() => ready);
   renderScreen();
