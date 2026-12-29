@@ -1,6 +1,6 @@
 """Assemble four validated section records into one draft Listening test."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
@@ -18,6 +18,7 @@ from listening_core.db.models import (
 from listening_core.db.models import (
     QuestionGroup as QuestionGroupRecord,
 )
+from listening_core.schemas.question_bank import TEMPLATE_PLACEHOLDER
 
 if TYPE_CHECKING:
     from plan_section import section_blueprint
@@ -132,6 +133,18 @@ def _assemble_section_data(session: Session, sections: Sequence[Section]) -> lis
     return result
 
 
+def _copy_template(template: str | None, new_ids: Mapping[UUID, UUID]) -> str | None:
+    """Keep the template text and point each gap at its copy in the same group."""
+    if template is None:
+        return None
+    try:
+        return TEMPLATE_PLACEHOLDER.sub(lambda m: f"{{{{Q:{new_ids[UUID(m[1])]}}}}}", template)
+    except (ValueError, KeyError) as exc:
+        raise ValueError(
+            "[template_placeholder_ref] gap does not reference a question in this group"
+        ) from exc
+
+
 def assemble_sections(session_factory: Callable[[], Session], section_ids: Sequence[UUID]) -> UUID:
     """Copy the selected validated sections into a new draft test, atomically."""
     if len(section_ids) < 4:
@@ -163,6 +176,11 @@ def assemble_sections(session_factory: Callable[[], Session], section_ids: Seque
             .order_by(QuestionRecord.number)
         ).all()
 
+        # Scope the ID map to each group so a gap cannot point into another group.
+        question_ids: dict[UUID, dict[UUID, UUID]] = {group.id: {} for group in group_rows}
+        for question in question_rows:
+            question_ids[question.group_id][question.id] = uuid4()
+
         blueprint_sections: dict[str, Any] = {}
         for section in ordered_sections:
             groups = [group for group in group_rows if group.section_id == section.id]
@@ -172,9 +190,7 @@ def assemble_sections(session_factory: Callable[[], Session], section_ids: Seque
                 "groups": [
                     {
                         "type": group.type.value,
-                        "count": sum(
-                            1 for question in question_rows if question.group_id == group.id
-                        ),
+                        "count": len(question_ids[group.id]),
                     }
                     for group in groups
                 ],
@@ -216,14 +232,14 @@ def assemble_sections(session_factory: Callable[[], Session], section_ids: Seque
                     n_correct=group.n_correct,
                     allow_reuse=group.allow_reuse,
                     image_key=group.image_key,
-                    template=group.template,
+                    template=_copy_template(group.template, question_ids[group.id]),
                 )
             )
         session.flush()
         for question in question_rows:
             session.add(
                 QuestionRecord(
-                    id=uuid4(),
+                    id=question_ids[question.group_id][question.id],
                     test_id=test.id,
                     group_id=group_id_map[question.group_id],
                     number=numbers[question.id],
