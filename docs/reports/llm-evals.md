@@ -66,3 +66,59 @@ None (0 failures).
 ### Explainer Failures
 
 None (0 failures).
+
+## Reading Solver Evaluation
+
+Fake mode only: the replies are canned, so these numbers test our rules, not a model. The agreement and fallback rates follow from the mix of cases.
+
+| Metric | Value |
+|---|---|
+| Prompts | `solver.v1 + solver_skeptic.v1` |
+| Cases | 19 (6 good, 13 bad) |
+| Precision (rejecting bad questions) | 100.00% |
+| Recall (rejecting bad questions) | 100.00% |
+| False-reject rate (on good questions) | 0.00% |
+| Agreement rate (both solvers give the key) | 57.89% |
+
+| Reject reason | Caught | Total |
+|---|---:|---:|
+| `tfng_disagreement` | 3 | 3 |
+| `solver_mismatch` | 5 | 5 |
+| `ambiguous` | 3 | 3 |
+| `rule_violation` | 2 | 2 |
+
+## Reading Explainer Evaluation
+
+The checks are a simplified mirror of `Explainer.explain_reading` in `apps/api`, which `apps/pipeline` may not import (MASTER_CONTEXT §2).
+
+| Metric | Value |
+|---|---|
+| Prompt | `reading_explainer.v1` |
+| Expected tag and fallback decision | 100.00% (20/20) |
+| Fallback rate | 40.00% (8/20) |
+
+| Error tag | Passed | Total |
+|---|---:|---:|
+| `spelling` | 2 | 2 |
+| `plural` | 1 | 1 |
+| `word_limit` | 1 | 1 |
+| `blank` | 1 | 1 |
+| `tfng_confusion` | 3 | 3 |
+| `distractor_trap` | 2 | 2 |
+| `paraphrase_miss` | 1 | 1 |
+| `main_idea_miss` | 1 | 1 |
+| `other` | 8 | 8 |
+
+| Fallback reason | Cases |
+|---|---:|
+| `llm_error` | 2 |
+| `names_wrong_answer` | 1 |
+| `contradicts_answer_key` | 1 |
+| `missing_correct_answer` | 1 |
+| `wrong_paragraph` | 1 |
+| `quote_not_in_passage` | 1 |
+| `marking_rule` | 1 |
+
+## Reading Failing Cases
+
+None (0 failures).
