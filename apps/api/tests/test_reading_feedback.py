@@ -312,7 +312,7 @@ def test_a_reply_with_a_different_correct_answer_becomes_the_fallback() -> None:
 
     assert result.fallback_reason == "missing_correct_answer"
     assert result.prompt_version == READING_FALLBACK_VERSION and result.model is None
-    assert "The correct answer is FALSE." in result.explanation.why_wrong
+    assert "The correct answer is False." in result.explanation.why_wrong
     assert cache.values == {}  # a rejected reply is never stored
 
 
@@ -353,9 +353,33 @@ def test_the_llm_is_not_called_without_a_passage_or_for_a_marking_rule() -> None
     assert fake.calls == []
 
 
+@pytest.mark.parametrize(
+    ("response", "correct", "chosen_label", "correct_label", "tag"),
+    [
+        ("TRUE", "FALSE", "True", "False", ErrorTag.OTHER),
+        ("FALSE", "TRUE", "False", "True", ErrorTag.OTHER),
+        ("NOT_GIVEN", "FALSE", "Not given", "False", ErrorTag.TFNG_CONFUSION),
+        ("TRUE", "NOT_GIVEN", "True", "Not given", ErrorTag.TFNG_CONFUSION),
+    ],
+)
+def test_disabled_llm_uses_statement_labels_and_keeps_rule_tags(
+    response: str, correct: str, chosen_label: str, correct_label: str, tag: ErrorTag
+) -> None:
+    context = replace(
+        NOT_GIVEN if correct == "NOT_GIVEN" else TFNG, response=response, correct_answers=(correct,)
+    )
+    result = Explainer(None, model=MODEL).explain_reading(context)
+    assert result.fallback_reason == "llm_disabled"
+    explanation = result.explanation
+    assert f'Your answer "{chosen_label}"' in explanation.why_wrong
+    assert f"The correct answer is {correct_label}." in explanation.why_wrong
+    assert explanation.error_tag == tag
+    assert context.evidence.quote in explanation.where_in_passage
+
+
 def test_fallback_for_not_given_says_that_the_passage_is_silent() -> None:
     explanation = reading_fallback_explanation(NOT_GIVEN)
-    assert "The correct answer is NOT GIVEN." in explanation.why_wrong
+    assert "The correct answer is Not given." in explanation.why_wrong
     assert explanation.where_in_passage.startswith("The passage does not say this.")
     assert explanation.error_tag == ErrorTag.TFNG_CONFUSION
 
@@ -598,7 +622,7 @@ def test_worker_stores_ready_fallbacks_when_the_llm_fails(
         ("ready", None, READING_FALLBACK_VERSION)
     ] * 3
     second = ReadingExplanation.model_validate(rows[1]["explanation"])
-    assert "The correct answer is FALSE." in second.why_wrong
+    assert "The correct answer is False." in second.why_wrong
     assert TFNG.evidence.quote in second.where_in_passage
 
 

@@ -68,6 +68,37 @@ async function expectNoEmptySpaceBelow(page: Page) {
   }), { message: "empty pixels below the page content" }).toBeLessThanOrEqual(1);
 }
 
+test("shows readable fallback labels and the right evidence for wrong statements", async ({ page }) => {
+  const attempt = await startFullTest(page);
+  const cases = [
+    { number: 4, choice: "False", correct: "True", quote: "the weather station at a coastal college was moved to a lower roof" },
+    { number: 5, choice: "True", correct: "False", quote: "The team put the sensors along the outer edge of each tray" },
+    { number: 6, choice: "True", correct: "Not given", quote: "Half the trays sat above ceramic tiles" },
+    { number: 7, choice: "Not given", correct: "True", quote: "They logged the temperature with a portable meter" },
+  ];
+  for (const { number, choice } of cases) {
+    await statement(page, number).getByRole("radio", { name: choice, exact: true }).check();
+  }
+  await expectSaved(page, attempt, cases.length);
+  await page.getByRole("button", { name: "Review and submit" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirm submit" }).click();
+  await page.getByRole("link", { name: "Explanation for question 5", exact: true }).click();
+
+  const evidence = page.getByRole("region", { name: "Passage", exact: true }).locator("mark");
+  for (const { number, choice, correct, quote } of cases) {
+    const card = page.getByRole("article", { name: new RegExp("^Question " + number + ": ") });
+    const tag = [choice, correct].includes("Not given") ? "Not given confusion" : "True/False mix-up";
+    await expect(card.getByText(tag, { exact: true })).toBeVisible();
+    await expect(card.getByText("Your answer: " + choice, { exact: true })).toBeVisible();
+    await expect(card.getByText("Correct answer: " + correct, { exact: true })).toBeVisible();
+    const explanation = card.getByText(/^Your answer "/);
+    await expect(explanation).toContainText('Your answer "' + choice + '"');
+    await expect(explanation).toContainText("The correct answer is " + correct + ".");
+    await card.getByRole("button", { name: /^Show/ }).click();
+    await expect(evidence).toHaveText(quote);
+  }
+});
+
 test("takes a full Academic test from the catalog to the feedback", async ({ page }) => {
   const attempt = await startFullTest(page);
   const startedWith = await secondsLeft(page);
