@@ -13,7 +13,8 @@ the ``QuestionType`` order, so the same data always gives the same answer.
 
 The tip is written by the LLM from structured stats only: the type, the accuracy (rounded
 to 10 %) and the type's most common error tag. No learner text goes to the LLM. The reply is
-cached by those inputs; if the LLM is off or fails, a fixed tip per error tag is used.
+cached by those inputs and the module. If the LLM is off or fails, each module has a fixed
+tip per error tag.
 """
 
 import logging
@@ -31,7 +32,7 @@ from fastapi import Depends
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.deps import Cursor
-from app.schemas.http import Recommendation, RecommendationReason
+from app.schemas.http import Module, Recommendation, RecommendationReason
 from listening_core.config import load_llm_settings
 from listening_core.llm.client import StructuredLLM, create_llm_client
 from listening_core.schemas.feedback import ErrorTag
@@ -106,15 +107,20 @@ class TipStats:
     question_type: QuestionType
     accuracy_pct: int | None  # rounded to 10; None below MIN_ANSWERED answers
     error_tag: ErrorTag | None
+    module: Module = "listening"
 
 
 def tip_stats(
-    question_type: QuestionType, stats: TypeStats | None, error_tag: ErrorTag | None
+    question_type: QuestionType,
+    stats: TypeStats | None,
+    error_tag: ErrorTag | None,
+    *,
+    module: Module = "listening",
 ) -> TipStats:
     accuracy = None
     if stats is not None and stats.attempted >= MIN_ANSWERED:
         accuracy = round(stats.accuracy * 10) * 10
-    return TipStats(question_type, accuracy, error_tag)
+    return TipStats(question_type, accuracy, error_tag, module)
 
 
 class StudyTip(BaseModel):
@@ -155,6 +161,13 @@ _TAG_MEANING: Mapping[ErrorTag, str] = {
     ErrorTag.OTHER: "other",
 }
 
+_READING_TAG_MEANING: Mapping[ErrorTag, str] = {
+    **_TAG_MEANING,
+    ErrorTag.DISTRACTOR_TRAP: "distractor trap (chose a detail that does not answer the question)",
+    ErrorTag.PARAPHRASE_MISS: "paraphrase miss (the passage expressed the idea in other words)",
+    ErrorTag.MISSED_SIGNPOST: "missed signpost (missed a change of direction in the passage)",
+}
+
 # Used when the LLM is off or fails: two sentences per error tag, reviewed by hand.
 STATIC_TIPS: Mapping[ErrorTag | None, str] = {
     ErrorTag.SPELLING: "Check every letter of names and words the speaker spells out. "
@@ -184,6 +197,33 @@ STATIC_TIPS: Mapping[ErrorTag | None, str] = {
 }
 
 
+_READING_DEFAULT = (
+    "Underline the key words in each question. Look for the same idea in the passage, "
+    "even when the wording changes."
+)
+READING_TIPS: Mapping[ErrorTag | None, str] = {
+    None: _READING_DEFAULT,
+    ErrorTag.OTHER: _READING_DEFAULT,
+    ErrorTag.SPELLING: "Check your spelling against the passage. Compare each letter of your "
+    "answer with the word in the text.",
+    ErrorTag.PLURAL: "Check whether the gap needs a singular or plural noun. Look at the ending "
+    "of the noun in the passage before copying it.",
+    ErrorTag.WORD_LIMIT: STATIC_TIPS[ErrorTag.WORD_LIMIT],
+    ErrorTag.NUMBER_CONFUSION: "Find the number in the passage and check what it measures. "
+    "Compare its units and dates with the question.",
+    ErrorTag.BLANK: "Mark a difficult question and move on. Return to the relevant paragraph "
+    "before you finish and give your best answer.",
+    ErrorTag.DISTRACTOR_TRAP: "An option can repeat words from the passage and still be wrong. "
+    "Check that the whole sentence supports your choice.",
+    ErrorTag.PARAPHRASE_MISS: "Look for the meaning of the question in the passage. "
+    "Try restating the key phrase in your own words before searching.",
+    ErrorTag.MISSED_SIGNPOST: "Look for words such as however and therefore. "
+    "Read the sentences on both sides to see how the argument changes.",
+    ErrorTag.TFNG_CONFUSION: STATIC_TIPS[ErrorTag.TFNG_CONFUSION],
+    ErrorTag.MAIN_IDEA_MISS: STATIC_TIPS[ErrorTag.MAIN_IDEA_MISS],
+}
+
+
 @dataclass(frozen=True)
 class TipPrompt:
     version: str
@@ -197,23 +237,25 @@ _USER_MARKER = "<!-- user-prompt -->"
 
 
 @cache
-def load_tip_prompt() -> TipPrompt:
-    match = _FRONT_MATTER.match(_PROMPT_FILE.read_text(encoding="utf-8"))
+def load_tip_prompt(module: Module = "listening") -> TipPrompt:
+    path = _PROMPT_FILE.with_name("reading_tip.v1.md") if module == "reading" else _PROMPT_FILE
+    match = _FRONT_MATTER.match(path.read_text(encoding="utf-8"))
     if match is None or match.group("body").count(_USER_MARKER) != 1:
-        raise ValueError(f"{_PROMPT_FILE.name} needs front matter and one user-prompt marker")
+        raise ValueError(f"{path.name} needs front matter and one user-prompt marker")
     header = dict(re.findall(r"(?m)^(name|version):\s*(.+?)\s*$", match.group("header")))
     system, user = match.group("body").split(_USER_MARKER)
     return TipPrompt(f"{header['name']}.v{header['version']}", system.strip(), Template(user))
 
 
 def render_tip_prompt(stats: TipStats) -> tuple[str, str]:
-    prompt = load_tip_prompt()
+    prompt = load_tip_prompt(stats.module)
+    meanings = _READING_TAG_MEANING if stats.module == "reading" else _TAG_MEANING
     user = prompt.user.substitute(
         question_type=stats.question_type.value.replace("_", " "),
         accuracy="not enough answers yet"
         if stats.accuracy_pct is None
         else f"about {stats.accuracy_pct}%",
-        error_tag="none yet" if stats.error_tag is None else _TAG_MEANING[stats.error_tag],
+        error_tag="none yet" if stats.error_tag is None else meanings[stats.error_tag],
     )
     return prompt.system, user.strip()
 
@@ -221,7 +263,7 @@ def render_tip_prompt(stats: TipStats) -> tuple[str, str]:
 def tip_cache_key(stats: TipStats) -> str:
     return ":".join(
         (
-            load_tip_prompt().version,
+            load_tip_prompt(stats.module).version,
             stats.question_type.value,
             "-" if stats.accuracy_pct is None else str(stats.accuracy_pct),
             "-" if stats.error_tag is None else stats.error_tag.value,
@@ -237,8 +279,9 @@ class TipWriter:
         self.model = model
 
     def tip(self, stats: TipStats) -> str:
+        fallback = READING_TIPS if stats.module == "reading" else STATIC_TIPS
         if self.llm is None:
-            return STATIC_TIPS[stats.error_tag]
+            return fallback[stats.error_tag]
         system, user = render_tip_prompt(stats)
         try:
             reply = self.llm.generate_structured(
@@ -254,7 +297,7 @@ class TipWriter:
             )
         except Exception as exc:  # learner path: any LLM problem means the static tip (§10)
             logger.warning("tip llm call failed error=%s", type(exc).__name__)
-            return STATIC_TIPS[stats.error_tag]
+            return fallback[stats.error_tag]
         return reply.tip
 
 
@@ -325,7 +368,7 @@ def _error_counts(
 
 
 def recommend(
-    db: Cursor, user_id: UUID, tips: TipWriter, *, module: str = "listening"
+    db: Cursor, user_id: UUID, tips: TipWriter, *, module: Module = "listening"
 ) -> list[Recommendation]:
     sets = _open_sets(db, user_id, module=module)
     stats = _type_stats(db, user_id, module=module)
@@ -334,7 +377,7 @@ def recommend(
         return []
     question_type, reason = chosen
     error_tag = top_error_tag(_error_counts(db, user_id, question_type, module=module))
-    tip = tips.tip(tip_stats(question_type, stats.get(question_type), error_tag))
+    tip = tips.tip(tip_stats(question_type, stats.get(question_type), error_tag, module=module))
     return [
         Recommendation(
             test_id=item.test_id,

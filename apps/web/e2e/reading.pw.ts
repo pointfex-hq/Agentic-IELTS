@@ -100,6 +100,22 @@ test("shows readable fallback labels and the right evidence for wrong statements
 });
 
 test("takes a full Academic test from the catalog to the feedback", async ({ page }) => {
+  await test.step("shows a passage tip before the learner has any Reading history", async () => {
+    // The real API has an unseen Reading fixture and runs with the LLM disabled.
+    const response = page.waitForResponse((res) => {
+      const url = new URL(res.url());
+      return url.pathname === api + "/me/recommendations" && url.searchParams.get("module") === "reading";
+    });
+    await page.goto("/progress?module=reading");
+    const recommendations: components["schemas"]["Recommendation"][] = await (await response).json();
+    expect(recommendations[0].reason).toBe("least_practiced");
+    const tip = "Underline the key words in each question. Look for the same idea in the passage, even when the wording changes.";
+    expect(recommendations[0].tip).toBe(tip);
+    const practice = page.getByRole("region", { name: "Recommended practice" });
+    await expect(practice.getByRole("listitem").first().getByText(tip, { exact: true })).toBeVisible();
+    await page.goto("/tests");
+  });
+
   const attempt = await startFullTest(page);
   const startedWith = await secondsLeft(page);
   expect(startedWith).toBeGreaterThan(59 * 60);
@@ -181,6 +197,23 @@ test("takes a full Academic test from the catalog to the feedback", async ({ pag
   await expect(passage.getByRole("heading", { name: "When has a tidal channel moved?" })).toBeVisible();
   await expect(evidence).toHaveText("the team checks the gauge against a marker on the path");
   await expect(evidence).toBeInViewport();
+
+  // A first Reading submission must be visible from the ordinary Progress link.
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Progress" }).click();
+  await expect(page.getByRole("heading", { name: "Your Reading progress" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Attempts over time" })).toBeVisible();
+  await page.getByText("View attempt history data table").click();
+  await expect(page.getByRole("cell", { name: "8", exact: true })).toBeVisible();
+
+  const modules = page.getByRole("navigation", { name: "Module" });
+  await modules.getByRole("link", { name: "Listening" }).click();
+  await expect(page.getByRole("heading", { name: "Start your first practice section" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Attempts over time" })).toBeHidden();
+  await modules.getByRole("link", { name: "Reading" }).click();
+  await expect(page).toHaveURL(/\/progress\?module=reading$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Your Reading progress" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Attempts over time" })).toBeVisible();
 });
 
 test("keeps the answers after leaving the exam and going back in the browser", async ({ page }) => {

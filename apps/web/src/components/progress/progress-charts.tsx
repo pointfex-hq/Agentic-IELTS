@@ -4,6 +4,8 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { questionTypeLabels } from "@/components/results/results-screen";
 import type { components } from "@/lib/api/schema";
 
+import type { ProgressModule } from "./progress-query";
+
 type Attempt = components["schemas"]["AttemptSummary"];
 type ErrorTag = components["schemas"]["ErrorTag"];
 type TypeAccuracy = components["schemas"]["TypeAccuracy"];
@@ -203,7 +205,7 @@ function ScoreLine({ attempts }: { attempts: Attempt[] }) {
   );
 }
 
-export function HistoryChart({ history }: { history: Attempt[] }) {
+export function HistoryChart({ history, module }: { history: Attempt[]; module: ProgressModule }) {
   const attempts = history.toSorted((left, right) => Date.parse(left.submitted_at) - Date.parse(right.submitted_at));
   const showBands = attempts.some(({ band_estimate }) => band_estimate !== null);
   const latestBand = attempts[attempts.length - 1]?.band_estimate;
@@ -220,7 +222,9 @@ export function HistoryChart({ history }: { history: Attempt[] }) {
           <div className="space-y-1 text-sm text-muted">
             <p className="font-medium">Raw score</p>
             <p id={scoreScaleId}>
-              Full tests are out of 40. Practice attempts are out of 10 per section.
+              Full tests are out of 40. {module === "reading"
+                ? "Practice scores depend on the passages selected."
+                : "Practice attempts are out of 10 per section."}{" "}
               A lower raw score can reflect fewer questions.
             </p>
           </div>

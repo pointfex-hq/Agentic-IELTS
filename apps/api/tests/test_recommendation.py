@@ -12,6 +12,7 @@ from app.deps import Cursor
 from app.services.progress import update_progress
 from app.services.recommendation import (
     MAX_SETS,
+    READING_TIPS,
     STATIC_TIPS,
     PracticeSet,
     StudyTip,
@@ -117,6 +118,35 @@ def test_every_static_tip_is_a_valid_tip() -> None:
         assert StudyTip(tip=tip).tip == tip
 
 
+def test_reading_fallbacks_cover_every_tag_and_preserve_listening() -> None:
+    writer = TipWriter(None, model="")
+    assert set(READING_TIPS) == {*ErrorTag, None}
+    for tag, expected in READING_TIPS.items():
+        reading = TipStats(MCQ, None, tag, module="reading")
+        assert writer.tip(reading) == StudyTip(tip=expected).tip
+        assert writer.tip(TipStats(MCQ, None, tag)) == STATIC_TIPS[tag]
+        for word in ("audio", "transcript", "listen", "speaker", "recording"):
+            assert word not in expected.lower()
+
+
+def test_reading_and_listening_tips_do_not_share_prompts_or_cache_entries() -> None:
+    listening = TipStats(MCQ, 30, ErrorTag.DISTRACTOR_TRAP)
+    reading = TipStats(MCQ, 30, ErrorTag.DISTRACTOR_TRAP, module="reading")
+    passage_tip = "Read the passage carefully. Check each option against the text."
+
+    def reply(call: FakeCall) -> dict[str, str]:
+        return {"tip": passage_tip if "IELTS Reading" in call.system else TIP}
+
+    llm = FakeLLMClient({"StudyTip": reply})
+    writer = TipWriter(llm, model="fake-explainer")
+    assert writer.tip(listening) == TIP
+    assert writer.tip(reading) == passage_tip
+    assert writer.tip(reading) == passage_tip
+    assert len(llm.calls) == 2
+    assert "speaker" not in llm.calls[1].user
+    assert tip_cache_key(reading) != tip_cache_key(listening)
+
+
 def test_tip_prompt_gets_only_labels_and_numbers() -> None:
     system, user = render_tip_prompt(TipStats(MATCHING, 30, ErrorTag.DISTRACTOR_TRAP))
     assert user == (
@@ -166,6 +196,10 @@ def test_tip_writer_falls_back_to_the_static_tip() -> None:
     too_long = FakeLLMClient({"StudyTip": {"tip": "One. Two. Three."}})
     assert TipWriter(too_long, model="fake").tip(stats) == expected
     assert TipWriter(None, model="").tip(TipStats(FORM, None, None)) == STATIC_TIPS[None]
+
+    reading = TipStats(MCQ, 30, ErrorTag.PARAPHRASE_MISS, module="reading")
+    failed = TipWriter(FakeLLMClient({"StudyTip": fail}), model="fake")
+    assert failed.tip(reading) == READING_TIPS[ErrorTag.PARAPHRASE_MISS]
 
 
 # --------------------------------------------------------------------------- endpoint
@@ -458,6 +492,24 @@ def _seed_published_reading(db: Cursor, *, offset_mins: int) -> SeededTest:
     return seeded
 
 
+def test_first_reading_tip_uses_the_passage_without_an_llm(
+    db: Cursor,
+    client: TestClient,
+    tips: Callable[[TipWriter], None],
+    make_user: Callable[[], UUID],
+) -> None:
+    unseen = _seed_published_reading(db, offset_mins=10)
+    response = client.get(f"{PATH}?module=reading", headers=as_user(make_user()))
+    assert response.status_code == 200
+    items = response.json()
+    assert {item["test_id"] for item in items} == {str(unseen.id)}
+    assert {item["reason"] for item in items} == {"least_practiced"}
+    assert {item["tip"] for item in items} == {
+        "Underline the key words in each question. Look for the same idea in the passage, "
+        "even when the wording changes."
+    }
+
+
 def test_recommendations_are_isolated_by_module(
     db: Cursor,
     client: TestClient,
@@ -523,7 +575,7 @@ def test_a_shared_question_type_stays_in_its_module(
     assert {(i["test_id"], i["question_type"]) for i in reading} == {
         (str(reading_open.id), "mcq_single")
     }
-    assert {i["tip"] for i in reading} == {STATIC_TIPS[ErrorTag.DISTRACTOR_TRAP]}
+    assert {i["tip"] for i in reading} == {READING_TIPS[ErrorTag.DISTRACTOR_TRAP]}
 
     # Reading answers do not count as Listening practice.
     assert {(i["question_type"], i["reason"]) for i in _get(client, user)} == {

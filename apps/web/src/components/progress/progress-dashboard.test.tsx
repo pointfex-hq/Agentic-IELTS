@@ -10,6 +10,9 @@ import { progressFixture } from "@/mocks/fixtures";
 import { ProgressDashboard } from "./progress-dashboard";
 import { progressQuery, recommendationsQuery } from "./progress-query";
 
+let search = "module=listening";
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(search) }));
+
 vi.mock("@/lib/api/client", async () => {
   const { default: createClient } = await import("openapi-fetch");
   return {
@@ -48,7 +51,10 @@ const nextPractice = [{
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  search = "module=listening";
+  server.resetHandlers();
+});
 afterAll(() => server.close());
 
 function renderDashboard(client = new QueryClient()) {
@@ -62,13 +68,88 @@ function renderDashboard(client = new QueryClient()) {
 async function dashboardFixture(progress: () => Response, recommendations?: () => Response) {
   server.use(http.get(progressUrl, progress));
   const client = new QueryClient();
-  await client.prefetchQuery({ ...progressQuery, gcTime: Infinity });
+  await client.prefetchQuery({ ...progressQuery("listening"), gcTime: Infinity });
   if (recommendations) {
     server.use(http.get(recommendationsUrl, recommendations));
-    await client.prefetchQuery({ ...recommendationsQuery, gcTime: Infinity });
+    await client.prefetchQuery({ ...recommendationsQuery("listening"), gcTime: Infinity });
   }
   return renderDashboard(client);
 }
+
+const readingProgress = {
+  ...progressFixture,
+  history: [{ ...recordedProgress.history[0], submitted_at: "2026-12-10T08:00:00Z", raw_score: 35 }],
+  type_accuracy: [{ question_type: "matching_headings", attempted: 4, correct: 2 }],
+  error_tags: { main_idea_miss: 2 },
+} satisfies components["schemas"]["ProgressSummary"];
+
+type ProgressSummary = components["schemas"]["ProgressSummary"];
+
+it.each<[string, ProgressSummary, ProgressSummary, string]>([
+  ["Reading only", progressFixture, readingProgress, "Reading"],
+  ["Listening only", recordedProgress, progressFixture, "Listening"],
+  ["both, Reading most recent", recordedProgress, readingProgress, "Reading"],
+  ["both, Listening most recent", recordedProgress, { ...readingProgress, history: [recordedProgress.history[1]] }, "Listening"],
+  ["neither", progressFixture, progressFixture, "Listening"],
+])("opens the right module from the main Progress link for %s", (_, listening, reading, expected) => {
+  search = "";
+  const client = new QueryClient();
+  client.setQueryData(progressQuery("listening").queryKey, listening);
+  client.setQueryData(progressQuery("reading").queryKey, reading);
+  const html = renderDashboard(client);
+  expect(html).toContain(`Your ${expected} progress`);
+  expect(html.includes("Attempts over time")).toBe(Boolean(listening.history.length || reading.history.length));
+});
+
+it("keeps requests, cached scores and practice links separate when switching modules", async () => {
+  const requests: string[] = [];
+  server.use(
+    http.get(progressUrl, ({ request }) => {
+      const selected = new URL(request.url).searchParams.get("module");
+      requests.push("progress:" + selected);
+      return HttpResponse.json(selected === "reading" ? readingProgress : recordedProgress);
+    }),
+    http.get(recommendationsUrl, ({ request }) => {
+      const selected = new URL(request.url).searchParams.get("module");
+      requests.push("recommendations:" + selected);
+      return HttpResponse.json(selected === "reading"
+        ? [{ ...nextPractice[0], question_type: "matching_headings", question_types: ["matching_headings"], tip: "Read the headings." }]
+        : nextPractice);
+    }),
+  );
+  const client = new QueryClient();
+  for (const selected of ["listening", "reading"] as const) {
+    await client.fetchQuery({ ...progressQuery(selected), gcTime: Infinity });
+    await client.fetchQuery({ ...recommendationsQuery(selected), gcTime: Infinity });
+  }
+  expect(requests).toEqual(["progress:listening", "recommendations:listening", "progress:reading", "recommendations:reading"]);
+  search = "module=reading";
+  const reading = renderDashboard(client);
+  expect(reading).toContain("Your Reading progress");
+  expect(reading).toContain("Matching headings");
+  expect(reading).toContain("Missed main ideas");
+  expect(reading).toContain("Read the headings.");
+  expect(reading).toContain('href="/tests?module=reading"');
+  expect(reading).not.toContain("10 per section");
+  expect(reading).not.toContain(nextPractice[0].tip);
+  search = "module=listening";
+  const listening = renderDashboard(client);
+  expect(listening).toContain("Your Listening progress");
+  expect(listening).toContain(nextPractice[0].tip);
+  expect(listening).not.toContain("Missed main ideas");
+  expect(listening).not.toContain("Read the headings.");
+});
+
+it("shows an empty Reading state even when Listening has scores", () => {
+  search = "module=reading";
+  const client = new QueryClient();
+  client.setQueryData(progressQuery("listening").queryKey, recordedProgress);
+  client.setQueryData(progressQuery("reading").queryKey, progressFixture);
+  const html = renderDashboard(client);
+  expect(html).toContain("Start your first practice passage");
+  expect(html).toContain('href="/tests?module=reading"');
+  expect(html).not.toContain("Attempts over time");
+});
 
 it("announces the initial loading state", () => {
   expect(renderDashboard()).toContain('role="status"');
