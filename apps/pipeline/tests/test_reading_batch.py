@@ -22,7 +22,7 @@ from listening_core.config import ModelPrice
 from listening_core.db.models import GenerationRun, ListeningTest, Question, QuestionGroup, Section
 from listening_core.db.session import database_engine
 from listening_core.llm.budget import BudgetExceededError
-from listening_core.llm.client import LLMClient, ProviderResponse
+from listening_core.llm.client import LLMClient, ProviderLimitError, ProviderResponse
 from listening_core.llm.fake import FakeLLMClient
 from listening_core.schemas.reading import ExamType
 
@@ -229,6 +229,114 @@ def test_invalid_budget(amount: str) -> None:
     assert error.value.code == 2
 
 
+def _client(exam: ExamType, section: int) -> FakeLLMClient:
+    return FakeLLMClient(
+        {
+            "FactSheet": {
+                "claims": [
+                    {"id": str(i), "kind": "detail", "text": f"Route {i} admits walkers."}
+                    for i in range(14)
+                ],
+                "planned_absent": ["Hours", "Fees", "Guides", "Dogs"],
+                "forbidden_terms": ["tunnel", "bicycle", "taxi"],
+            },
+            "PassageDraft": smoke._passage(exam, section),
+            "GeneratedGroup": smoke._questions,
+            "GroupKeys": smoke._keys,
+            "SolverAnswers": smoke._solutions,
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("schema", "calls", "rule"),
+    [("PassageDraft", 2, "passage_words"), ("GeneratedGroup", 4, "question_count")],
+)
+def test_exhausted_writer(
+    sessions: sessionmaker[Session],
+    capsys: pytest.CaptureFixture[str],
+    schema: str,
+    calls: int,
+    rule: str,
+) -> None:
+    client = _client("academic", 1)
+    if schema == "PassageDraft":
+        client.add(
+            schema,
+            {"texts": [{"heading": "Route", "paragraphs": [{"label": "A", "text": "Short."}]}]},
+        )
+    else:
+        client.add(
+            schema,
+            {
+                "type": "true_false_not_given",
+                "instructions": "Choose the best answer.",
+                "questions": [{"prompt": {"statement": "The path is open."}}],
+            },
+        )
+
+    def graph(budget: Budget) -> CheckpointedGraph:
+        return build_reading_graph(
+            llm=client, session_factory=sessions, checkpointer=InMemorySaver()
+        )
+
+    assert not run_batch("academic", 1, Decimal(1), sessions, graph, _assemble)
+    assert sum(c.schema_name == schema for c in client.calls) == calls
+    with sessions() as db:
+        run = db.scalars(
+            select(GenerationRun).filter_by(status="needs_human", module="reading")
+        ).one()
+        assert run.test_id is None and run.state["status"] == "needs_human"
+        output = capsys.readouterr().out
+        assert (
+            f"run={run.id} section=1 status=needs_human attempts=0 needs_human=1 cost_usd="
+            in output
+        )
+        assert " seconds=" in output and f"run={run.id} reject=[{rule}]" in output
+        rejected_topic = run.topic
+
+    # An explicit restart after review replaces only the rejected slot.
+    _check_seed_batch(sessions, "academic", 1)
+    with sessions() as db:
+        validated = db.scalars(
+            select(GenerationRun).filter_by(status="validated", module="reading", section_no=1)
+        ).one()
+        assert validated.topic != rejected_topic
+
+
+@pytest.mark.parametrize("error", [BudgetExceededError, ProviderLimitError])
+def test_interrupted_writer_resumes(
+    sessions: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    error: type[Exception],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    bank = FakeBank(monkeypatch)
+    planned: list[str] = []
+
+    def plan(state: ReadingGenerationState) -> ReadingGenerationState:
+        planned.append(state.topic)
+        return state
+
+    def interrupt(state: ReadingGenerationState) -> ReadingGenerationState:
+        raise error("limit")
+
+    monkeypatch.setitem(NODE_REGISTRY, "plan_passage", plan)
+    monkeypatch.setitem(NODE_REGISTRY, "write_passage", interrupt)
+    with pytest.raises(error, match="limit"):
+        run_batch("academic", 1, Decimal(1), sessions, bank.graph, bank.assemble)
+    assert "reject=" not in capsys.readouterr().out
+    with sessions() as db:
+        run = db.scalars(select(GenerationRun).filter_by(topic=planned[0])).one()
+        assert run.status == "running"
+        run_id = run.id
+    monkeypatch.delitem(NODE_REGISTRY, "write_passage")
+    ids = run_batch("academic", 1, Decimal(1), sessions, bank.graph, bank.assemble)
+    assert planned == bank.saved and len(planned) == 3
+    with sessions() as db:
+        assert db.get_one(GenerationRun, run_id).test_id == ids[0]
+
+
 def test_seed_library(sessions: sessionmaker[Session]) -> None:
     # Exercise all registered nodes, including the real R-23 bank and assembly.
     _check_seed_batch(sessions, "academic", 3)
@@ -240,22 +348,7 @@ def _check_seed_batch(sessions: sessionmaker[Session], exam: ExamType, count: in
 
     def graph(budget: Budget) -> CheckpointedGraph:
         section = next(sections)
-        client = FakeLLMClient(
-            {
-                "FactSheet": {
-                    "claims": [
-                        {"id": str(i), "kind": "detail", "text": f"Route {i} admits walkers."}
-                        for i in range(14)
-                    ],
-                    "planned_absent": ["Hours", "Fees", "Guides", "Dogs"],
-                    "forbidden_terms": ["tunnel", "bicycle", "taxi"],
-                },
-                "PassageDraft": smoke._passage(exam, section),
-                "GeneratedGroup": smoke._questions,
-                "GroupKeys": smoke._keys,
-                "SolverAnswers": smoke._solutions,
-            }
-        )
+        client = _client(exam, section)
         clients.append(client)
         return build_reading_graph(
             llm=client, session_factory=sessions, checkpointer=InMemorySaver()

@@ -86,9 +86,15 @@ Run `uv run listening-gen reading batch --help` and `uv run pytest -q apps/pipel
 
 Set separate approved cumulative USD limits in the shell variables `ACADEMIC_CAP` and `GENERAL_CAP`. The shared `LLM_DAILY_BUDGET_USD` must also be positive. Academic runs first. The second command runs only if all three Academic drafts are complete.
 
-```sh
-uv run listening-gen reading batch --exam-type academic --tests 3 --budget-usd "${ACADEMIC_CAP:?set the approved Academic cap}" &&
-uv run listening-gen reading batch --exam-type general --tests 2 --budget-usd "${GENERAL_CAP:?set the approved General cap}"
+Use Bash to keep a private copy of each section summary and its rejection notes outside the repository. Keep these logs private even if generation stops early.
+
+```bash
+umask 077
+set -o pipefail
+log_dir=$(mktemp -d "$HOME/r40.XXXXXXXX") || exit 1
+echo "Private run logs in $log_dir"
+uv run listening-gen reading batch --exam-type academic --tests 3 --budget-usd "${ACADEMIC_CAP:?set the approved Academic cap}" 2>&1 | tee "$log_dir/academic.log" &&
+uv run listening-gen reading batch --exam-type general --tests 2 --budget-usd "${GENERAL_CAP:?set the approved General cap}" 2>&1 | tee "$log_dir/general.log"
 ```
 
 Each invocation targets the specified total for that exam type in this database. It selects unused topics, processes sections 1–3 in order and assembles only validated sections. It never approves or publishes content.
@@ -96,8 +102,8 @@ Each invocation targets the specified total for that exam type in this database.
 ### Recovery and costs
 
 - **Interrupted run** — Repeat the same command against the same database. Stable run IDs identify each slot. The graph resumes from PostgreSQL checkpoints. A committed draft is reused. A Reading advisory lock prevents overlapping batch runs.
-- **Exit 1** — Check the last diagnostic. For `needs_human`, review all `reject=` lines privately. Report prompt problems to role B with the run ID and rule IDs. Resolve the issue before restarting. The next invocation replaces the rejected section with an unused topic and keeps the other validated sections. Earlier attempts remain in the cost total.
-- **Exit 3** — Inspect the batch cap, the shared UTC-day allowance and provider limits. The requested cap includes previous runs for the requested slots. Repeating the command does not reset spend. The next request must fit at its estimated maximum. If an attempt has no confirmed usage, its conservative reservation remains charged. Reconcile with the provider before increasing a limit.
+- **Exit 1** — Check the last diagnostic. Exhausted passage, question or solver retries stop the batch with `needs_human`. Record that run separately with its cost, seconds, solver attempts, `needs_human=1`, bracketed rule IDs from the matching `reject=` lines and no draft ID. Zero solver attempts means the writer failed before the first solver round. Review the private notes and report prompt problems to role B. Once resolved, repeat the commands above. The batch replaces only the rejected slot with an unused topic and a new run ID. Earlier charges still count. Keep the rejected row when recording the replacement.
+- **Exit 3** — A budget or provider limit leaves the section `running`. Resume the same run ID and topic by repeating the commands once capacity is available. Inspect the batch cap, the shared UTC-day allowance and provider limits. The requested cap includes previous runs for the requested slots. Repeating the command does not reset spend. The next request must fit at its estimated maximum. If an attempt has no confirmed usage, its conservative reservation remains charged. Reconcile with the provider before increasing a limit.
 - **Exit 0** — Record the returned test IDs and verify draft status, exam type, 3 sections and 40 questions per test in the seed database. Give the draft IDs to the review team.
 
 ### Live run log

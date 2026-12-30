@@ -36,10 +36,14 @@ from listening_core.llm.client import (
 from listening_core.schemas.reading import ExamType
 
 if TYPE_CHECKING:
+    from generate_questions import QuestionGenerationError
     from reading import NODE_REGISTRY
+    from reading.check_passage import PassageCheckError
     from reading.plan_passage import load_reading_topics
 else:
+    from nodes.generate_questions import QuestionGenerationError
     from nodes.reading import NODE_REGISTRY
+    from nodes.reading.check_passage import PassageCheckError
     from nodes.reading.plan_passage import load_reading_topics
 
 
@@ -172,13 +176,22 @@ def _section(
     config: RunnableConfig = {"configurable": {"thread_id": f"reading:{run_id}"}}
     snapshot = graph.get_state(config)
     started = monotonic()
+    rejection: PassageCheckError | QuestionGenerationError | None = None
     if snapshot.values and not snapshot.next:
         result = snapshot.values
     else:
         if budget.remaining <= 0:
             raise BudgetExceededError("Reading batch budget reached")
-        result = graph.invoke(None if snapshot.values else initial, config)
+        try:
+            result = graph.invoke(None if snapshot.values else initial, config)
+        except (PassageCheckError, QuestionGenerationError) as exc:
+            # The writer exhausted its own retries. Keep prior solver rounds and charges.
+            # Budget and provider stops must propagate so this same thread can resume.
+            rejection = exc
+            result = graph.get_state(config).values
     state = ReadingGenerationState.model_validate(result)
+    if rejection is not None:
+        state.status = "needs_human"
     if state.status == "validated" and not (state.validation and state.validation.passed):
         raise ValueError("Missing passing solver verdict")
     if state.status not in ("validated", "needs_human"):
@@ -188,11 +201,16 @@ def _section(
         row.status, row.retries = state.status, state.retry_count
         state.cost_usd = row.cost_usd
         row.state = state.model_dump(mode="json", serialize_as_any=True)
+    # A rejected writer never reached the solver for this round.
+    attempts = state.retry_count if rejection is not None else state.retry_count + 1
     print(
         f"run={run_id} section={state.section_no} status={state.status} "
-        f"attempts={state.retry_count + 1} needs_human={int(state.status == 'needs_human')} "
+        f"attempts={attempts} needs_human={int(state.status == 'needs_human')} "
         f"cost_usd={state.cost_usd} seconds={monotonic() - started:.2f}"
     )
+    if rejection is not None:
+        for note in rejection.errors:
+            print(f"run={run_id} reject={note}")
     # LangGraph retains only the last solver result in the final state.
     if isinstance(graph, HistoryGraph):
         for checkpoint in graph.get_state_history(config):
