@@ -94,6 +94,8 @@ describe("autosave against the batch endpoint (MSW)", () => {
     autosave.set(q1, { text: "pul" });
     autosave.set(q1, { text: "pulp" });
     autosave.set(q2, { choice: "B" });
+    expect(statuses).toEqual(["saving"]);
+    expect(bodies).toHaveLength(0);
     expect(scheduled.map(({ ms }) => ms)).toEqual([500]);
     await fire();
     expect(bodies).toEqual([[{ question_id: q1, response: { text: "pulp" } }, { question_id: q2, response: { choice: "B" } }]]);
@@ -142,7 +144,7 @@ describe("autosave against the batch endpoint (MSW)", () => {
       if (bodies.length === 1) await gate;
       return HttpResponse.json(savedRows(answers));
     }));
-    const { autosave } = setup();
+    const { autosave, statuses } = setup();
     autosave.set(q1, { text: "pul" });
     const saving = autosave.flush();
     await vi.waitFor(() => expect(bodies).toHaveLength(1));
@@ -150,6 +152,7 @@ describe("autosave against the batch endpoint (MSW)", () => {
     release();
     expect(await saving).toBe(true);
     expect(bodies[1]).toEqual([{ question_id: q1, response: { text: "pulp" } }]);
+    expect(statuses).toEqual(["saving", "saved"]);
   });
 
   it("stops without retrying when the attempt was already submitted", async () => {

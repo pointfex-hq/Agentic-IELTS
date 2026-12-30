@@ -51,7 +51,9 @@ export class Autosave {
 
   set(questionId: string, answer: Answer) {
     if (this.stopped) return;
+    const firstPending = !this.hasPending;
     this.pending.set(questionId, answer);
+    if (firstPending) this.options.onStatus("saving");
     // While offline the backoff timer decides when to try again.
     if (this.failures === 0 || this.timer === undefined) this.schedule(this.failures ? retryDelay(this.failures) : this.options.debounceMs ?? 500);
   }
@@ -106,7 +108,8 @@ export class Autosave {
 
   private async saveOnce(): Promise<boolean> {
     const batch = this.batch();
-    this.options.onStatus("saving");
+    // The first edit already signalled saving. Only a retry needs to clear the offline status.
+    if (this.failures > 0) this.options.onStatus("saving");
     const result = await this.options.save(batch, false);
     if (result.kind === "offline") {
       this.failures += 1;

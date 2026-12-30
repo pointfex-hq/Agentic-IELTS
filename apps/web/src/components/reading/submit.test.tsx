@@ -194,14 +194,33 @@ it("links a submitted attempt to its result, also when it was submitted elsewher
   expect(input().disabled).toBe(true);
 });
 
-it("shows the save status", async () => {
+it("shows Saving immediately and waits for the server before showing Saved", async () => {
   let finish: (value: unknown) => void = () => undefined;
   PUT.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
   render(<ReadingSession attempt={academicReadingFixture} />);
   expect(screen.getByText("Saved")).toBeTruthy();
   type("moss");
-  await pass(500);
+  expect(screen.getByText("Saving...")).toBeTruthy();
+  await pass(250);
+  expect(PUT).not.toHaveBeenCalled();
+  expect(screen.getByText("Saving...")).toBeTruthy();
+  await pass(250);
+  expect(PUT).toHaveBeenCalledTimes(1);
   expect(screen.getByText("Saving...")).toBeTruthy();
   await act(async () => { finish({ data: { saved: [] }, response: { status: 200 } }); });
+  expect(screen.getByText("Saved")).toBeTruthy();
+});
+
+it("keeps the offline warning while editing and retries the latest answer", async () => {
+  PUT.mockRejectedValueOnce(new TypeError("offline"));
+  render(<ReadingSession attempt={academicReadingFixture} />);
+  type("mos");
+  await pass(500);
+  expect(screen.getByText("Offline, retrying")).toBeTruthy();
+  type("moss");
+  expect(screen.getByText("Offline, retrying")).toBeTruthy();
+  await pass(1000);
+  expect(PUT).toHaveBeenCalledTimes(2);
+  expect(PUT.mock.calls[1][1].body.answers).toEqual([{ question_id: text.id, response: { text: "moss" } }]);
   expect(screen.getByText("Saved")).toBeTruthy();
 });
