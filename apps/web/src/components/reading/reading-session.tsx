@@ -147,19 +147,28 @@ export function ReadingSession({ attempt }: { attempt: AttemptState }) {
   };
   if (!current) return <p role="alert">This attempt has no passages.</p>;
   const errorMessage = error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>;
-  return <section className="space-y-4">
+  const showTimer = seconds !== null && !submitted;
+  const passageButtonSize = showTimer ? "flex-1 px-1 text-sm sm:flex-none sm:px-3 sm:text-base" : "px-3";
+  return <section className="grid grid-cols-[minmax(0,1fr)_auto] gap-y-4">
     <h1 className="text-2xl font-bold">Reading session</h1>
-    {seconds !== null && !submitted && <Timer seconds={seconds} />}
-    {!submitted && !closed && <SaveStatus status={status} />}
-    <div role="status">
-      {submitted && <p className="rounded-lg border border-line p-3">This attempt was submitted. Your answers are locked. <Link href={resultPath} className="font-semibold text-brand-strong underline">See your result</Link></p>}
-      {onlySubmit && <p className="rounded-lg border border-line p-3">{timeUp ? "Time is up. Your answers are locked." : "Your answers can no longer be changed. Submit the attempt to see your result."}</p>}
+    {/* Keep the clock beside the navigator and the reading panes, even when the warning wraps. */}
+    {showTimer && (
+      <div className="sticky top-2 z-10 col-start-2 row-span-2 row-start-1 ml-2 w-17 self-start sm:ml-4 sm:w-40">
+        <Timer seconds={seconds} />
+      </div>
+    )}
+    <div className="col-start-1 min-w-0 space-y-4">
+      {!submitted && !closed && <SaveStatus status={status} />}
+      <div role="status">
+        {submitted && <p className="rounded-lg border border-line p-3">This attempt was submitted. Your answers are locked. <Link href={resultPath} className="font-semibold text-brand-strong underline">See your result</Link></p>}
+        {onlySubmit && <p className="rounded-lg border border-line p-3">{timeUp ? "Time is up. Your answers are locked." : "Your answers can no longer be changed. Submit the attempt to see your result."}</p>}
+      </div>
+      {(submitted || !reviewing) && errorMessage}
+      {onlySubmit && <button type="button" onClick={() => void submitAndShowResult()} disabled={submitting} className="rounded bg-brand px-5 py-3 font-semibold text-white disabled:opacity-60">{submitting ? "Submitting…" : "Submit attempt"}</button>}
+      <nav aria-label="Passages" className="flex flex-wrap gap-2">{attempt.sections.map((section) => <button key={section.section_no} type="button" aria-current={section.section_no === sectionNo ? "page" : undefined} onClick={() => setSectionNo(section.section_no)} className={"rounded border border-line py-2 aria-[current=page]:bg-brand-soft focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-focus " + passageButtonSize}>Passage {section.section_no}</button>)}</nav>
+      <Navigator sections={attempt.sections} answers={answers} flagged={flagged} onSelect={selectQuestion} />
+      <div ref={panesRef} className={"grid gap-4 min-[900px]:grid-cols-2" + (showTimer ? " max-sm:[&>section]:px-2" : "")}><PassagePane key={`passage-${current.section_no}`} passage={current.passage} /><QuestionPane key={`questions-${current.section_no}`} section={current} answers={answers} onChange={changeAnswer} disabled={locked} flagged={flagged} onToggleFlag={toggleFlag} /></div>
+      {!submitted && <SubmitDialog unanswered={questionNumbers(attempt.sections, unansweredQuestionIds(attempt.sections, answers))} flagged={questionNumbers(attempt.sections, flagged)} open={reviewing} onOpenChange={setReviewing} showTrigger={!onlySubmit} submitting={submitting} error={errorMessage} onSubmit={() => void submitAndShowResult()} />}
     </div>
-    {(submitted || !reviewing) && errorMessage}
-    {onlySubmit && <button type="button" onClick={() => void submitAndShowResult()} disabled={submitting} className="rounded bg-brand px-5 py-3 font-semibold text-white disabled:opacity-60">{submitting ? "Submitting…" : "Submit attempt"}</button>}
-    <nav aria-label="Passages" className="flex flex-wrap gap-2">{attempt.sections.map((section) => <button key={section.section_no} type="button" aria-current={section.section_no === sectionNo ? "page" : undefined} onClick={() => setSectionNo(section.section_no)} className="rounded border border-line px-3 py-2 aria-[current=page]:bg-brand-soft focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-focus">Passage {section.section_no}</button>)}</nav>
-    <Navigator sections={attempt.sections} answers={answers} flagged={flagged} onSelect={selectQuestion} />
-    <div ref={panesRef} className="grid gap-4 min-[900px]:grid-cols-2"><PassagePane key={`passage-${current.section_no}`} passage={current.passage} /><QuestionPane key={`questions-${current.section_no}`} section={current} answers={answers} onChange={changeAnswer} disabled={locked} flagged={flagged} onToggleFlag={toggleFlag} /></div>
-    {!submitted && <SubmitDialog unanswered={questionNumbers(attempt.sections, unansweredQuestionIds(attempt.sections, answers))} flagged={questionNumbers(attempt.sections, flagged)} open={reviewing} onOpenChange={setReviewing} showTrigger={!onlySubmit} submitting={submitting} error={errorMessage} onSubmit={() => void submitAndShowResult()} />}
   </section>;
 }

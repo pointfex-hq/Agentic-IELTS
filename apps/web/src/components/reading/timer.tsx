@@ -27,9 +27,9 @@ export function Timer({ seconds }: { seconds: number }) {
   const warning = seconds < WARNING_SECONDS;
   const spoken = timerAnnouncement(seconds) || (warning ? "less than 10 minutes left" : "");
   return <>
-    <p className={"sticky top-2 z-10 w-fit rounded-lg px-3 py-2 font-semibold tabular-nums " + (warning ? "border-2 border-amber-700 bg-amber-100 text-amber-950" : "border-2 border-transparent bg-brand-soft text-ink")}>
+    <p className={"rounded-lg py-2 text-center text-sm font-semibold tabular-nums sm:px-2 sm:text-base " + (warning ? "border-2 border-amber-700 bg-amber-100 text-amber-950" : "border-2 border-transparent bg-brand-soft text-ink")}>
       Time left: {formatDuration(seconds)}
-      {warning && seconds > 0 && <span className="ml-2"><span aria-hidden="true">⚠ </span>Less than 10 minutes</span>}
+      {warning && seconds > 0 && <span className="mt-1 block text-xs sm:text-sm"><span aria-hidden="true">⚠ </span>Less than 10 minutes</span>}
     </p>
     <p aria-live="polite" className="sr-only">{spoken}</p>
   </>;
