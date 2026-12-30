@@ -170,36 +170,39 @@ test("keeps the answers after leaving the exam and going back in the browser", a
   await expectSaved(page, attempt, 3);
 });
 
-for (const viewport of [{ width: 360, height: 780 }, { width: 1280, height: 800 }]) {
-  test("keeps every question clear of the sticky timer at " + viewport.width + "px", async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.clock.install();
-    await startFullTest(page);
-    const questions = navigator(page).getByRole("button");
-    const timer = page.getByText(/^Time left: /);
-    await expect(questions).toHaveCount(40);
+test("keeps every question clear of the sticky timer at phone and desktop widths", async ({ page }) => {
+  // Resize one real exam so each viewport doesn't consume another registration.
+  await page.clock.install();
+  await startFullTest(page);
+  const questions = navigator(page).getByRole("button");
+  const timer = page.getByText(/^Time left: /);
+  await expect(questions).toHaveCount(40);
 
-    for (const warning of [false, true]) {
-      if (warning) {
-        await page.clock.fastForward(51 * 60_000);
-        await expect(timer).toContainText("Less than 10 minutes");
-      }
-      // Check the actual hit target before Playwright can scroll a covered button into view.
-      const covered = await questions.evaluateAll((buttons) => {
-        const blocked = [];
-        for (const button of buttons) {
-          window.scrollBy(0, button.getBoundingClientRect().top - 8);
-          const { left, top, width, height } = button.getBoundingClientRect();
-          const target = document.elementFromPoint(left + width / 2, top + height / 2);
-          if (!button.contains(target)) blocked.push(button.textContent);
-        }
-        return blocked;
-      });
-      expect(covered).toEqual([]);
-      await expect(timer).toBeInViewport({ ratio: 1 });
+  for (const warning of [false, true]) {
+    if (warning) {
+      await page.clock.fastForward(51 * 60_000);
+      await expect(timer).toContainText("Less than 10 minutes");
     }
-    await questions.first().click();
-    await expect(heading(page)).toBeFocused();
-    await expect(timer).toBeInViewport({ ratio: 1 });
-  });
-}
+    for (const viewport of [{ width: 360, height: 780 }, { width: 1280, height: 800 }]) {
+      await test.step(`${viewport.width}px ${warning ? "with" : "without"} the time warning`, async () => {
+        await page.setViewportSize(viewport);
+        // Check the actual hit target before Playwright can scroll a covered button into view.
+        const covered = await questions.evaluateAll((buttons) => {
+          const blocked = [];
+          for (const button of buttons) {
+            window.scrollBy(0, button.getBoundingClientRect().top - 8);
+            const { left, top, width, height } = button.getBoundingClientRect();
+            const target = document.elementFromPoint(left + width / 2, top + height / 2);
+            if (!button.contains(target)) blocked.push(button.textContent);
+          }
+          return blocked;
+        });
+        expect(covered).toEqual([]);
+        await expect(timer).toBeInViewport({ ratio: 1 });
+        await questions.first().click();
+        await expect(heading(page)).toBeFocused();
+        await expect(timer).toBeInViewport({ ratio: 1 });
+      });
+    }
+  }
+});
