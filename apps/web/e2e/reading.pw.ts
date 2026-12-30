@@ -69,6 +69,22 @@ async function expectNoEmptySpaceBelow(page: Page) {
 }
 
 test("takes a full Academic test from the catalog to the feedback", async ({ page }) => {
+  await test.step("shows a passage tip before the learner has any Reading history", async () => {
+    // The real API has an unseen Reading fixture and runs with the LLM disabled.
+    const response = page.waitForResponse((res) => {
+      const url = new URL(res.url());
+      return url.pathname === api + "/me/recommendations" && url.searchParams.get("module") === "reading";
+    });
+    await page.goto("/progress?module=reading");
+    const recommendations: components["schemas"]["Recommendation"][] = await (await response).json();
+    expect(recommendations[0].reason).toBe("least_practiced");
+    const tip = "Underline the key words in each question. Look for the same idea in the passage, even when the wording changes.";
+    expect(recommendations[0].tip).toBe(tip);
+    const practice = page.getByRole("region", { name: "Recommended practice" });
+    await expect(practice.getByRole("listitem").first().getByText(tip, { exact: true })).toBeVisible();
+    await page.goto("/tests");
+  });
+
   const attempt = await startFullTest(page);
   const startedWith = await secondsLeft(page);
   expect(startedWith).toBeGreaterThan(59 * 60);
