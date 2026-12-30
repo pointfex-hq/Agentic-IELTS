@@ -11,7 +11,7 @@ from time import monotonic
 from typing import TYPE_CHECKING
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from assemble_reading import assemble_reading
+from assemble_reading import AssemblyError, assemble_reading
 from batch import HistoryGraph
 from graphs.generation import CheckpointedGraph, RunLockedError, run_lock
 from graphs.reading_generation import STEPS, build_reading_graph
@@ -223,6 +223,46 @@ def _section(
     return state.status == "validated"
 
 
+def _report_refusal(db: Session, rows: list[GenerationRun]) -> None:
+    for row in rows:
+        words = db.scalar(
+            select(Passage.word_count)
+            .join(Section, Section.passage_id == Passage.id)
+            .where(Section.test_id == row.test_id, Section.section_no == row.section_no)
+        )
+        print(
+            f"run={row.id} section={row.section_no} word_count={words}",
+            file=sys.stderr,
+        )
+    print("After review, use --replace-run RUN_ID for one section.", file=sys.stderr)
+
+
+def _replace_refused(
+    db: Session, exam: ExamType, ids: list[UUID], run_id: UUID, assemble: Assembler
+) -> None:
+    """Only retire an active source if the same three sections still fail assembly."""
+    if run_id not in ids:
+        raise ValueError("--replace-run must name an active run in this batch")
+    test_index, section_index = divmod(ids.index(run_id), 3)
+    start = test_index * 3
+    rows = [db.get_one(GenerationRun, key) for key in ids[start : start + 3]]
+    if (
+        any(r.status != "validated" or r.test_id is None for r in rows)
+        or len({r.test_id for r in rows}) != 3
+    ):
+        raise ValueError("--replace-run requires three validated, unassembled sections")
+    try:
+        assemble(db, exam, rows)
+    except AssemblyError:
+        # Follow the existing replacement chain so the old topic and cost stay accounted for.
+        selected = rows[section_index]
+        selected.status = "needs_human"
+        selected.state = {**selected.state, "status": selected.status}
+    else:
+        # Raising rolls back the trial assembly with the enclosing planning transaction.
+        raise ValueError("--replace-run refused: assembly succeeds, resume without the flag")
+
+
 def run_batch(
     exam: ExamType,
     tests: int,
@@ -230,6 +270,8 @@ def run_batch(
     sessions: sessionmaker[Session],
     graph_factory: Callable[[Budget], CheckpointedGraph],
     assemble: Assembler,
+    *,
+    replace_run: UUID | None = None,
 ) -> list[UUID]:
     """Target N drafts in total. The CLI holds the Reading advisory lock across the batch."""
     if tests < 1 or not budget_usd.is_finite() or budget_usd <= 0:
@@ -238,6 +280,11 @@ def run_batch(
         raise ValueError("Not enough Reading topics for this many tests")
     with sessions.begin() as db:
         ids, spent = _plan(db, exam, tests)
+        if replace_run is not None:
+            if spent >= budget_usd:
+                raise BudgetExceededError("Reading batch budget reached")
+            _replace_refused(db, exam, ids, replace_run, assemble)
+            ids, spent = _plan(db, exam, tests)
     remaining = budget_usd - spent
     completed: list[UUID] = []
     for start in range(0, len(ids), 3):
@@ -258,7 +305,11 @@ def run_batch(
             if len(existing) == 1 and rows[0].test_id is not None:
                 test_id = rows[0].test_id
             else:
-                test_id = assemble(db, exam, rows)
+                try:
+                    test_id = assemble(db, exam, rows)
+                except AssemblyError:
+                    _report_refusal(db, rows)
+                    raise
                 draft = db.get_one(ListeningTest, test_id)
                 if (draft.module, draft.exam_type, draft.status) != ("reading", exam, "draft"):
                     raise ValueError("Assembly must create a draft of the requested Reading exam")
@@ -284,7 +335,9 @@ def _assemble(db: Session, exam: ExamType, runs: list[GenerationRun]) -> UUID:
     return assemble_reading(factory, ids)
 
 
-def command(exam: ExamType, tests: int, budget_usd: Decimal) -> int:
+def command(
+    exam: ExamType, tests: int, budget_usd: Decimal, replace_run: UUID | None = None
+) -> int:
     missing = [n for n in (*STEPS, "save_to_bank") if n not in NODE_REGISTRY]
     if missing:
         print("Incomplete Reading registry: " + ", ".join(missing), file=sys.stderr)
@@ -316,7 +369,15 @@ def command(exam: ExamType, tests: int, budget_usd: Decimal) -> int:
                         llm=client, checkpointer=saver, session_factory=sessionmaker(engine)
                     )
 
-                done = run_batch(exam, tests, budget_usd, sessionmaker(engine), graph, _assemble)
+                done = run_batch(
+                    exam,
+                    tests,
+                    budget_usd,
+                    sessionmaker(engine),
+                    graph,
+                    _assemble,
+                    replace_run=replace_run,
+                )
                 return 0 if len(done) == tests else 1
         finally:
             engine.dispose()

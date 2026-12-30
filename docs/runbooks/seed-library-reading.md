@@ -102,7 +102,18 @@ Each invocation targets the specified total for that exam type in this database.
 ### Recovery and costs
 
 - **Interrupted run** — Repeat the same command against the same database. Stable run IDs identify each slot. The graph resumes from PostgreSQL checkpoints. A committed draft is reused. A Reading advisory lock prevents overlapping batch runs.
-- **Exit 1** — Check the last diagnostic. Exhausted passage, question or solver retries stop the batch with `needs_human`. Record that run separately with its cost, seconds, solver attempts, `needs_human=1`, bracketed rule IDs from the matching `reject=` lines and no draft ID. Zero solver attempts means the writer failed before the first solver round. Review the private notes and report prompt problems to role B. Once resolved, repeat the commands above. The batch replaces only the rejected slot with an unused topic and a new run ID. Earlier charges still count. Keep the rejected row when recording the replacement.
+- **Exit 1** — Check the last diagnostic before retrying.
+  - **Writer or solver rejection.** Exhausted passage, question or solver retries stop the batch with `needs_human`. Record that run separately with its cost, seconds, solver attempts, `needs_human=1`, bracketed rule IDs from the matching `reject=` lines and no draft ID. Zero solver attempts means the writer failed before the first solver round. Review the private notes and report prompt problems to role B. Once resolved, repeat the commands above. The batch replaces only the rejected slot with an unused topic and a new run ID. Earlier charges still count. Keep the rejected row when recording the replacement.
+  - **Assembly refusal.** Three validated sections can fail a whole-test rule. For example, three 712-word passages total 2,136 words, below the 2,150–2,750 range. A plain restart retries assembly without regenerating these sections. Review the rule and the three printed `run`, `section` and `word_count` lines. For a length failure, choose a short section if the total is low or a long section if it is high. Check the remaining budget and use **one** of those run IDs with the same exam, target count and cumulative cap. For example, in the same Bash session as the Academic run, use
+
+    ```bash
+    read -r -p "Run ID to replace: " run_id
+    uv run listening-gen reading batch --exam-type academic --tests 3 \
+      --budget-usd "${ACADEMIC_CAP:?set the approved Academic cap}" \
+      --replace-run "${run_id:?enter one refused run ID}" 2>&1 | tee -a "$log_dir/academic.log"
+    ```
+
+    The batch rechecks the refusal, keeps the other two sections and generates one replacement on an unused topic. It retains the earlier cost and continues to later tests if assembly succeeds. Keep the original log row with the assembly rule and no assembled draft ID. Record the replacement separately. If assembly refuses again, review the new counts before authorizing another replacement. For an interrupted replacement, resume **without** `--replace-run`. An old run ID or a completed draft cannot be used to replace another section.
 - **Exit 3** — A budget or provider limit leaves the section `running`. Resume the same run ID and topic by repeating the commands once capacity is available. Inspect the batch cap, the shared UTC-day allowance and provider limits. The requested cap includes previous runs for the requested slots. Repeating the command does not reset spend. The next request must fit at its estimated maximum. If an attempt has no confirmed usage, its conservative reservation remains charged. Reconcile with the provider before increasing a limit.
 - **Exit 0** — Record the returned test IDs and verify draft status, exam type, 3 sections and 40 questions per test in the seed database. Give the draft IDs to the review team.
 

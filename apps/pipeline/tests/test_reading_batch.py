@@ -10,11 +10,12 @@ import cli
 import pytest
 from alembic import command
 from alembic.config import Config
+from assemble_reading import AssemblyError
 from batch_reading import Budget, _assemble, _MeteredProvider, run_batch
 from graphs.generation import CheckpointedGraph
 from graphs.reading_generation import build_reading_graph
 from langgraph.checkpoint.memory import InMemorySaver
-from reading_models import ReadingGenerationState, SolverValidation
+from reading_models import PassageDraft, ReadingGenerationState, SolverValidation
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -23,7 +24,7 @@ from listening_core.db.models import GenerationRun, ListeningTest, Question, Que
 from listening_core.db.session import database_engine
 from listening_core.llm.budget import BudgetExceededError
 from listening_core.llm.client import LLMClient, ProviderLimitError, ProviderResponse
-from listening_core.llm.fake import FakeLLMClient
+from listening_core.llm.fake import FakeCall, FakeLLMClient
 from listening_core.schemas.reading import ExamType
 
 if TYPE_CHECKING:
@@ -335,6 +336,93 @@ def test_interrupted_writer_resumes(
     assert planned == bank.saved and len(planned) == 3
     with sessions() as db:
         assert db.get_one(GenerationRun, run_id).test_id == ids[0]
+
+
+def test_replacement_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    command = Mock(return_value=0)
+    monkeypatch.setattr("batch_reading.command", command)
+    run_id = UUID(int=1)
+    args = [
+        "reading",
+        "batch",
+        "--exam-type",
+        "academic",
+        "--tests",
+        "3",
+        "--budget-usd",
+        "7",
+        "--replace-run",
+    ]
+    assert cli.main([*args, str(run_id)]) == 0
+    command.assert_called_once_with("academic", 3, Decimal(7), run_id)
+    with pytest.raises(SystemExit):
+        cli.main([*args, "invalid"])
+    command.assert_called_once()
+
+
+def test_replace_one_after_assembly_refusal(
+    sessions: sessionmaker[Session], capsys: pytest.CaptureFixture[str]
+) -> None:
+    clients: list[FakeLLMClient] = []
+
+    def graph(budget: Budget) -> CheckpointedGraph:
+        section = len(clients) % 3 + 1
+        client = _client("academic", section)
+        clients.append(client)
+
+        def passage(call: FakeCall) -> PassageDraft:
+            if len(clients) > 3:
+                # The retired middle section still counts towards the cumulative cap.
+                assert budget.remaining == Decimal("0.25")
+            with budget.reserve(Decimal("0.25")) as settle:
+                draft = PassageDraft.model_validate(smoke._passage("academic", section))
+                if len(clients) <= 3:
+                    # Drop one 11-word sentence per paragraph: 8 x 89 = 712.
+                    for paragraph in draft.texts[0].paragraphs:
+                        paragraph.text = paragraph.text.rsplit(" ", 11)[0]
+                settle(Decimal("0.25"))
+                return draft
+
+        client.add("PassageDraft", passage)
+        return build_reading_graph(
+            llm=client, session_factory=sessions, checkpointer=InMemorySaver()
+        )
+
+    def batch(replace: UUID | None = None, cap: str = "1") -> list[UUID]:
+        return run_batch(
+            "academic", 1, Decimal(cap), sessions, graph, _assemble, replace_run=replace
+        )
+
+    with pytest.raises(AssemblyError, match="whole test: expected 2150-2750 words, got 2136"):
+        batch()
+    output = capsys.readouterr().err
+    with sessions() as db:
+        rows = db.scalars(
+            select(GenerationRun).filter_by(module="reading").order_by(GenerationRun.section_no)
+        ).all()
+        first, middle, last = [row.id for row in rows]
+        for row in rows:
+            assert f"run={row.id} section={row.section_no} word_count=712" in output
+    assert all(client.calls for client in clients)
+    with pytest.raises(AssemblyError):
+        batch()
+    assert not any(client.calls for client in clients[3:])
+    with pytest.raises(BudgetExceededError):
+        batch(middle, cap="0.75")
+    assert not any(client.calls for client in clients[3:])
+
+    (draft_id,) = batch(middle)
+    assert [bool(c.calls) for c in clients[-3:]] == [False, True, False]
+    with sessions() as db:
+        assert db.get_one(ListeningTest, draft_id).status == "draft"
+        linked = set(db.scalars(select(GenerationRun.id).filter_by(test_id=draft_id)))
+        assert len(linked) == 3 and {first, last} <= linked and middle not in linked
+        assert db.get_one(GenerationRun, middle).cost_usd == Decimal("0.25")
+    for stale in (middle, first):
+        with pytest.raises(ValueError, match="--replace-run"):
+            batch(stale, cap="2")
+    assert batch() == [draft_id]
+    assert not any(client.calls for client in clients[-3:])
 
 
 def test_seed_library(sessions: sessionmaker[Session]) -> None:

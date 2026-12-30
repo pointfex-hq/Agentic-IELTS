@@ -77,6 +77,12 @@ def _parser() -> argparse.ArgumentParser:
         "--tests", type=_positive_int, required=True, help="target draft count"
     )
     reading_batch.add_argument("--budget-usd", required=True, help="cumulative batch spending cap")
+    reading_batch.add_argument(
+        "--replace-run",
+        type=UUID,
+        metavar="RUN_ID",
+        help="after assembly refusal, replace one section by run ID and retain prior spend",
+    )
     assemble_test = actions.add_parser(
         "assemble", help="assemble validated sections 1, 2 and 3 into a draft Reading test"
     )
@@ -371,7 +377,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     limit = positive_budget(args.budget_usd)
                 except argparse.ArgumentTypeError as exc:
                     parser.error(str(exc))
-                return command(args.exam_type, args.tests, limit)
+                return command(args.exam_type, args.tests, limit, args.replace_run)
             if args.action == "assemble":
                 from assemble_reading import AssemblyError, assemble_reading
 
