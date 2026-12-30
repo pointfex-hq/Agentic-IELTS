@@ -464,7 +464,8 @@ def test_save_to_bank_records_the_test_and_is_idempotent(connection: Connection)
     assert "section_id=" in line and "section_id=-" not in line
 
 
-def test_saved_sections_assemble_into_a_numbered_draft_test(connection: Connection) -> None:
+@pytest.fixture
+def saved_section_ids(connection: Connection) -> list[UUID]:
     sessions = _sessions(connection)
     audio_id = _audio(sessions)
     section_ids = []
@@ -485,7 +486,14 @@ def test_saved_sections_assemble_into_a_numbered_draft_test(connection: Connecti
                 session.scalars(select(Section.id).where(Section.test_id == run.test_id)).one()
             )
 
-    test_id = assemble_sections(sessions, section_ids)
+    return section_ids
+
+
+def test_saved_sections_assemble_into_a_numbered_draft_test(
+    connection: Connection, saved_section_ids: list[UUID]
+) -> None:
+    sessions = _sessions(connection)
+    test_id = assemble_sections(sessions, saved_section_ids)
 
     with sessions() as session:
         test = session.get(ListeningTest, test_id)
@@ -494,6 +502,64 @@ def test_saved_sections_assemble_into_a_numbered_draft_test(connection: Connecti
             select(QuestionRecord.number).where(QuestionRecord.test_id == test_id)
         ).all()
         assert sorted(numbers) == list(range(1, 41))
+
+
+def _note_template(session: Session, group_id: UUID) -> str:
+    ids = session.scalars(
+        select(QuestionRecord.id)
+        .where(QuestionRecord.group_id == group_id)
+        .order_by(QuestionRecord.number)
+    )
+    return "**Notes**\n" + "\n".join(f"- Item {{{{Q:{qid}}}}}" for qid in ids)
+
+
+def test_assembly_remaps_each_gap_to_its_copied_question(
+    connection: Connection, saved_section_ids: list[UUID]
+) -> None:
+    sessions = _sessions(connection)
+    with sessions() as session, session.begin():
+        sources = session.scalars(
+            select(QuestionGroupRecord).where(QuestionGroupRecord.section_id.in_(saved_section_ids))
+        )
+        for group in sources:
+            group.type = QuestionType.NOTE_COMPLETION
+            group.template = _note_template(session, group.id)
+
+    test_id = assemble_sections(sessions, saved_section_ids)
+
+    with sessions() as session:
+        copies = session.scalars(
+            select(QuestionGroupRecord).join(Section).where(Section.test_id == test_id)
+        ).all()
+        assert len(copies) == 16
+        for group in copies:
+            assert group.template == _note_template(session, group.id)
+        for group in session.scalars(
+            select(QuestionGroupRecord).where(QuestionGroupRecord.section_id.in_(saved_section_ids))
+        ):
+            assert group.template == _note_template(session, group.id)
+
+
+def test_assembly_rejects_a_gap_from_another_group_atomically(
+    connection: Connection, saved_section_ids: list[UUID]
+) -> None:
+    sessions = _sessions(connection)
+    with sessions() as session, session.begin():
+        first, second = session.scalars(
+            select(QuestionGroupRecord)
+            .where(QuestionGroupRecord.section_id == saved_section_ids[0])
+            .order_by(QuestionGroupRecord.position)
+            .limit(2)
+        )
+        first.type = QuestionType.NOTE_COMPLETION
+        first.template = _note_template(session, second.id)
+        before = session.scalar(select(func.count()).select_from(ListeningTest))
+
+    with pytest.raises(ValueError, match="template_placeholder_ref"):
+        assemble_sections(sessions, saved_section_ids)
+
+    with sessions() as session:
+        assert session.scalar(select(func.count()).select_from(ListeningTest)) == before
 
 
 def _usage(cost: str) -> LLMUsage:

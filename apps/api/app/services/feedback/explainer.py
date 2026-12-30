@@ -1250,7 +1250,7 @@ class Explainer:
 
 _READING_PROMPT_FILE = _PROMPT_FILE.with_name("reading_explainer.v1.md")
 READING_PROMPT_VERSION = load_prompt(_READING_PROMPT_FILE).tag
-READING_FALLBACK_VERSION = "reading_fallback.v1"
+READING_FALLBACK_VERSION = "reading_fallback.v2"
 MAX_READING_QUOTE_WORDS = 12  # requirement: no long quotes from the passage
 
 READING_LANGUAGE_INSTRUCTIONS: Mapping[Lang, str] = {
@@ -1501,6 +1501,17 @@ def _reading_quotes_allowed(text: str, context: ReadingContext) -> bool:
     return True
 
 
+def _statement_label(context: ReadingContext, key: str) -> str:
+    """Use the same option text as the answer summary, without changing the LLM prompt."""
+    choice = key.upper()
+    for option in context.options:
+        if option.key == choice:
+            return option.text
+    if choice in NOT_GIVEN_OPTION_KEYS[context.question_type]:
+        return choice.replace("_", " ").capitalize()
+    return key
+
+
 def reading_fallback_explanation(context: ReadingContext) -> ReadingExplanation:
     """Deterministic English template: correct answer, evidence quote and tag (§R10)."""
     case = _fallback_case(context)
@@ -1513,10 +1524,17 @@ def reading_fallback_explanation(context: ReadingContext) -> ReadingExplanation:
         where = "The passage does not say this. The closest sentence is in paragraph"
     else:
         where = "The answer is in paragraph"
+    response = (context.response or "").strip()
+    if context.question_type == QuestionType.TRUE_FALSE_NOT_GIVEN:
+        response = _statement_label(context, response)
+        claim = f"The correct answer is {_statement_label(context, context.correct_answers[0])}."
+    else:
+        response = response.replace("_", " ")
+        claim = answer_sentence(context)
     return ReadingExplanation(
         why_wrong=why.format(
-            response=f'"{(context.response or "").strip().replace("_", " ")}"',
-            claim=answer_sentence(context),
+            response=f'"{response}"',
+            claim=claim,
             missing=f" You did not choose {_display_letters(context, missing)}." if missing else "",
         ),
         where_in_passage=f'{where} {evidence.paragraph}: "{evidence.quote}"',

@@ -43,6 +43,17 @@ function responseText(response: QuestionResult["response"], group: Group | undef
 const correctText = (answer: QuestionResult["correct_answer"], group: Group | undefined) =>
   (Array.isArray(answer) ? answer : [answer]).map((key) => optionText(key, group)).join(", ");
 
+/** The rule tag for Not given is reserved for mistakes involving that option (§R10). */
+function mistakeLabel(tag: Schemas["ErrorTag"], row: QuestionResult, group: Group | undefined) {
+  if (tag === "other" && group?.type === "true_false_not_given" && row.reason_code === "wrong") {
+    const choice = row.response && "choice" in row.response ? row.response.choice.toUpperCase() : "";
+    if ((choice === "TRUE" && row.correct_answer === "FALSE") || (choice === "FALSE" && row.correct_answer === "TRUE")) {
+      return "True/False mix-up";
+    }
+  }
+  return tagLabels[tag];
+}
+
 const promptText = (prompt: Record<string, unknown> = {}) =>
   [prompt.label, prompt.stem, prompt.item, prompt.statement].find((value): value is string => typeof value === "string");
 
@@ -151,7 +162,11 @@ export function ReadingFeedback({ attempt, result, feedback }: {
                 onShow={() => setChosen({ id: row.question_id })}
               >
                 {row.is_correct ? null : explanation ? (
-                  <ExplanationText explanation={explanation} switching={feedback.isPlaceholderData} />
+                  <ExplanationText
+                    explanation={explanation}
+                    label={mistakeLabel(explanation.error_tag, row, place?.group)}
+                    switching={feedback.isPlaceholderData}
+                  />
                 ) : pending ? <ExplanationSkeleton /> : (
                   <p className="mt-3 text-muted">We could not prepare an explanation for this answer.</p>
                 )}
@@ -204,13 +219,14 @@ function AnswerCard({ row, number, prompt, group, selected, onShow, children }: 
   );
 }
 
-function ExplanationText({ explanation, switching }: {
+function ExplanationText({ explanation, label, switching }: {
+  label: string;
   explanation: NonNullable<Schemas["FeedbackItem"]["explanation"]>;
   switching: boolean;
 }) {
   return (
     <div lang={textLang(explanation.why_wrong)} className={switching ? "opacity-60" : undefined}>
-      <span lang="en" className="mt-3 inline-block rounded bg-brand-soft px-2 py-1 text-sm">{tagLabels[explanation.error_tag]}</span>
+      <span lang="en" className="mt-3 inline-block rounded bg-brand-soft px-2 py-1 text-sm">{label}</span>
       <p className="mt-3">{explanation.why_wrong}</p>
       <p className="mt-2 text-sm text-muted">
         {"where_in_passage" in explanation ? explanation.where_in_passage : explanation.where_in_audio}
