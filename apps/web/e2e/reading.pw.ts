@@ -183,7 +183,8 @@ test("takes a full Academic test from the catalog to the feedback", async ({ pag
   await expect(evidence).toBeInViewport();
 });
 
-test("keeps the answers after leaving the exam and going back in the browser", async ({ page }) => {
+test("keeps answers and the sticky timer usable after returning to the exam", async ({ page }) => {
+  await page.clock.install();
   const attempt = await startFullTest(page);
   await heading(page).selectOption("ii");
   await gap(page, 10).fill("felt pads");
@@ -199,4 +200,41 @@ test("keeps the answers after leaving the exam and going back in the browser", a
   // The session that came back still saves.
   await gap(page, 13).fill("spring");
   await expectSaved(page, attempt, 3);
+
+  // Reuse this exam so the viewport checks need no extra registration.
+  await expectTimerClearOfQuestions(page);
 });
+
+async function expectTimerClearOfQuestions(page: Page) {
+  const questions = navigator(page).getByRole("button");
+  const timer = page.getByText(/^Time left: /);
+  await expect(questions).toHaveCount(40);
+
+  for (const warning of [false, true]) {
+    if (warning) {
+      await page.clock.fastForward(51 * 60_000);
+      await expect(timer).toContainText("Less than 10 minutes");
+    }
+    for (const viewport of [{ width: 360, height: 780 }, { width: 1280, height: 800 }]) {
+      await test.step(`${viewport.width}px ${warning ? "with" : "without"} the time warning`, async () => {
+        await page.setViewportSize(viewport);
+        // Check the actual hit target before Playwright can scroll a covered button into view.
+        const covered = await questions.evaluateAll((buttons) => {
+          const blocked = [];
+          for (const button of buttons) {
+            window.scrollBy(0, button.getBoundingClientRect().top - 8);
+            const { left, top, width, height } = button.getBoundingClientRect();
+            const target = document.elementFromPoint(left + width / 2, top + height / 2);
+            if (!button.contains(target)) blocked.push(button.textContent);
+          }
+          return blocked;
+        });
+        expect(covered).toEqual([]);
+        await expect(timer).toBeInViewport({ ratio: 1 });
+        await questions.first().click();
+        await expect(heading(page)).toBeFocused();
+        await expect(timer).toBeInViewport({ ratio: 1 });
+      });
+    }
+  }
+}
