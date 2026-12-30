@@ -152,7 +152,8 @@ test("takes a full Academic test from the catalog to the feedback", async ({ pag
   await expect(evidence).toBeInViewport();
 });
 
-test("keeps the answers after leaving the exam and going back in the browser", async ({ page }) => {
+test("keeps answers and the sticky timer usable after returning to the exam", async ({ page }) => {
+  await page.clock.install();
   const attempt = await startFullTest(page);
   await heading(page).selectOption("ii");
   await gap(page, 10).fill("felt pads");
@@ -168,12 +169,12 @@ test("keeps the answers after leaving the exam and going back in the browser", a
   // The session that came back still saves.
   await gap(page, 13).fill("spring");
   await expectSaved(page, attempt, 3);
+
+  // Reuse this exam so the viewport checks need no extra registration.
+  await expectTimerClearOfQuestions(page);
 });
 
-test("keeps every question clear of the sticky timer at phone and desktop widths", async ({ page }) => {
-  // Resize one real exam so each viewport doesn't consume another registration.
-  await page.clock.install();
-  await startFullTest(page);
+async function expectTimerClearOfQuestions(page: Page) {
   const questions = navigator(page).getByRole("button");
   const timer = page.getByText(/^Time left: /);
   await expect(questions).toHaveCount(40);
@@ -205,4 +206,4 @@ test("keeps every question clear of the sticky timer at phone and desktop widths
       });
     }
   }
-});
+}
