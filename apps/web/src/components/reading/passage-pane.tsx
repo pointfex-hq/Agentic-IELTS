@@ -1,9 +1,17 @@
-import type { Ref } from "react";
+"use client";
+
+import { useSyncExternalStore, type Ref } from "react";
 
 import { codePointRange } from "@/components/feedback/evidence";
 import type { components } from "@/lib/api/schema";
+import { PassageTools } from "./passage-tools";
 
 type Highlight = Pick<components["schemas"]["TextEvidence"], "paragraph" | "start_char" | "end_char">;
+
+function subscribeToPath(listener: () => void) {
+  window.addEventListener("popstate", listener);
+  return () => window.removeEventListener("popstate", listener);
+}
 
 /** `highlight` marks one span of one paragraph; `highlightRef` gets the marked element. */
 export function PassagePane({ passage, highlight, highlightRef }: {
@@ -11,7 +19,10 @@ export function PassagePane({ passage, highlight, highlightRef }: {
   highlight?: Highlight;
   highlightRef?: Ref<HTMLElement>;
 }) {
+  const pathname = useSyncExternalStore(subscribeToPath, () => window.location.pathname, () => "");
+  const sessionPath = /^\/attempts\/([^/]+)\/?$/.exec(pathname);
   if (!passage) return <p role="alert">Passage unavailable.</p>;
+  if (sessionPath && !highlight) return <PassageTools key={`${sessionPath[1]}:${passage.id}`} attemptId={sessionPath[1]} passage={passage} />;
   return <section aria-label="Passage" tabIndex={0} className="min-w-0 overflow-y-auto rounded border border-line p-4 focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-focus min-[900px]:max-h-[70vh]">
     <h2 className="text-xl font-bold">{passage.title}</h2>
     {passage.texts.map((text, index) => <div key={index} className="mt-4 space-y-4">
