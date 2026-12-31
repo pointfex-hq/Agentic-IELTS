@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { components } from "@/lib/api/schema";
 import { NotesPanel } from "./notes-panel";
 
@@ -103,6 +103,9 @@ export function PassageTools({ attemptId, passage }: { attemptId: string; passag
   const state = parse(raw);
   const [notice, setNotice] = useState("");
   const textRef = useRef<HTMLDivElement>(null);
+  const keyboardRef = useRef<HTMLTextAreaElement>(null);
+  const [keyboardParagraph, setKeyboardParagraph] = useState<{ label: string; text: string } | null>(null);
+  useEffect(() => { if (keyboardParagraph) keyboardRef.current?.focus(); }, [keyboardParagraph]);
   const update = (next: ToolsState) => {
     const persisted = write(key, JSON.stringify(next));
     setNotice(persisted ? "Saved on this device." : "Browser storage is unavailable. Changes will be lost after reloading.");
@@ -115,22 +118,36 @@ export function PassageTools({ attemptId, passage }: { attemptId: string; passag
     window.getSelection()?.removeAllRanges();
     if (persisted) setNotice("Highlight updated and saved on this device.");
   };
+  const applyKeyboardSelection = () => {
+    const field = keyboardRef.current;
+    if (!field || !keyboardParagraph || field.selectionStart === field.selectionEnd) {
+      setNotice("Select text in the keyboard selection field first.");
+      return;
+    }
+    const selection = [{ paragraph: keyboardParagraph.label, start: field.selectionStart, end: field.selectionEnd }];
+    const persisted = update({ ...state, highlights: { ...state.highlights, [passage.id]: toggle(state.highlights[passage.id] ?? [], selection) } });
+    if (persisted) setNotice("Highlight updated and saved on this device.");
+  };
   const sizes = { small: "text-sm", medium: "text-base", large: "text-lg" } as const;
-  return <section aria-label="Passage" tabIndex={0} onKeyDown={(event) => {
-    if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "h") { event.preventDefault(); applySelection(); }
-  }} className="min-w-0 overflow-y-auto rounded border border-line p-4 focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-focus min-[900px]:max-h-[70vh]">
+  return <section aria-label="Passage" tabIndex={0} className="min-w-0 overflow-y-auto rounded border border-line p-4 focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-focus min-[900px]:max-h-[70vh]">
     <div role="group" aria-label="Passage tools" className="mb-4 flex flex-wrap gap-2">
       <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={applySelection} className="min-h-11 rounded border border-line px-3 py-2">Toggle highlight</button>
       {(["small", "medium", "large"] as const).map((size) => <button key={size} type="button" aria-pressed={state.size === size} onClick={() => update({ ...state, size })} className="min-h-11 rounded border border-line px-3 py-2 aria-pressed:bg-brand-soft">{size[0].toUpperCase() + size.slice(1)} text</button>)}
     </div>
-    <p className="text-sm text-muted">Select passage text to toggle its highlight, or select with the keyboard and press Ctrl+Shift+H.</p>
+    <p className="text-sm text-muted">Select passage text to toggle its highlight. To use the keyboard, choose a paragraph, select text with Shift and arrow keys, then activate Apply keyboard highlight.</p>
     <p role="status" className="text-sm text-ink">{unavailable.has(key) ? "Browser storage is unavailable. Changes will be lost after reloading." : notice}</p>
+    {keyboardParagraph && <div className="my-3 rounded border border-line p-3">
+      <label htmlFor="keyboard-passage-selection">Select text in paragraph {keyboardParagraph.label}</label>
+      <textarea id="keyboard-passage-selection" ref={keyboardRef} readOnly value={keyboardParagraph.text} rows={5} className="block w-full rounded border border-line p-2" />
+      <button type="button" onClick={applyKeyboardSelection} className="min-h-11 rounded border border-line px-3 py-2">Apply keyboard highlight</button>
+      <button type="button" onClick={() => setKeyboardParagraph(null)} className="min-h-11 rounded border border-line px-3 py-2">Close keyboard selection</button>
+    </div>}
     <NotesPanel value={state.notes} onChange={(notes) => update({ ...state, notes })} />
     <div ref={textRef} className={sizes[state.size]} onMouseUp={() => { const selection = window.getSelection(); if (selection && !selection.isCollapsed) applySelection(); }}>
       <h2 className="mt-4 text-xl font-bold">{passage.title}</h2>
       {passage.texts.map((text, index) => <div key={index} className="mt-4 space-y-4">
         {text.heading && <h3 className="font-bold">{text.heading}</h3>}
-        {text.paragraphs.map((paragraph) => <p key={paragraph.label}><strong className="mr-3">{paragraph.label}</strong><span data-passage-text={paragraph.label}>{marked(paragraph.text, (state.highlights[passage.id] ?? []).filter((span) => span.paragraph === paragraph.label))}</span></p>)}
+        {text.paragraphs.map((paragraph) => <p key={paragraph.label}><strong className="mr-3">{paragraph.label}</strong><button type="button" onClick={() => setKeyboardParagraph({ label: paragraph.label, text: paragraph.text })} className="min-h-11 rounded border border-line px-2" aria-label={`Keyboard selection for paragraph ${paragraph.label}`}>Select with keyboard</button> <span data-passage-text={paragraph.label}>{marked(paragraph.text, (state.highlights[passage.id] ?? []).filter((span) => span.paragraph === paragraph.label))}</span></p>)}
       </div>)}
     </div>
   </section>;

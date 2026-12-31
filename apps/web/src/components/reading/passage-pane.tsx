@@ -22,7 +22,7 @@ export function PassagePane({ passage, highlight, highlightRef }: {
   const pathname = useSyncExternalStore(subscribeToPath, () => window.location.pathname, () => "");
   const sessionPath = /^\/attempts\/([^/]+)\/?$/.exec(pathname);
   if (!passage) return <p role="alert">Passage unavailable.</p>;
-  if (sessionPath && !highlight) return <PassageTools key={sessionPath[1]} attemptId={sessionPath[1]} passage={passage} />;
+  if (sessionPath && !highlight) return <PassageTools key={`${sessionPath[1]}:${passage.id}`} attemptId={sessionPath[1]} passage={passage} />;
   return <section aria-label="Passage" tabIndex={0} className="min-w-0 overflow-y-auto rounded border border-line p-4 focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-focus min-[900px]:max-h-[70vh]">
     <h2 className="text-xl font-bold">{passage.title}</h2>
     {passage.texts.map((text, index) => <div key={index} className="mt-4 space-y-4">

@@ -169,3 +169,24 @@ test("keeps the answers after leaving the exam and going back in the browser", a
   await gap(page, 13).fill("spring");
   await expectSaved(page, attempt, 3);
 });
+test("highlights passage text using only keyboard navigation", async ({ page }) => {
+  await startFullTest(page);
+  const button = page.getByRole("button", { name: "Keyboard selection for paragraph A" });
+  await expect(button).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
+  for (let n = 0; n < 100 && !(await button.evaluate((element) => element === document.activeElement)); n++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  const field = page.getByRole("textbox", { name: "Select text in paragraph A" });
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Home");
+  for (let n = 0; n < 4; n++) await page.keyboard.press("Shift+ArrowRight");
+  const selected = await field.evaluate((element: HTMLTextAreaElement) => element.value.slice(element.selectionStart, element.selectionEnd));
+  expect(selected).toHaveLength(4);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Apply keyboard highlight" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-passage-text="A"] mark')).toHaveText(selected);
+});

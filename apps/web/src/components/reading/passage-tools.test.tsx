@@ -27,8 +27,10 @@ describe("attempt-local passage tools", () => {
     fireEvent.click(screen.getByRole("button", { name: "Toggle highlight" }));
     expect(text.querySelector("mark")?.textContent).toBe(passage.texts[0].paragraphs[0].text.slice(0, 4));
     expect(container.querySelector("strong mark")).toBeNull();
-    selectText(text.querySelector("mark")!, 0, 4);
-    fireEvent.keyDown(screen.getByRole("region", { name: "Passage" }), { key: "H", ctrlKey: true, shiftKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "Keyboard selection for paragraph A" }));
+    const field = screen.getByRole("textbox", { name: "Select text in paragraph A" }) as HTMLTextAreaElement;
+    field.setSelectionRange(0, 4);
+    fireEvent.click(screen.getByRole("button", { name: "Apply keyboard highlight" }));
     expect(text.querySelector("mark")).toBeNull();
   });
 
