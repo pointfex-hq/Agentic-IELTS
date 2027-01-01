@@ -1,9 +1,34 @@
 # Seed library review guide
 
-Review each draft test as a learner first. A human reviewer listens to the
+For Reading, see [Review a Reading test](#review-a-reading-test). For Listening,
+review each draft test as a learner first. A human reviewer listens to the
 audio, checks the evidence, and decides whether to approve each question. The
 full-stack and QA lead coordinates review. The audio and content owner resolves
 generation and audio problems, and the frontend owner checks what learners see.
+
+## Review a Reading test
+
+1. [Start the tools](#start-the-tools) with the updated admin API and review app.
+   In the sidebar choose **Module → Reading**. Match the test ID to the assembled
+   draft in the [Reading run log](../runbooks/seed-library-reading.md#live-run-log).
+   Skip single-section drafts. The assembled test has three passages and 40 questions.
+2. Open **Whole test**. Read each passage in order, including every short text
+   in General Training, its heading, all labelled paragraphs and any glossary.
+   Check the wording for originality. If you see **Full passage unavailable**,
+   choose **Reload this test**. If the warning persists, stop review and ask
+   the API owner to check the deployed version and the section's passage link.
+3. In **Review queue**, check flagged disagreements and ambiguous questions first.
+   Compare the instructions, options, key, accepted answers and solver report
+   with the highlighted quote and its evidence role. Confirm that exactly the
+   intended answer is defensible. For **NOT GIVEN**, check every paragraph,
+   including those no question cites. The highlighted anchor alone cannot
+   establish that a claim is absent.
+4. **Approve** a sound question or select a **Reject reason** and choose **Reject**.
+   To correct an answer or evidence, use **Edit**. Enter one accepted answer per
+   line and copy the exact quote from its labelled paragraph. **Save edits**
+   clears the old validator report. Check the new highlight and review again.
+5. At **40 / 40 approved**, verify the selected test ID and all three linked
+   passages before choosing **Publish test**. Published questions are read-only.
 
 ## Prepare the queue
 

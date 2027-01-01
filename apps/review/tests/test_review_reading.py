@@ -433,6 +433,7 @@ def test_reviewer_sees_the_test_and_dangerous_questions_first(
     page = open_reading(monkeypatch, FakeAdminApi(details))
 
     assert page.title[0].value == "Reading question review"
+    assert any("Full passage unavailable" in item.value for item in page.warning)
     assert picker(page, "Question").options[:2] == [
         "Q30 | Passage 3 | validated | tfng_disagreement",
         "Q1 | Passage 1 | validated",
@@ -445,6 +446,57 @@ def test_reviewer_sees_the_test_and_dangerous_questions_first(
     assert all(f"Statement number {number}." in body for number in range(1, 41))
     publish = next(button for button in page.button if button.label == "Publish test")
     assert publish.disabled
+
+
+def test_both_views_include_uncited_paragraphs_in_text_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    passage = {
+        "id": str(UUID(int=88)),
+        "section_no": 1,
+        "title": "Paint & tide",
+        "texts": [
+            {
+                "heading": "Trial <one>",
+                "paragraphs": [
+                    {"label": "A", "text": PARAGRAPH_A},
+                    {"label": "B", "text": f"Uncited <notice> {QUOTE}"},
+                ],
+            },
+            {"heading": "Results", "paragraphs": [{"label": "C", "text": PARAGRAPH_C}]},
+        ],
+        "glossary": {"quay": "A <landing> place"},
+    }
+    second = make_detail(
+        2,
+        passage=passage,
+        evidence=evidence_for(PARAGRAPH_C, "new paint", "C"),
+        evidence_paragraph_text=PARAGRAPH_C,
+    )
+    api = FakeAdminApi([make_detail(1, passage=passage), second])
+    page = open_reading(monkeypatch, api)
+    assert [tab.label for tab in page.tabs] == ["Review queue", "Whole test"]
+    for tab in page.tabs:
+        body = "\n".join(element.proto.body for element in tab.get("html"))
+        markers = [
+            "Paint &amp; tide",
+            "Trial &lt;one&gt;",
+            "<strong>A</strong>",
+            "<strong>B</strong> Uncited &lt;notice&gt;",
+            "Results",
+            "<strong>C</strong>",
+        ]
+        positions = [body.index(marker) for marker in markers]
+        assert positions == sorted(positions)
+        assert body.count("Uncited") == 1
+        assert "A &lt;landing&gt; place" in body
+        assert f"Uncited &lt;notice&gt; {QUOTE}" in body
+        assert f"The harbour crew <mark>{QUOTE}</mark>" in body
+    assert all("Full passage unavailable" not in item.value for item in page.warning)
+    picker(page, "Question").set_value(second["id"]).run()
+    queue = "\n".join(element.proto.body for element in page.tabs[0].get("html"))
+    assert "the <mark>new paint</mark> faded" in queue
+    assert f"<mark>{QUOTE}</mark>" not in queue
 
 
 def test_reviewer_approves_and_then_publishes(monkeypatch: pytest.MonkeyPatch) -> None:
