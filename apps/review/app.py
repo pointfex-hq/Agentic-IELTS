@@ -57,12 +57,11 @@ READING_CHECKLIST = (
     "The answer is unambiguous: no other answer can be defended.",
     "The highlighted evidence supports the key.",
     "The wording is original and does not copy the passage.",
-    "NOT GIVEN: the information is really absent. Check the full passage, not only the "
-    "paragraphs shown here.",
+    "NOT GIVEN: check every text in the passage to confirm the information is absent.",
 )
 PARTIAL_PASSAGE_NOTE = (
-    "Only paragraphs that hold the evidence of a question are shown. "
-    "The admin API does not return the rest of the passage."
+    "Full passage unavailable. Only evidence paragraphs are shown. "
+    "Do not approve until you can check the entire passage."
 )
 
 
@@ -548,11 +547,7 @@ def paragraph_html(label: str, text: str, evidence: Mapping[str, Any] | None = N
 def passage_paragraphs(
     details: Iterable[Mapping[str, Any]], section_no: int
 ) -> list[tuple[str, str]]:
-    """Known (label, text) pairs of a passage, in label order.
-
-    The admin API returns only the paragraph that holds a question's evidence, so a
-    paragraph that no question points to is missing here.
-    """
+    """Fallback for older admin responses without a complete passage."""
     found = {
         str(detail["evidence"]["paragraph"]): str(detail["evidence_paragraph_text"])
         for detail in details
@@ -570,6 +565,38 @@ def passage_html(
 
 def _field_html(name: str, value: object) -> str:
     return f"<p><strong>{name}:</strong> {html.escape(str(value))}</p>"
+
+
+def _render_passage(
+    st_ui: Any,
+    detail: Mapping[str, Any],
+    siblings: Iterable[Mapping[str, Any]],
+    *,
+    highlight: bool,
+) -> dict[str, str]:
+    """Render one ordered passage and return every label for the evidence editor."""
+    evidence = detail["evidence"] if highlight else None
+    passage = detail.get("passage")
+    if not passage or not passage.get("texts"):
+        st_ui.warning(PARTIAL_PASSAGE_NOTE)
+        known = passage_paragraphs(siblings, detail["section_no"])
+        st_ui.html(passage_html(known, evidence))
+        return dict(known)
+
+    parts = [f"<h4>{html.escape(passage['title'])}</h4>"]
+    paragraphs: dict[str, str] = {}
+    for text in passage["texts"]:
+        if text.get("heading"):
+            parts.append(f"<h5>{html.escape(text['heading'])}</h5>")
+        for paragraph in text["paragraphs"]:
+            label, body = paragraph["label"], paragraph["text"]
+            paragraphs[label] = body
+            parts.append(paragraph_html(label, body, evidence))
+    if glossary := passage.get("glossary"):
+        parts.append("<h5>Glossary</h5>")
+        parts.extend(_field_html(term, meaning) for term, meaning in glossary.items())
+    st_ui.html("".join(parts))
+    return paragraphs
 
 
 def group_html(detail: Mapping[str, Any], numbers: Mapping[str, int]) -> str:
@@ -787,19 +814,17 @@ def _render_reading_queue(
         st_ui.error(str(exc))
         return
 
-    paragraphs = passage_paragraphs(details.values(), detail["section_no"])
     passage_column, question_column = st_ui.columns(2)
     with passage_column:
         st_ui.markdown(f"**Passage {detail['section_no']}**")
-        st_ui.caption(PARTIAL_PASSAGE_NOTE)
-        st_ui.html(passage_html(paragraphs, detail["evidence"]))
+        paragraphs = _render_passage(st_ui, detail, details.values(), highlight=True)
     with question_column:
         st_ui.caption(f"Type: `{detail['type']}` | Difficulty: {detail['difficulty']}/5")
         st_ui.html(group_html(detail, _question_numbers(details)))
         st_ui.html(reading_question_html(detail))
         if detail["test_status"] != "published":
             _render_reading_decisions(st_ui, client, detail)
-            _render_reading_edit_form(st_ui, client, detail, dict(paragraphs))
+            _render_reading_edit_form(st_ui, client, detail, paragraphs)
 
 
 def _question_numbers(details: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
@@ -813,8 +838,7 @@ def _render_reading_test(st_ui: Any, details: Mapping[str, Mapping[str, Any]]) -
     for section_no, section in groupby(ordered, key=lambda d: d["section_no"]):
         questions = list(section)
         st_ui.subheader(f"Passage {section_no}")
-        st_ui.caption(PARTIAL_PASSAGE_NOTE)
-        st_ui.html(passage_html(passage_paragraphs(questions, section_no)))
+        _render_passage(st_ui, questions[0], questions, highlight=False)
         for _group_id, members in groupby(questions, key=lambda d: d["group_id"]):
             group = list(members)
             st_ui.markdown(

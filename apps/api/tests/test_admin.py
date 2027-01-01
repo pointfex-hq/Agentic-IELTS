@@ -277,6 +277,7 @@ def test_detail_returns_private_view(client: TestClient, db: Cursor) -> None:
     assert detail["test_status"] == "draft"
     assert detail["number"] == 1
     assert detail["correct_answer"] == "park"
+    assert detail["passage"] is None
     assert detail["accepted_answers"] == ["park", "the park"]
     assert detail["evidence"]["quote"] == QUOTE
     assert detail["validation"]["passed"] is True
@@ -735,6 +736,18 @@ def test_reading_detail_includes_evidence_paragraph_text(client: TestClient, db:
     assert detail["evidence"]["quote"] == READING_QUOTE
     assert detail["evidence"]["role"] == "supports"
     assert detail["evidence_paragraph_text"] == READING_PARA_A
+    passage = detail["passage"]
+    assert passage["title"] == "Passage 1"
+    assert passage["section_no"] == 1
+    assert passage["texts"] == [
+        {
+            "heading": None,
+            "paragraphs": [
+                {"label": "A", "text": READING_PARA_A},
+                {"label": "B", "text": READING_PARA_B},
+            ],
+        }
+    ]
     assert detail["audio_url"] is None
     assert detail["audio_start_s"] == 0.0
     assert detail["transcript"] == []
@@ -853,6 +866,10 @@ def test_publish_reading_requires_40_approved_and_3_passages(
 
     # Missing linked passage also blocks publish even with 40 approved questions.
     unlinked = seed_reading_questions(db, count=40, status="approved", link_all_passages=False)
+    detail = client.get(
+        f"/api/v1/admin/questions/{unlinked.questions[-1]}", headers=admin_headers()
+    )
+    assert detail.json()["passage"] is None
     fail_passage = client.post(
         f"/api/v1/admin/tests/{unlinked.test_id}/publish", headers=admin_headers()
     )

@@ -253,6 +253,17 @@
             "title": "Number",
             "type": "integer"
           },
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassagePublic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Complete ordered Reading passage. Null for Listening or an unlinked section."
+          },
           "prompt": {
             "additionalProperties": true,
             "title": "Prompt",

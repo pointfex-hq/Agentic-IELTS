@@ -605,6 +605,8 @@ export interface components {
             module: "listening" | "reading";
             /** Number */
             number: number;
+            /** @description Complete ordered Reading passage. Null for Listening or an unlinked section. */
+            passage?: components["schemas"]["PassagePublic"] | null;
             /** Prompt */
             prompt: {
                 [key: string]: unknown;

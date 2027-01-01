@@ -34,6 +34,7 @@ from listening_core.schemas.question_bank import (
     WordLimit,
     is_text_answer,
 )
+from listening_core.schemas.reading import PassagePublic
 from listening_core.schemas.transcript import Transcript
 from listening_core.transcripts import find_quote, get_window
 
@@ -112,6 +113,10 @@ class AdminQuestionDetail(BaseModel):
     correct_answer: str | list[str]
     accepted_answers: list[str]
     evidence: Evidence | TextEvidence
+    passage: PassagePublic | None = Field(
+        default=None,
+        description="Complete ordered Reading passage. Null for Listening or an unlinked section.",
+    )
     evidence_paragraph_text: str | None = Field(
         default=None,
         description="Text of the passage paragraph named in Reading text evidence.",
@@ -191,6 +196,7 @@ SELECT q.id, q.test_id, q.group_id, q.number, g.type::text AS type, q.prompt,
        q.difficulty, q.status, q.validation, q.reject_reason,
        t.title AS test_title, t.status AS test_status, t.module,
        s.section_no, s.audio_id, a.storage_key, s.passage_id, p.texts AS passage_texts,
+       p.title AS passage_title, p.section_no AS passage_section_no, p.glossary AS passage_glossary,
        g.type::text AS group_type, g.instructions, g.word_limit, g.options,
        g.n_correct, g.allow_reuse, g.image_key, g.template
 FROM questions q
@@ -257,13 +263,24 @@ def question_detail(
     question_id: UUID,
     sign_audio: Callable[[str], str] | None = None,
 ) -> AdminQuestionDetail:
-    """Full private view: transcript/audio for Listening, evidence paragraph for Reading."""
+    """Full private view: transcript/audio for Listening, complete passage for Reading."""
     row = _detail_row(db, question_id)
     question, evidence = _parse_question_and_evidence(row)
     is_reading = row["module"] == "reading"
 
+    passage = None
     if is_reading:
         assert isinstance(evidence, TextEvidence)
+        if row["passage_id"] is not None:
+            passage = PassagePublic.model_validate(
+                {
+                    "id": row["passage_id"],
+                    "section_no": row["passage_section_no"],
+                    "title": row["passage_title"],
+                    "texts": row["passage_texts"],
+                    "glossary": row["passage_glossary"],
+                }
+            )
         paragraph_text = _find_paragraph_text(row.get("passage_texts"), evidence.paragraph)
         transcript_lines: list[TranscriptLine] = []
         audio_url: str | None = None
@@ -302,6 +319,7 @@ def question_detail(
         correct_answer=question.correct_answer,
         accepted_answers=question.accepted_answers,
         evidence=evidence,
+        passage=passage,
         evidence_paragraph_text=paragraph_text,
         distractor_note=question.distractor_note,
         difficulty=question.difficulty,

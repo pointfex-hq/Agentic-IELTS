@@ -237,7 +237,8 @@ Errors and auth as in §7. New error codes: none; reuse `invalid_sections`, `ans
 | `GET /attempts/{id}/result` | `module`, `exam_type` added. Per-question rows carry `evidence` (`TextEvidence`) after submit only. Band from the table of the exam type (§R2) |
 | `GET /attempts/{id}/feedback?lang=` | each item's `explanation` is `Explanation` (listening) or `ReadingExplanation` (reading) |
 | `GET /me/progress?module=`, `GET /me/recommendations?module=` | `module` defaults to `listening`. A reading recommendation is one passage (single section) of a published reading test the learner has not attempted |
-| `GET /admin/questions?module=&status&test_id` | module filter; question detail includes the passage paragraph of its evidence |
+| `GET /admin/questions?module=&status&test_id` | Filter the queue by module. List rows remain summaries. |
+| `GET /admin/questions/{id}` | Admin question detail includes `passage` (`PassagePublic`) with the title, ordered texts, headings, all labelled paragraphs and glossary, including paragraphs no question cites. It is null for Listening or an unlinked section. Keep `evidence_paragraph_text` for the cited paragraph. The same detail is returned after edits and decisions. |
 | `POST /admin/tests/{id}/publish` | reading: only when all 40 questions are `approved` and 3 passages are linked |
 
 `docs/api/openapi.json` stays generated (`make openapi`) and committed. After rebasing, **regenerate** generated files; never hand-merge them (§R14).
